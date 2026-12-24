@@ -161,6 +161,9 @@ function story(){
   const r=current;
   show('story',Boolean(r));if(!r)return;
   show('copy',!local);
+  show('paper-copy',!local);
+  if(local)$('paper-copy').removeAttribute('href');
+  else $('paper-copy').href='./cases/'+r.id+'/';
   text('when',pretty(r.day)+' UTC · '+n(r.duration)+' min');
   text('name',r.name);
   text('lead',n(r.peak)+' of '+n(r.views)+' pageviews arrived in '+(r.duration<5?'under five minutes':'a single five-minute block')+'. That’s '+pct(r.peak,r.views)+' of the burst.');
@@ -266,20 +269,55 @@ window.addEventListener('hashchange',route);
 // Each trend only uses the released cases. Missing days are not reported as zeros.
 let days=[];
 const daySize=10;
+function ledger(){
+  const length=Number($('period').value);
+  const {recent,previous,day,consecutive}=robotWatchPeriods(archive,length);
+  const report=$('period-report');
+  report.replaceChildren();
+  if(!recent){
+    const line=el('div',null,'row');
+    line.append(el('strong',n(consecutive)+' of '+n(length*2)+' consecutive full days available'),
+      track(consecutive,length*2),el('p','The comparison appears automatically when both periods are complete. '+(day?'Latest coverage report · '+pretty(day)+' UTC.':'')+' Partial days remain in the case files.','quiet'));
+    report.append(line);
+    return;
+  }
+  const span=r=>r.first===r.last?pretty(r.first):pretty(r.first)+' – '+pretty(r.last);
+  report.append(el('p',span(recent)+' compared with '+span(previous)+' · UTC','quiet'));
+  const readings=el('div',null,'readings');
+  for(const [key,title] of [['count','Bursts'],['views','Burst views'],['tools','Tools affected'],['peak','Largest five-minute peak']]){
+    const now=recent[key],was=previous[key],item=el('div');
+    const change=now===was?'Unchanged':was===0?'Up from zero':(now>was?'↑ ':'↓ ')+pct(Math.abs(now-was),was);
+    item.append(el('span',title),el('b',n(now)),el('span',change+' · previously '+n(was)));
+    readings.append(item);
+  }
+  const evidence=r=>r.screened?n(r.flagged)+' flagged out of '+n(r.screened)+' screened':'No screened burst views';
+  report.append(readings,el('p','Automation evidence · '+evidence(recent)+'. Previous period · '+evidence(previous)+'. Unscreened views remain unknown.'));
+}
+$('period').onchange=ledger;
 function trend(){
   const end=days.length-page*daySize;
   const shown=days.slice(Math.max(0,end-daySize),end);
   const metric=$('history-metric').value;
   const max=Math.max(1,...days.map(d=>d[metric]||0));
   const graph=$('history');graph.replaceChildren();
-  text('history-note',metric==='minutes'?'Scanned UTC minutes out of 1,440 per day.':
-    'Includes unresolved cases. Scanned minutes describe coverage for each day.');
+  const probes=['medianMs','slow','failures'].includes(metric);
+  const notes={
+    minutes:'Scanned UTC minutes out of 1,440 per day.',
+    flagged:'Tool-level automation flags in screened burst views only. Dashes indicate no published screening result.',
+    medianMs:'Median time to homepage response headers in milliseconds, rounded to 50 ms. Only successful checks count.',
+    slow:'Successful homepage checks taking at least two seconds. Sample counts can vary by day.',
+    failures:'Homepage checks that failed or timed out. A failed check alone cannot establish an outage.'
+  };
+  text('history-note',notes[metric]||'Includes unresolved cases. Scanned minutes describe coverage for each day.');
   if(!shown.length)graph.append(el('p','No dates have been released yet.'));
   for(const r of shown){
     const line=el('div',null,'line');
     const value=r[metric];
+    const context=probes?(r.samples==null?'No samples':n(r.samples)+' samples'):
+      metric==='flagged'?(r.examined==null?'Unscreened':n(r.examined)+' screened'):
+      (r.minutes==null?'Scan unknown':n(r.minutes)+' min scanned');
     line.append(el('span',pretty(r.day)),track(value,max),el('b',n(value)),
-      el('span',r.minutes==null?'Scan unknown':n(r.minutes)+' min scanned','quiet small'));
+      el('span',context,'quiet small'));
     graph.append(line);
   }
   show('navigation',days.length>daySize);
@@ -330,6 +368,16 @@ function showArchive(){
     const row=daily.get(d.day)||{name:d.day,cases:d.minutes?0:null,views:d.minutes?0:null,peak:null};
     row.minutes=d.minutes;daily.set(d.day,row);
   }
+  for(const r of archive.cases){
+    if(r.kind!=='direct')continue;
+    const row=daily.get(r.day);
+    row.examined=(row.examined||0)+r.checked;
+    row.flagged=(row.flagged||0)+r.flags;
+  }
+  for(const sample of archive.health){
+    const row=daily.get(sample.day);
+    if(row)Object.assign(row,sample);
+  }
   const ordered=[...daily.keys()].sort();
   // Leave explicit gaps between observation days instead of implying a quiet day.
   if(ordered.length>1){
@@ -352,7 +400,7 @@ function showArchive(){
     tab.tabIndex=0;checks.append(tab);
   }else checks.append(el('p','No independent homepage samples have been published yet. Earlier bursts have no service reading.','quiet'));
   text('updated','Archive updated '+pretty(archive.updated)+' UTC. '+n(archive.cases.length)+' published cases.');
-  trend();targetRank();botRank();
+  ledger();trend();targetRank();botRank();
 }
 function library(entries){
   if(!Array.isArray(entries)||!entries.length)return;
@@ -362,13 +410,32 @@ function library(entries){
     const card=el('article',null,'library box paper');
     card.append(el('div',r.region+' · '+r.year,'eyebrow'),el('h3',r.name),el('p',r.summary));
     if(Number.isFinite(r.before)&&Number.isFinite(r.after)){
-      const max=Math.max(r.before,r.after);
-      card.append(el('h4',r.metric));
-      for(const [label,v] of [['Before',r.before],['After',r.after]]){
-        const line=el('div',null,'flex');
-        line.append(el('span',label),el('b',n(v)+' '+r.unit));
-        card.append(line,track(v,max));
+      const panel=el('div');
+      const metrics=[[r.metric,r.unit,r.before,r.after]];
+      if(r.addressCounts?.length===2&&r.addressCounts.every(Number.isSafeInteger)){
+        metrics.push(['Distinct IP addresses per week','addresses',...r.addressCounts]);
       }
+      function draw(i){
+        const [title,unit,before,after]=metrics[i];
+        const delta=(after-before)/before*100;
+        panel.replaceChildren(el('h4',title+' · '+(delta>0?'+':'')+delta.toFixed(1)+'%'));
+        for(const [label,v] of [['Before',before],['After',after]]){
+          const line=el('div',null,'flex');
+          line.append(el('span',label),el('b',n(v)+' '+unit));
+          panel.append(line,track(v,Math.max(before,after)));
+        }
+      }
+      if(metrics.length>1){
+        const label=el('label','Compare weekly figures ','inline');
+        const select=el('select');
+        select.add(new Option('Requests','0'));
+        select.add(new Option('Distinct addresses','1'));
+        select.onchange=()=>draw(Number(select.value));
+        panel.setAttribute('aria-live','polite');
+        label.append(select);card.append(label);
+      }
+      card.append(panel);
+      draw(0);
     }
     if(r.note)card.append(el('p',r.note,'quiet small'));
     card.append(link(r.url,'Read the source ↗'));
@@ -471,7 +538,7 @@ async function start(){
     else if(location.hash){
       const id=location.hash.slice(1);
       if(id==='sources')$('sources').open=true;
-      if(['trends','libraries','sources','method','lab','archive','crawlers'].includes(id))$(id)?.scrollIntoView();
+      if(['ledger','trends','libraries','sources','method','lab','archive','crawlers'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

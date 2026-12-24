@@ -121,18 +121,32 @@ async function probe(db,minute){
 async function state(db,k,v){
  await db.prepare('INSERT INTO robot_state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(k,v).run();
 }
-async function collect(env,now){
+async function collect(env,now,progress){
  const db=env.ARCHIVE;
  await probe(db,now);
  const last=Number((await db.prepare("SELECT value FROM robot_state WHERE key='check'").first())?.value||0);
  if(now-last<55)return;
  const today=now-now%1440;
- const res=await fetch('https://coolcode.ca/api/v1/tools.json',{redirect:'error',signal:AbortSignal.timeout(12000)});
- if(!res.ok)throw Error('Catalogue unavailable');
- const data=await res.json();
- if(data.schema!=='coolcode.catalogue.v1'||data.tools.length!==data.count||data.count<100)throw Error('Unexpected directory');
- const names=new Map(data.tools.filter(t=>t.access==='browser'&&/^[a-z0-9-]{1,100}$/.test(t.id)&&
-  t.url==='https://coolcode.ca/'+t.id+'/'&&typeof t.title==='string'&&t.title.length<=200).map(t=>[t.id,t.title]));
+ progress.step='catalogue';
+ let names;
+ try{
+   const res=await fetch('https://coolcode.ca/api/v1/tools.json',{headers:{'Accept':'application/json','User-Agent':'CoolCode-RobotWatch/1.0 (+https://coolcode.ca/robotwatch/)'},redirect:'manual',signal:AbortSignal.timeout(12000)});
+   progress.step='catalogue-'+res.status;
+   if(!res.ok)throw Error('Catalogue unavailable');
+   const data=await res.json();
+   if(data.schema!=='coolcode.catalogue.v1'||data.tools.length!==data.count||data.count<100)throw Error('Unexpected directory');
+   names=new Map(data.tools.filter(t=>t.access==='browser'&&/^[a-z0-9-]{1,100}$/.test(t.id)&&
+    t.url==='https://coolcode.ca/'+t.id+'/'&&typeof t.title==='string'&&t.title.length<=200).map(t=>[t.id,t.title]));
+   if(names.size<100)throw Error('Insufficient catalogue coverage');
+   await state(db,'public-tools',JSON.stringify({asOf:now,tools:[...names]}));
+ }catch(e){
+   // A brief catalogue outage cannot cost a full day of short-lived counters.
+   const row=await db.prepare("SELECT value FROM robot_state WHERE key='public-tools'").first();
+   const fallback=row&&JSON.parse(row.value);
+   if(!fallback||now-fallback.asOf>1440)throw e;
+   names=new Map(fallback.tools);
+ }
+ progress.step='previous-day';
  // A full day is still available for almost 24 hours after it closes.
  // A late or missed pass never writes a partial report as a full day.
  const yesterday=today-1440;
@@ -153,12 +167,25 @@ async function collect(env,now){
     .bind(prior.day,old.value,Date.parse(prior.day+'T00:00Z')/60000+2880).run();
  }
  if(now-today>=30){
+  progress.step='current-day';
   const partial=await snapshot(env,today,now-5,names);
+  progress.step='checkpoint';
   await state(db,'checkpoint',JSON.stringify(partial));
  }
  await db.prepare('DELETE FROM robot_probes WHERE minute < ?').bind(now-2880).run();
+ await db.prepare("DELETE FROM robot_state WHERE key='fault'").run();
  await state(db,'check',String(now));
 }
 export default {
- async scheduled(event,env){await collect(env,Math.floor(Date.now()/60000))}
+ async scheduled(event,env){
+  const now=Math.floor(Date.now()/60000),progress={step:'probe'};
+  try{await collect(env,now,progress)}
+  catch(e){
+   // Keep only a bounded failure category. Never persist a query, message or response.
+   const type=/D1_|SQLITE/.test(e.message)?'storage':
+    /aggregate/.test(e.message)?'counts':e instanceof SyntaxError?'format':e.name==='TimeoutError'?'timeout':'failed';
+   await state(env.ARCHIVE,'fault',JSON.stringify({minute:now,step:progress.step,type}));
+   throw Error('Archive check failed');
+  }
+ }
 };

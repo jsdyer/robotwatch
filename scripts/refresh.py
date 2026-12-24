@@ -137,7 +137,7 @@ def merge(existing,feed,now):
 
 def main():
     path=ROOT/'web/data/archive.json'
-    with urlopen(Request(FEED,headers={'Accept':'application/json'}),timeout=45) as response:
+    with urlopen(Request(FEED,headers={'Accept':'application/json','User-Agent':'CoolCode-RobotWatch/1.0 (+https://coolcode.ca/robotwatch/)'}),timeout=45) as response:
         require(response.url==FEED and response.headers.get_content_type()=='application/json')
         raw=response.read(8_000_001)
         require(len(raw)<=8_000_000)

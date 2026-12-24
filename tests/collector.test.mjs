@@ -57,3 +57,35 @@ test('reader returns only released records and fails closed for stale collectors
  assert.deepEqual(result.days,[{}]);
  assert.equal((await feed.fetch(new Request(request.url+'?data=1'),{ARCHIVE})).status,404);
 });
+import collector from '../worker/collector.mjs';
+test('scheduled archive seals one day, delays publication and retries after a missing catalogue',async t=>{
+ const REPORTS=db(`CREATE TABLE count_minutes(tool,minute,total,type);
+ CREATE TABLE screened_minutes(tool,minute,measured,total);
+ CREATE TABLE reach_minutes(minute,tool,measured,a,b,c);
+ CREATE TABLE bot_days(day,family,views)`);
+ const ARCHIVE=db(schema),env={ARCHIVE,REPORTS};
+ let now=Date.parse('2026-12-25T01:00Z'),available=false;
+ t.mock.method(Date,'now',()=>now);
+ const day=Date.parse('2026-12-24T00:00Z')/60000;
+ const tools=Array.from({length:100},(_,i)=>({id:'tool'+i,title:'Tool '+i,access:'browser',url:'https://coolcode.ca/tool'+i+'/'}));
+ t.mock.method(globalThis,'fetch',async url=>{
+  if(url==='https://coolcode.ca/')return new Response(null);
+  if(!available)return new Response('private-error-body',{status:503});
+  return Response.json({schema:'coolcode.catalogue.v1',count:tools.length,tools});
+ });
+ REPORTS.conn.prepare("INSERT INTO count_minutes VALUES('tool2',?,122,'pageview')").run(day+1250);
+ const run=()=>collector.scheduled({},env);
+ const read=async()=>await (await feed.fetch(new Request('https://example.org/archive.json'),env)).json();
+ await assert.rejects(run(),/Archive check failed/);
+ const fault=ARCHIVE.conn.prepare("SELECT value FROM robot_state WHERE key='fault'").get().value;
+ assert.deepEqual(JSON.parse(fault),{minute:now/60000,step:'catalogue-503',type:'failed'});
+ available=true;await run();
+ assert.equal(ARCHIVE.conn.prepare("SELECT count(*) n FROM robot_days").get().n,1);
+ assert.deepEqual((await read()).days,[]);
+ assert.equal(ARCHIVE.conn.prepare("SELECT count(*) n FROM robot_state WHERE key='fault'").get().n,0);
+ now=Date.parse('2026-12-26T01:00Z');await run();
+ const released=await read();
+ assert.equal(released.days.length,1);
+ assert.equal(released.days[0].cases[0].id,'2026-12-24-tool2-1');
+ assert.equal(released.days[0].cases[0].views,122);
+});

@@ -86,21 +86,32 @@ def build(root=ROOT):
                 evidence=f'All {case["all"]:,} tool views across CoolCode carried a crawler or link-preview signature during this interval. This is indirect evidence.'
             elif case['kind']=='direct':
                 evidence=f'{case["flags"]:,} of {case["checked"]:,} screened pageviews had automation signals.'
-            bars=''.join(f'<tr><td>{int(k)*5:+} min</td><td>{v:,}</td></tr>' for k,v in sorted(case['bins'].items(), key=lambda kv:int(kv[0])))
+            reach=(f"Estimated distinct IP addresses in the burst fell in the {case['reach']} range. A person may use multiple addresses and one address may serve many people."
+                   if case['reach'] else "There is no publishable estimate of distinct network addresses for this case.")
+            samples=case['health']
+            impact=(f"{samples['samples']} homepage checks overlapped this burst. {samples['failures']} failed and {samples['slow']} took at least two seconds to respond."
+                    if samples else "No independent homepage checks are available for this interval.")
+            share=100*case['peak']/case['views']
+            bars=''.join(f'<tr><th scope="row">{int(k)*5:+} min</th><td><span style="width:{v/case["peak"]*100:.2f}%"></span></td><td>{v:,}</td></tr>' for k,v in sorted(case['bins'].items(), key=lambda kv:int(kv[0])))
             url=origin+'cases/'+ident+'/'
             article=f"""<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Robot Watch</title><link rel="canonical" href="{url}"><link rel="icon" href="../../favicon.svg">
-<style>body{{background:#faf7f0;color:#211f38;font:1.1rem/1.6 system-ui,sans-serif;max-width:43rem;margin:3em auto;padding:0 1em}}h1{{font-size:clamp(2rem,6vw,3rem);line-height:1.1;letter-spacing:-.04em}}a{{color:#4c338f}}th,td{{padding:.5rem 1rem;text-align:left;border-bottom:1px solid #b7b4c1}}table{{border-collapse:collapse;background:white}}</style></head><body>
+<style>body{{background:#faf7f0;color:#211f38;font:1.1rem/1.6 system-ui,sans-serif;max-width:43rem;margin:3em auto;padding:0 1em}}h1{{font-size:clamp(2rem,6vw,3rem);line-height:1.1;letter-spacing:-.04em}}a{{color:#4c338f}}th,td{{padding:.5rem 1rem;text-align:left;border-bottom:1px solid #b7b4c1}}table{{border-collapse:collapse;background:white;width:100%}}td:nth-child(2){{width:60%;padding-inline:0}}td span{{display:block;background:#47326e;min-width:2px;height:1rem;print-color-adjust:exact}}td:last-child{{text-align:right}}caption{{text-align:left;font-weight:700;margin-bottom:1em}}</style></head><body>
 <main><a href="../../#case={ident}">Open interactive replay →</a><h1>{title}</h1>
 <p>{case['views']:,} pageviews over {case['duration']} minutes. The busiest five-minute window held {case['peak']:,} views, peaking at {case['peak1']:,} in one minute. Dates are UTC.</p>
-<p>{evidence} A traffic burst cannot establish intent or a service outage.</p>
-<table><caption>Five-minute blocks relative to the peak</caption><tr><th>Start</th><th>Views</th></tr>{bars}</table>
+<p><strong>{share:.1f}%</strong> of the burst fell in the peak window.</p>
+<table><caption>Five-minute blocks relative to the peak</caption><tr><th>Start</th><th>Relative volume</th><th>Views</th></tr>{bars}</table>
 <p>Blocks can extend outside the case. Counts below ten are omitted. Unavailable blocks are also omitted.</p>
+<h2>Evidence</h2><p>{evidence}</p><p>{reach}</p>
+<h2>Service impact</h2><p>{impact} A burst alone cannot establish intent or an outage.</p>
 <p>Source · <a href="../../data/archive.json">CoolCode archive</a> · <a href="../../#method">Methods</a> · <a href="/report/?tool=robotwatch">Corrections</a></p>
 <p>By Jeffrey Dyer · <a href="/">CoolCode.ca</a></p></main></body></html>"""
             (dest/'index.html').write_text(article)
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)
+        checked=escape(status['checked_at'][:16].replace('T',' '))
+        released='Last automatic release covers '+escape(status['last_released_day'])+' UTC.' if status['last_released_day'] else 'Waiting for the first delayed daily release.'
+        page=page.replace('<p id="collector-status"></p>',f'<p id="collector-status">Last archive check · {checked} UTC. {released}</p>')
         path.write_text(page)
         (stage/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+origin+part+'</loc></url>' for part in ['', 'libraries/']+['cases/'+c['id']+'/' for c in archive['cases']])+'</urlset>')
         finish_navigation(stage)

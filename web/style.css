@@ -238,3 +238,8 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
 #difference th{overflow-wrap:anywhere;max-width:33%}
 @media(max-width:930px){.touch-hint{display:inline}.story{scroll-margin-top:16px}}
 @media print{#go-back{display:none}}
+
+#period-report{margin:1rem 0}
+#period-report .readings{margin-bottom:1rem}
+#period-report .readings b{overflow-wrap:anywhere;color:var(--deep)}
+#period-report .row p{margin-top:10px}

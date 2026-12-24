@@ -33,6 +33,7 @@
     "unit": "requests",
     "before": 3604924,
     "after": 673031,
+    "addressCounts": [207351, 220110],
     "note": "The library compared 28 November–4 December with 6–12 December 2024. It excluded the deployment day. Server requests and CoolCode pageviews measure different activity."
   },
   {
