@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "updated": "2026-12-24",
+  "cases": [
+    {
+      "name": "Data Drawer",
+      "day": "2026-12-24",
+      "duration": 6,
+      "views": 316,
+      "checked": null,
+      "flags": null,
+      "peak": 301,
+      "peak1": 68,
+      "reach": "175–199",
+      "peakReach": "175–199",
+      "all": 323,
+      "matched": 6,
+      "bins": {
+        "0": 301,
+        "-1": 15
+      },
+      "across": 323,
+      "tool": "datadrawer",
+      "id": "2026-12-24-datadrawer-1",
+      "kind": "context",
+      "health": null
+    },
+    {
+      "name": "Planet Papers",
+      "day": "2026-12-24",
+      "duration": 8,
+      "views": 442,
+      "checked": 442,
+      "flags": 442,
+      "peak": 355,
+      "peak1": 146,
+      "reach": "200–224",
+      "peakReach": "175–199",
+      "all": 660,
+      "matched": 8,
+      "bins": {
+        "0": 355,
+        "1": 84
+      },
+      "across": 660,
+      "tool": "planetpapers",
+      "id": "2026-12-24-planetpapers-1",
+      "kind": "direct",
+      "health": null
+    },
+    {
+      "name": "CanCon Atlas",
+      "day": "2026-12-22",
+      "duration": 35,
+      "views": 1746,
+      "checked": null,
+      "flags": null,
+      "peak": 478,
+      "peak1": 113,
+      "reach": null,
+      "peakReach": null,
+      "all": null,
+      "matched": null,
+      "bins": {
+        "0": 478,
+        "1": 288,
+        "2": 124,
+        "3": 22,
+        "-5": 13,
+        "-4": 118,
+        "-3": 172,
+        "-2": 282,
+        "-1": 284
+      },
+      "across": 2998,
+      "tool": "cancon-atlas",
+      "id": "2026-12-22-cancon-atlas-1",
+      "kind": "unknown",
+      "health": null
+    },
+    {
+      "name": "Business Bench",
+      "day": "2026-12-22",
+      "duration": 16,
+      "views": 428,
+      "checked": null,
+      "flags": null,
+      "peak": 207,
+      "peak1": 49,
+      "reach": null,
+      "peakReach": null,
+      "all": null,
+      "matched": null,
+      "bins": {
+        "0": 207,
+        "1": 105,
+        "2": 51,
+        "3": 11,
+        "-3": 75,
+        "-2": 67,
+        "-1": 100
+      },
+      "across": 1437,
+      "tool": "businessbench",
+      "id": "2026-12-22-businessbench-1",
+      "kind": "unknown",
+      "health": null
+    },
+    {
+      "name": "Planet Papers",
+      "day": "2026-12-22",
+      "duration": 8,
+      "views": 167,
+      "checked": null,
+      "flags": null,
+      "peak": 116,
+      "peak1": 31,
+      "reach": null,
+      "peakReach": null,
+      "all": null,
+      "matched": null,
+      "bins": {
+        "0": 116,
+        "1": 80,
+        "2": 50
+      },
+      "across": 228,
+      "tool": "planetpapers",
+      "id": "2026-12-22-planetpapers-1",
+      "kind": "unknown",
+      "health": null
+    }
+  ],
+  "bots": [],
+  "health": [],
+  "coverage": [
+    {
+      "day": "2026-12-22",
+      "minutes": 255
+    },
+    {
+      "day": "2026-12-23",
+      "minutes": 1440
+    }
+  ]
+}

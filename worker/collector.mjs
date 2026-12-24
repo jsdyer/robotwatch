@@ -1,0 +1,164 @@
+// Private scheduled Worker. REPORTS is only read. ARCHIVE is a separate database.
+// UTC minutes and sketches are temporary inputs, never serialized or logged.
+export const settings={threshold:100, block:5, minimum:10, band:25, slow:2000, timeout:10000};
+const date=m=>new Date(m*60000).toISOString().slice(0,10);
+const start=Date.parse('2026-12-24T00:00Z')/60000;
+const reviewedThrough=Date.parse('2026-12-24T19:43Z')/60000;
+const exclude=new Set(['noticeguide','pwncheck-kanon','site','robotwatch']);
+const allowedFamilies=new Set(['Googlebot','Other Google','Bingbot','Other Bing','OAI-SearchBot','GPTBot',
+ 'ChatGPT-User','ClaudeBot','Claude-SearchBot','Claude-User','PerplexityBot','Perplexity-User','Amazonbot',
+ 'Applebot','Bytespider','Meta','Common Crawl','Internet Archive','DuckDuckGo','Other search','SEO crawlers',
+ 'Link previews','Other crawler','Headless browser','Script','Unnamed verified bot']);
+export function health(probes) {
+ if(!probes.length)return null;
+ const ok=probes.filter(p=>p.status>=200&&p.status<300).map(p=>p.ms).sort((a,b)=>a-b);
+ const i=Math.floor(ok.length/2);
+ const mid=ok.length%2?ok[i]:(ok[i]+ok[i-1])/2;
+ return {samples:probes.length,failures:probes.length-ok.length,slow:ok.filter(t=>t>=settings.slow).length,
+   medianMs:ok.length?Math.round(mid/50)*50:null};
+}
+export function detect(rows) {
+ const list=[];
+ let left=0,sum=0,group;
+ for(let i=0;i<rows.length;i++){
+  const {t,v,m,f}=rows[i];
+  if(![t,v,m,f].every(Number.isSafeInteger)||v<=0||m<0||m>v||f<0||f>m||(i&&t<=rows[i-1].t))
+    throw Error('Invalid aggregate');
+  sum+=v;
+  while(rows[left].t<t-settings.block+1)sum-=rows[left++].v;
+  if(sum<settings.threshold)continue;
+  if(!group||t-rows[group.hi].t>settings.block){
+   group={lo:left,hi:i,peak:sum,anchor:t-settings.block+1};
+   list.push(group);
+  }
+  group.hi=i;
+  if(sum>group.peak){group.peak=sum;group.anchor=t-settings.block+1}
+ }
+ return list;
+}
+export function band(maps,total) {
+ const words=new Uint32Array(128);
+ let count=0,occupied=0;
+ for(const {measured,bits} of maps){
+  count+=measured;
+  for(const [key,value] of Object.entries(JSON.parse(bits))){
+   if(!/^w[0-9]{1,3}$/.test(key))continue;
+   words[Number(key.slice(1))]|=value;
+  }
+ }
+ if(count!==total)return null;
+ for(let word of words)while(word){word&=word-1;occupied++}
+ if(occupied<settings.band||occupied>=4096*.98)return null;
+ const n=Math.min(count,Math.round(-4096*Math.log1p(-occupied/4096)));
+ const floor=n-n%settings.band;
+ return floor+'–'+(floor+settings.band-1);
+}
+export function summarize(rows,group,totals,probes,maps,identity){
+ const part=rows.slice(group.lo,group.hi+1), first=part[0].t,last=part.at(-1).t;
+ const {peak,anchor}=group;
+ const bins={};
+ for(const r of rows){
+  const b=Math.floor((r.t-anchor)/5);
+  if(b>=-5&&b<=3)bins[b]=(bins[b]||0)+r.v;
+ }
+ for(const b in bins)if(bins[b]<settings.minimum)delete bins[b];
+ const add=k=>part.reduce((a,r)=>a+r[k],0);
+ const views=add('v'),checked=add('m'),flags=add('f');
+ const show=checked>=10&&[flags,checked-flags,views-checked].every(v=>v===0||v>=10);
+ let across=0;
+ for(let t=first;t<=last;t++)across+=totals.get(t)||0;
+ const on=(a,b)=>maps.filter(x=>x.minute>=a&&x.minute<=b);
+ return {...identity,day:date(first),duration:last-first+1,views,peak,peak1:Math.max(...part.map(x=>x.v)),
+   checked:show?checked:null,flags:show?flags:null,kind:show?'direct':'unknown',
+   reach:band(on(first,last),views),peakReach:band(on(anchor,anchor+4),peak),
+   across:across===views||across-views>=10?across:null,bins,all:null,matched:null,
+   health:health(probes.filter(p=>p.minute>=first&&p.minute<=last))};
+}
+export function botRows(day,rows){
+ return rows.filter(r=>allowedFamilies.has(r.family)&&Number.isSafeInteger(r.views)&&r.views>=settings.minimum)
+  .map(r=>({day,family:r.family,views:r.views}));
+}
+const query=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
+export async function snapshot(env,begin,end,names) {
+ const day=date(begin),cases=[],totals=new Map(), groups=new Map();
+ const rows=await query(env.REPORTS,`WITH r AS (
+   SELECT tool,minute AS t,SUM(total) AS v FROM count_minutes
+   WHERE type='pageview' AND minute>=?1 AND minute<?2 AND tool!='site' GROUP BY tool,minute
+ ), s AS (SELECT tool,minute AS t,SUM(measured) AS m,SUM(measured-total) AS f FROM screened_minutes
+    WHERE minute>=?1 AND minute<?2 GROUP BY tool,minute)
+ SELECT tool,t,v,coalesce(m,0) m,coalesce(f,0) f FROM r LEFT JOIN s USING(tool,t) ORDER BY t`,begin,end);
+ const probes=await query(env.ARCHIVE,'SELECT minute,status,ms FROM robot_probes WHERE minute>=? AND minute<? ORDER BY minute',begin,end);
+ for(const row of rows){
+  if(exclude.has(row.tool)||!names.has(row.tool))continue;
+  if(!groups.has(row.tool))groups.set(row.tool,[]);
+  groups.get(row.tool).push(row);
+  totals.set(row.t,(totals.get(row.t)||0)+row.v);
+ }
+ const col='abc'[Math.floor(begin/1440)%3];
+ for(const [tool,seq] of groups){
+  let index=0, maps=null;
+  for(const group of detect(seq)){
+   const identity={id:day+'-'+tool+'-'+(++index),tool,name:names.get(tool)};
+   if(seq[group.hi].t<reviewedThrough)continue; // Five reviewed opening cases already committed.
+   if(!maps)maps=await query(env.REPORTS,'SELECT minute, measured, '+col+' AS bits FROM reach_minutes WHERE minute>=? AND minute<? AND tool=?',begin,end,tool);
+   cases.push(summarize(seq,group,totals,probes,maps,identity));
+  }
+ }
+ const bots=botRows(day,await query(env.REPORTS,'SELECT family,views FROM bot_days WHERE day=? ORDER BY family',day));
+ return {day,cases,bots,health:health(probes),minutes:end-begin};
+}
+async function probe(db,minute){
+ const t=Date.now();let elapsed;
+ let status=0;
+ try{
+  const response=await fetch('https://coolcode.ca/',{method:'GET',redirect:'manual',signal:AbortSignal.timeout(settings.timeout)});
+  status=response.status; elapsed=Date.now()-t;
+  if(response.body)await response.body.cancel().catch(()=>{});
+ }catch{}
+ const ms=Math.max(0,elapsed??(Date.now()-t));
+ await db.prepare('INSERT OR IGNORE INTO robot_probes(minute,status,ms) VALUES(?,?,?)').bind(minute,status,ms).run();
+}
+async function state(db,k,v){
+ await db.prepare('INSERT INTO robot_state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(k,v).run();
+}
+async function collect(env,now){
+ const db=env.ARCHIVE;
+ await probe(db,now);
+ const last=Number((await db.prepare("SELECT value FROM robot_state WHERE key='check'").first())?.value||0);
+ if(now-last<55)return;
+ const today=now-now%1440;
+ const res=await fetch('https://coolcode.ca/api/v1/tools.json',{redirect:'error',signal:AbortSignal.timeout(12000)});
+ if(!res.ok)throw Error('Catalogue unavailable');
+ const data=await res.json();
+ if(data.schema!=='coolcode.catalogue.v1'||data.tools.length!==data.count||data.count<100)throw Error('Unexpected directory');
+ const names=new Map(data.tools.filter(t=>t.access==='browser'&&/^[a-z0-9-]{1,100}$/.test(t.id)&&
+  t.url==='https://coolcode.ca/'+t.id+'/'&&typeof t.title==='string'&&t.title.length<=200).map(t=>[t.id,t.title]));
+ // A full day is still available for almost 24 hours after it closes.
+ // A late or missed pass never writes a partial report as a full day.
+ const yesterday=today-1440;
+ if(yesterday>=start && now-today>=30 && now-today<1430){
+  const existing=await db.prepare('SELECT day FROM robot_days WHERE day=?').bind(date(yesterday)).first();
+  if(!existing){
+   const record=await snapshot(env,yesterday,today,names);
+   await db.prepare('INSERT OR IGNORE INTO robot_days(day,record,release_at) VALUES(?,?,?)')
+    .bind(record.day,JSON.stringify(record),today+1440).run();
+  }
+ }
+ // Hourly recovery copy. It stays private until the completed day is sealed.
+ // If a whole daily pass is missed, recover the last checkpoint with explicit partial coverage.
+ const old=await db.prepare("SELECT value FROM robot_state WHERE key='checkpoint'").first();
+ if(old){
+  const prior=JSON.parse(old.value);
+  if(prior.day<date(yesterday)||(prior.day===date(yesterday)&&now-today>=1430))await db.prepare('INSERT OR IGNORE INTO robot_days(day,record,release_at) VALUES(?,?,?)')
+    .bind(prior.day,old.value,Date.parse(prior.day+'T00:00Z')/60000+2880).run();
+ }
+ if(now-today>=30){
+  const partial=await snapshot(env,today,now-5,names);
+  await state(db,'checkpoint',JSON.stringify(partial));
+ }
+ await db.prepare('DELETE FROM robot_probes WHERE minute < ?').bind(now-2880).run();
+ await state(db,'check',String(now));
+}
+export default {
+ async scheduled(event,env){await collect(env,Math.floor(Date.now()/60000))}
+};

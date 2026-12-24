@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 348 148" role="img" aria-label="A pixel robot watching a traffic spike on a screen">
+<defs>
+ <pattern id="field" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0H12M0 0V12" stroke="#554F72" stroke-width="1.5"/></pattern>
+ <g id="star" fill="#FFC95D"><path d="M6 0h3v6h6v3H9v6H6V9H0V6h6z"/></g>
+</defs>
+<rect x="26" y="19" width="266" height="112" rx="9" fill="url(#field)"/>
+<path fill="none" stroke="#A698E8" stroke-width="2" d="M26 33V19h14m238 0h14v14M26 117v14h14m238 0h14v-14"/>
+<path fill="none" stroke="#7BE6CA" stroke-width="4" d="M8 95h31V85h12v10h14V74h12v21h15V58h13v37h16V27h13v68h12V68h14v27h12V82h12v13h22"/>
+<path d="M113 21h28V9h-28z" fill="#FF846E"/>
+<path fill="none" stroke="#FF846E" stroke-width="2" stroke-dasharray="3 4" d="M127 29v99"/>
+<use href="#star" x="47" y="40"/><use href="#star" x="155" y="26"/>
+<path d="M211 136v-12h11v-9h66v9h11v12z" fill="#FF846E"/>
+<path d="M241 109h26v18h-26z" fill="#D65649"/>
+<path d="M250 25h6v19h-6z" fill="#FFC95D"/>
+<path d="M245 13h16v16h-16z" fill="#FF846E"/>
+<path d="M249 16h7v5h-7z" fill="#FFE6BD"/>
+<path fill="#FFC95D" d="M211 40h85v6h9v8h7v46h-7v8h-9v6h-85v-6h-9v-8h-7V54h7v-8h9z"/>
+<path fill="#E7A74B" d="M305 54h7v46h-7v8h-9v6h-85v-6h77v-6h10v-8h7z"/>
+<path d="M185 64h7v25h-7zm130 0h7v25h-7z" fill="#FF846E"/>
+<path d="M211 53h82v6h6v26h-6v6h-82v-6h-6V59h6zM236 98h32v6h-32z" fill="#211F38"/>
+<path fill="#FAFFF3" d="M222 61h14v20h-14zm46 0h14v20h-14z"/>
+<path fill="#7BE6CA" d="M222 75h14v6h-14zm46 0h14v6h-14zM246 132h12v4h-12z"/>
+<use href="#star" x="314" y="33"/><path d="M155 138h173" stroke="#A698E8" stroke-width="2"/>
+</svg>

@@ -1,40 +1,144 @@
 <!doctype html>
-<html lang="en-CA" data-theme="forest">
+<html lang="en-CA">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="{{DESCRIPTION}}">
-  <title>{{TITLE}} · CoolCode</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.mjs"></script>
-  {{VISIT_COUNTER}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#211f38">
+<title>Robot Watch · When robots attack? | CoolCode</title>
+<meta name="description" content="Replay bursts of automated traffic on CoolCode. Compare pageviews, estimated network addresses and signs of service trouble. Explore library case studies or try your own counts.">
+<link rel="canonical" href="https://coolcode.ca/robotwatch/">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="stylesheet" href="./style.css">
+<script defer src="/assets/tool-metrics.js" data-tool="robotwatch" referrerpolicy="no-referrer"></script>
+<script defer src="./app.js"></script>
 </head>
-<body data-tool-id="{{TOOL_ID}}">
-  <a class="skip" href="#main">Skip to content</a>
-  <header><a href="https://coolcode.ca/">← CoolCode.ca</a><a href="{{SOURCE_URL}}">Source &amp; instructions ↗</a></header>
-  <main id="main">
-    <h1>{{TITLE}}</h1>
-    <p class="intro">{{DESCRIPTION}}</p>
-    {{COMMITMENTS}}
-    <section aria-labelledby="example-title">
-      <h2 id="example-title">Remove duplicate lines</h2>
-      <p>Edit the city names or paste your own list, one item per line. The first copy of each line keeps its place.</p>
-      <p id="status" role="status" aria-live="polite">3 unique lines. 1 duplicate removed.</p>
-      <div class="panels">
-        <div><label for="input">Original lines</label><textarea id="input" rows="5" maxlength="100000" spellcheck="false" placeholder="Paste one item per line">Halifax
-Langley
-Halifax
-Vancouver</textarea></div>
-        <div><label for="output">Cleaned lines</label><textarea id="output" rows="5" readonly spellcheck="false">Halifax
-Langley
-Vancouver</textarea></div>
-      </div>
-      <div class="actions"><button id="sample" type="button">Restore example</button><button id="clear" type="button">Clear</button><button id="copy" type="button" hidden>Copy result</button></div>
-      <noscript><p>This tool needs JavaScript to process your text. The source is available above.</p></noscript>
-    </section>
-    <!-- common-use-links -->
-    <aside aria-label="Privacy"><strong>Stays on your device.</strong> The browser processes your text in this tab. Reloading clears it.</aside>
-  </main>
-  <footer>Part of <a href="https://coolcode.ca/">the CoolCode collection</a>. {{ISSUE_LINK}}</footer>
-</body>
-</html>
+<body data-tool-id="robotwatch">
+<a class="skip" href="#archive">Skip to the cases</a>
+<header class="masthead" id="top"><div class="wrap">
+<div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
+<nav aria-label="Robot Watch"><a href="#archive">Cases</a><a href="#trends">Trends</a><a href="#crawlers">Crawlers</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<div class="hero">
+<div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
+<h1>When robots attack<span>?</span></h1>
+<p class="deck">A crowd of addresses can belong to a single crawler. Replay the traffic bursts and see what the evidence supports.</p></div>
+<img src="./mast.svg" width="348" height="148" alt="" class="mascot">
+</div></div></header>
+<main id="main" class="wrap" data-no-coolcode-discovery>
+<noscript><p class="box">Turn on JavaScript for interactive charts, or read the <a href="./data/archive.json">aggregate case archive</a> and the <a href="#method">methods</a>.</p></noscript>
+<section id="archive" aria-labelledby="archiveHeading">
+<div class="section-head"><h2 id="archiveHeading">Replay a burst</h2><p id="archive-status" role="status">Reading the public archive…</p></div>
+<div id="load-error" class="box" hidden><h3>Archive unavailable</h3><p>Check the <a href="./data/archive.json">data file</a> or try again later. You can still <a href="#lab">use a local CSV</a>.</p></div>
+<div id="archive-ready" hidden>
+<button id="go-back" hidden>Restore public archive</button>
+<p class="notice" id="notice" role="status" hidden></p>
+<div class="split">
+<aside class="rail box">
+<div class="flex"><h3>Case files</h3><span class="mono" id="case-count"></span></div>
+<div class="filters">
+<label>Evidence<select id="filter">
+<option value="all">All cases</option><option value="direct">Tool screening</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
+</select></label>
+<label>Sort by<select id="sort"><option value="day">Most recent</option><option value="peak">Highest peak</option><option value="views">Most views</option><option value="duration">Longest</option></select></label>
+</div>
+<label class="search-field">Find a tool<input type="search" id="search" placeholder="Search the cases" maxlength="80" autocomplete="off" spellcheck="false"></label>
+<div id="cases" class="cases" aria-label="Available cases"></div>
+<div id="no-matches" hidden><p class="quiet">No matching cases.</p><button id="clear">Clear filters</button></div>
+<p class="quiet small nonempty">Bars compare the busiest five minutes in each case. <span class="touch-hint">Scroll sideways for more cases.</span></p>
+</aside>
+<article class="story box" id="story" aria-labelledby="name">
+<div class="paper">
+<div class="flex"><div class="eyebrow" id="when"></div><span class="badge" id="evidence"></span></div>
+<div class="flex story-title"><h3 id="name" tabindex="-1"></h3><div class="actions"><button id="copy">Copy link</button><button id="print">Print case</button></div></div>
+<p id="copy-msg" role="status" class="quiet small"></p>
+<p id="lead" aria-live="polite"></p>
+<div class="readings" id="readings"></div>
+</div>
+<figure class="scope">
+<div class="flex">
+<h4>Five-minute blocks</h4>
+<div class="toggle" role="group" aria-label="Replay chart scale"><button id="fit" aria-pressed="true">Fit case</button><button id="same" aria-pressed="false">Shared scale</button></div>
+</div>
+<div class="flex legend" id="legend"></div>
+<div class="graph" id="plot"></div>
+<div class="flex controls"><button id="play">▷ Replay</button><input type="range" id="scrub" min="-5" max="3" value="0" aria-label="Minutes in five-minute steps relative to peak"><button id="peak">Peak</button></div>
+<output id="reading" for="scrub"></output>
+<figcaption>Minutes relative to each peak. A dot or missing bar means fewer than ten views or no reading. Nearby blocks can extend beyond the burst.</figcaption>
+</figure>
+<div class="paper lower">
+<div class="compare controls"><label>Compare with<select id="compare"></select></label></div>
+<div class="table-wrap" id="difference" hidden></div>
+<div id="share"><div class="flex"><h4>Share of counted tool views during the burst</h4><strong id="share-percent"></strong></div><div class="track"><span id="share-fill"></span></div><p id="share-text" class="quiet small"></p></div>
+<div class="finding" id="finding"><h4 id="signal-title"></h4><p id="signal"></p></div>
+<div class="pair">
+<div><h4>Phantom audience?</h4><p id="reach" class="quiet"></p></div>
+<div><h4>Service impact</h4><p id="impact" class="quiet"></p></div>
+</div>
+<p class="quiet small case-end" id="case-end"></p>
+</div>
+</article>
+</div>
+</div>
+</section>
+<section class="chapter" id="trends" hidden aria-labelledby="history-title">
+<p class="eyebrow">Archive index</p>
+<div class="section-head"><h2 id="history-title">When did traffic surge?</h2><span class="quiet" id="trend-range"></span></div>
+<div class="box paper">
+<div class="flex"><h3>Cases over time</h3><label class="inline">Show<select id="history-metric"><option value="cases">Bursts per day</option><option value="views">Burst views per day</option><option value="peak">Largest five-minute peak</option><option value="minutes">Minutes scanned</option></select></label></div>
+<p id="history-note" class="quiet"></p><div class="history" id="history"></div>
+<div class="flex controls" id="navigation"><button id="earlier">← Earlier</button><p id="history-page" class="mono"></p><button id="later">Later →</button></div>
+<p class="quiet small">UTC dates. A dash means no coverage figure was published. Partial days can miss cases. Automated scans restart at midnight UTC. A burst crossing midnight may be split or missed.</p>
+</div>
+<div class="duo">
+<div class="box paper"><h3>Which tools saw the biggest bursts?</h3><label class="inline">Rank by<select id="target-metric"><option value="views">Burst views</option><option value="cases">Number of bursts</option><option value="peak">Five-minute peak</option></select></label>
+<div id="targets"></div><p class="quiet small">Includes every evidence level. Automated case rankings exclude Robot Watch itself. Popular links can also trigger a case. Select a name to find its cases.</p>
+</div>
+<div class="box paper" id="crawlers"><h3>Which crawlers identified themselves?</h3>
+<label class="inline">Report<select id="bot-day"><option value="all">All published dates</option></select></label>
+<div id="bots"></div><p class="quiet small">Daily counts across participating tools. A name needs ten views in a UTC day to appear. A software label can be imitated. These totals cannot identify a specific case or operator.</p>
+</div></div>
+<div class="box paper health"><div class="flex"><h3>How was the site responding?</h3><a href="#method">How we check</a></div>
+<div id="health"></div>
+<p class="quiet small">A separate check samples the CoolCode homepage. A response can be slow for many reasons. A successful sample can miss a brief outage or a problem on another page.</p></div>
+</section>
+<section id="libraries" class="chapter" aria-labelledby="library-title">
+<p class="eyebrow">Across the web</p>
+<div class="section-head"><h2 id="library-title">What libraries saw</h2><a class="button" href="./libraries/">Contribute a study ↗</a></div>
+<p class="intro">Library systems often count HTTP requests. A single page can make many requests. CoolCode records pageview reports. Compare the patterns within each study.</p>
+<div class="duo" id="library-list"><p>Read the <a href="./libraries/">library guide</a> for ways to share aggregate figures.</p></div>
+</section>
+<section id="lab" class="chapter" aria-labelledby="lab-title"><p class="eyebrow">Local experiment</p><h2 id="lab-title">Find a burst in your own counts</h2>
+<div class="box paper">
+<p>Choose a CSV of minute totals or run a fictional example. The detector reads the file in this tab and scans each UTC day separately. It never uploads the rows or saves a copy. Imported cases stay out of the public archive.</p>
+<details><summary>File format and sample</summary><p>Use one row per active UTC minute per tool. Give each tool an anonymous label of up to 46 lowercase letters, digits or hyphens, starting with a letter. Keep addresses and individual events out of the file. Enter zero in both screening columns when there was no coverage.</p>
+<pre id="example">tool,minute,views,screened,flagged
+example,2026-01-01T10:00Z,52,52,51
+example,2026-01-01T10:01Z,57,57,55</pre>
+<p class="quiet small">Plain comma-separated fields only. Up to 2 MB, 25,000 rows and 300 bursts. Missing rows count as idle minutes. Use a complete period to avoid cutting a burst short.</p></details>
+<div class="actions lab-actions"><label>Choose aggregate CSV<input id="load" type="file" accept=".csv,text/csv"></label><button id="demo">Run example</button><button id="reset" hidden>Restore archive</button></div>
+<p id="lab-msg" role="status"></p>
+</div></section>
+<section id="method" class="chapter" aria-labelledby="how-title">
+<p class="eyebrow">Methods and sources</p><h2 id="how-title">What counts as a burst?</h2>
+<div class="box paper methods">
+<p>A tool qualifies at <b>100 reported pageviews in five minutes</b>. Each active UTC minute closes a rolling five-minute window. We merge overlapping or touching qualifying windows, count each view once and trim quiet edges. Tied peaks use the first window. Scanning starts over each UTC day. A burst spanning midnight can split or go undetected. The threshold can miss slow crawls and catch popular links.</p>
+<details><summary>What do the evidence labels mean?</summary><p><b>Tool screening.</b> A filter examined at least part of the burst for signs of automation, including declared crawlers, link previews, scripts and headless browsers. An unflagged load could still be automated. Any unscreened views remain unknown.</p>
+<p><b>Indirect evidence.</b> In the early Data Drawer case, the separate all-tool count and crawler or preview tally matched in every minute. That supports an inference for the burst. The tool itself had no screening result then.</p>
+<p><b>Unresolved.</b> We have counts without enough evidence to judge automation. No case here establishes malicious intent. Demonstrating service disruption requires independent evidence of impaired access.</p></details>
+<details><summary>What gets counted and what stays private?</summary>
+<p>Participating pages report a load when their counter runs. Reloads count again. Scripts that never send a report are invisible. Privacy settings, rate limits or blocked scripts can also leave gaps. See <a href="https://coolcode.ca/about/#counting">how CoolCode counts</a>.</p>
+<p>Temporary aggregate counters estimate distinct IP addresses within a window. One computer may use several, and many users may share one. Estimates appear in bands of 25 where the counters covered the full period and had enough distinct activity. Never add these estimates across periods. This archive contains no IP addresses, raw browser strings, visitor identifiers or individual browsing histories.</p>
+<p>The public cases are dated summaries. The five-minute chart omits small groups. Adjacent blocks may include traffic outside the detected event. The archive preserves these summaries after short-lived counters expire.</p></details>
+<details><summary>How is service impact measured?</summary>
+<p>A scheduled sample requests the CoolCode homepage from Cloudflare about every five minutes. The timer runs through receipt of response headers. The slow threshold is two seconds and the timeout is ten seconds. Successful responses have a status in the 200s. Slow counts and medians cover successful responses only. Medians are rounded to 50 milliseconds. Only samples that overlap a case can appear in its summary. A dash indicates missing data.</p>
+</details>
+<details id="sources"><summary>Download and cite the archive</summary>
+<p>CoolCode compiles these aggregate observations from its own counters and homepage checks. Automated releases wait at least 24 hours after the UTC day ends. The first five cases were reviewed separately at launch. Dates describe the observations in UTC. Coverage may be partial. The numbers only describe the activity CoolCode can measure. Automated scans include eligible public browser tools. They exclude Robot Watch itself, site pages, Notice Guide and Password Exposure Check.</p>
+<p id="updated"></p>
+<p><a href="./data/archive.json">Download archive JSON</a> · <a href="./libraries.json">Library references</a> · <a href="https://github.com/jsdyer/robotwatch">Source and documentation</a> · <a href="https://github.com/jsdyer/robotwatch/commits/main/">Revision history</a></p>
+<p>When citing a case, include CoolCode, the tool name, the UTC date and the case link. Refer to the original publishers for the terms governing library material.</p></details>
+</div></section>
+<!-- common-use-links -->
+<p data-coolcode-commitments><small>No CoolCode account · No ads · <a href="/about/#our-commitments">How CoolCode works</a></small></p>
+</main>
+<footer class="wrap foot"><div><b>By Jeffrey Dyer</b> · <a href="https://coolcode.ca/">CoolCode.ca</a></div><div><a href="https://coolcode.ca/about/#our-commitments">Our commitments</a> · <a href="/report/?tool=robotwatch">Report an issue</a> · <a href="https://github.com/jsdyer/robotwatch">GitHub</a> · <a href="#top">Back to top</a></div></footer>
+</body></html>

@@ -1,0 +1,46 @@
+[
+  {
+    "name": "McGill Libraries",
+    "region": "Québec, Canada",
+    "year": 2026,
+    "summary": "McGill traced repeated daily outages of eScholarship and its AtoM archival site to automated traffic. Serving cached copies through a content delivery network helped keep both collections available.",
+    "url": "https://news.library.mcgill.ca/keeping-mcgills-digital-collections-running-smoothly-a-libraries-it-services-collab/",
+    "note": "McGill’s January 2026 account dates the first disruptions to early 2024. It describes the improvement without giving a measured uptime percentage."
+  },
+  {
+    "name": "University of Victoria Libraries",
+    "region": "British Columbia, Canada",
+    "year": 2026,
+    "summary": "In a CBC interview, the director of collections and digital infrastructure described how traffic from bots can briefly put library sites out of reach of readers.",
+    "url": "https://www.apla.ca/2026/11/25/university-libraries-are-being-swarmed-by-ai-bots-putting-public-access-at-risk/",
+    "note": "The Atlantic Provinces Library Association republished the interview in November 2026. It gives no outage count specific to UVic."
+  },
+  {
+    "name": "University of Manitoba Libraries",
+    "region": "Manitoba, Canada",
+    "year": 2026,
+    "summary": "MSpace uses software to manage the load from AI crawlers. The repository explains why it cannot reliably separate harvesting for discovery from harvesting for model training.",
+    "url": "https://umanitoba.ca/libraries/help-and-services/research-support/open-accesss/mspace-support/about",
+    "note": "Policy observed in December 2026. This documents a preventive measure. It does not establish an outage."
+  },
+  {
+    "name": "UNC Chapel Hill Libraries",
+    "region": "North Carolina, USA",
+    "year": 2024,
+    "summary": "After the library limited costly catalogue searches, weekly requests fell by 81%. The count of distinct IP addresses rose from 207,351 to 220,110. An address count alone would have missed the drop in traffic.",
+    "url": "https://journal.code4lib.org/articles/18489",
+    "metric": "Catalogue requests per week",
+    "unit": "requests",
+    "before": 3604924,
+    "after": 673031,
+    "note": "The library compared 28 November–4 December with 6–12 December 2024. It excluded the deployment day. Server requests and CoolCode pageviews measure different activity."
+  },
+  {
+    "name": "Duke University Libraries",
+    "region": "North Carolina, USA",
+    "year": 2025,
+    "summary": "On 1 June, Duke recorded 3.4 million catalogue requests from 2.1 million distinct IP addresses. Pages that typically loaded in two to three seconds took over 70 seconds. By 4 June, after filtering, the reported time was 2.12 seconds.",
+    "url": "https://dukespace.lib.duke.edu/items/a99a4736-6542-4ef1-8492-41c80e58e1be",
+    "note": "Sean Aery’s Anubis pilot report, pages 8–10, documents a service disruption and cautions against assuming intent. The request totals before and after filtering cover different points in the system."
+  }
+]

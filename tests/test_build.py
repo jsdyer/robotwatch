@@ -1,141 +1,50 @@
-import json
+import copy, json, sys, tempfile, unittest, shutil
+from datetime import datetime, timezone
 from pathlib import Path
-import re
-import shutil
-import sys
-import tempfile
-import unittest
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build import ROOT, build, metadata
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
+from build import ROOT,build
+from refresh import validate,merge
 
-
-class BuildTests(unittest.TestCase):
+class RobotTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
-        shutil.copytree(ROOT / "web", self.root / "web")
-        shutil.copyfile(ROOT / "tool.json", self.root / "tool.json")
-        shutil.copyfile(ROOT / "README.md", self.root / "README.md")
+        self.seed=json.loads((ROOT/'web/data/archive.json').read_text())
+        self.now=datetime(2099,1,3,12,0,tzinfo=timezone.utc)
+        self.new={**next(c for c in self.seed['cases'] if c['tool']=='planetpapers' and c['kind']=='direct'),
+                  'day':'2099-01-01','id':'2099-01-01-new-tool-1','tool':'new-tool','name':'New tool','all':None,'matched':None}
+        self.packet={'day':self.new['day'],'minutes':1440,'cases':[self.new],
+                  'bots':[{'day':'2099-01-01','family':'Googlebot','views':300}],
+                  'health':dict(samples=55,failures=1,slow=3,medianMs=200)}
+        self.feed={'version':1,'checked_at':self.now.isoformat(),'days':[self.packet]}
 
-    def edit(self, **changes):
-        tool = json.loads((self.root / "tool.json").read_text())
-        tool.update(changes)
-        (self.root / "tool.json").write_text(json.dumps(tool))
+    def test_freeze_and_add(self):
+        validate(self.seed)
+        a,s=merge(self.seed,self.feed,self.now)
+        self.assertEqual(a['cases'][:-1],self.seed['cases'])
+        self.assertEqual(a['cases'][-1],self.new)
+        self.assertEqual(merge(a,self.feed,self.now)[0],a)
+        self.new['name']='Conflicting edit'
+        with self.assertRaises(ValueError):merge(a,self.feed,self.now)
 
-    def test_build_is_scoped_to_web_and_escapes_metadata(self):
-        (self.root / "private.txt").write_text("must not publish")
-        self.edit(title='<img src=x onerror="bad()">')
-        build(self.root)
-        page = (self.root / "dist/index.html").read_text()
-        self.assertIn('&lt;img', page)
-        self.assertNotIn('<img', page)
-        self.assertNotIn('{{', page)
-        self.assertIn('href="./style.css"', page)
-        self.assertFalse((self.root / "dist/private.txt").exists())
-        self.assertTrue((self.root / "dist/.nojekyll").exists())
+    def test_unexpected_fields_undersized_samples_stale_or_early_payload_do_not_pass(self):
+        for changes in [{'id':'bad/route'},{'untrusted':'secret'},{'reach':'8–9'},{'peak':80},
+                        {'bins':{'1':3,'0':self.new['peak']}},{'flags':3},{'tool':'robotwatch'}]:
+            f=copy.deepcopy(self.feed)
+            f['days'][0]['cases'][0].update(changes)
+            with self.assertRaises(ValueError):merge(self.seed,f,self.now)
+        with self.assertRaises(ValueError):merge(self.seed,{**self.feed,'days':[]},self.now)
+        self.feed['checked_at']='2099-01-02T00:00:00Z'
+        with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+        with self.assertRaises(ValueError):merge(self.seed,self.feed,datetime(2099,1,2,tzinfo=timezone.utc))
 
-    def test_reporting_is_scoped_to_initialized_coolcode_tools(self):
-        for owner, slug, enabled in [
-            ("jsdyer", "coolcode-tool-template", False),
-            ("another-owner", "my-tool", False),
-            ("jsdyer", "my-tool", True),
-        ]:
-            with self.subTest(owner=owner, slug=slug):
-                self.edit(id=slug, url=f"/{slug}/", source=f"https://github.com/{owner}/{slug}")
-                build(self.root)
-                page = (self.root / "dist/index.html").read_text()
-                self.assertEqual('/assets/tool-metrics.js' in page, enabled)
-                self.assertEqual('data-coolcode-commitments' in page, enabled)
-                self.assertEqual('href="/about/#our-commitments"' in page, enabled)
-                self.assertEqual(f'https://coolcode.ca/report/?tool={slug}' in page, enabled)
-                self.assertNotIn("{{", page)
-
-    def test_common_pages_are_opt_in_and_preserve_root_search_title_and_stats(self):
-        self.edit(id="example", url="/example/", source="https://github.com/jsdyer/example")
-        build(self.root)
-        route = self.root / "dist/remove-duplicate-cities/index.html"
-        self.assertFalse(route.exists())
-        entry = self.root / "web/index.html"
-        entry.write_text(re.sub(r"<title>.*?</title>", "<title>Custom search title · CoolCode</title>",
-                                entry.read_text(), count=1, flags=re.S))
-        shutil.copytree(ROOT / "examples/common-pages", self.root / "common-pages")
-        build(self.root)
-        root = (self.root / "dist/index.html").read_text()
-        self.assertIn("<title>Custom search title · CoolCode</title>", root)
-        self.assertIn('href="./remove-duplicate-cities/"', root)
-        self.assertIn('rel="canonical" href="https://coolcode.ca/example/"', root)
-        page = route.read_text()
-        self.assertIn("<title>Remove duplicate cities from a list · CoolCode</title>", page)
-        self.assertIn('rel="canonical" href="https://coolcode.ca/example/remove-duplicate-cities/"', page)
-        self.assertIn('src="../app.mjs"', page)
-        self.assertIn('data-tool-id="example"', page)
-        self.assertEqual(page.count('data-coolcode-commitments'), 1)
-        self.assertIn('src="/assets/tool-metrics.js"', page)
-        self.assertIn("Vancouver\nHalifax\nCharlottetown</textarea>", page)
-
-    def test_rejects_invalid_common_page_paths_and_collisions(self):
-        directory = self.root / "common-pages"
-        directory.mkdir()
-        manifest = directory / "manifest.json"
-        for slug in ("../escape", "/absolute", "a/b", "x?name=1", ""):
-            with self.subTest(slug=slug):
-                manifest.write_text(json.dumps([{"slug": slug, "title": "T", "description": "D"}]))
-                with self.assertRaises(ValueError):
-                    build(self.root)
-        manifest.write_text('[{"slug":"data","title":"Data","description":"Some data"}]')
-        (self.root / "web/data").mkdir()
-        with self.assertRaisesRegex(ValueError, "collides"):
-            build(self.root)
-
-    def test_navigation_on_nested_pages_is_independent_of_counting(self):
-        folder = self.root / "web" / "records"
-        folder.mkdir()
-        for name, markup in {
-            "index": "<HEAD>\n<title>Records</title></HEAD><body>One</body>",
-            "count": '<head><script src="/assets/page-views.js"></script></head>',
-            "layout": '<head><script src="/assets/tool-layout.js?v=2"></script></head>',
-            "finder": '<head><script src="/assets/tool-finder.js"></script></head>',
-            "isolated": "<head></head><body data-no-coolcode-layout></body>",
-            "redirect": '<head><meta http-equiv="refresh" content="0;url=../"></head>',
-            "fragment": "<p>Example</p>",
-        }.items():
-            (folder / (name + ".html")).write_text(markup)
-        build(self.root)
-        out = self.root / "dist" / "records"
-        self.assertNotIn("tool-finder.js", (out / "index.html").read_text())
-        self.edit(id="example", url="/example/", source="https://github.com/jsdyer/example")
-        build(self.root)
-        for path in out.glob("*.html"):
-            text = path.read_text()
-            self.assertEqual(text.count("tool-finder.js"), int(path.stem in {"index", "count", "finder"}))
-            self.assertNotIn("tool-metrics.js", text)
-        self.assertIn('referrerpolicy="no-referrer"', (out / "index.html").read_text())
-        self.assertNotIn("tool-finder.js", (out.parent / "index.html").read_text())
-
-    def test_url_matches_tool_id(self):
-        self.edit(url="/different/")
-        with self.assertRaises(ValueError): metadata(self.root)
-
-    def test_requires_a_source_sentence_and_a_guide_note(self):
-        (self.root / "README.md").write_text("# A tool")
-        with self.assertRaisesRegex(ValueError, "README note"):
-            metadata(self.root)
-        self.edit(data_info={"mode": "local", "detail": ""})
-        with self.assertRaisesRegex(ValueError, "homepage card"):
-            metadata(self.root)
-
-    def test_browser_access_is_explicit(self):
-        self.edit(access="install")
-        with self.assertRaisesRegex(ValueError, "immediately usable"):
-            metadata(self.root)
-
-    def test_failed_build_keeps_existing_output(self):
-        build(self.root)
-        existing = (self.root / "dist/index.html").read_bytes()
-        self.edit(source="javascript:bad()")
-        with self.assertRaises(ValueError): build(self.root)
-        self.assertEqual((self.root / "dist/index.html").read_bytes(), existing)
-
-
-if __name__ == "__main__": unittest.main()
+    def test_permanent_case_pages_and_metadata(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)
+            shutil.copytree(ROOT/'web',folder/'web')
+            for f in ('README.md','tool.json'):shutil.copy(ROOT/f,folder/f)
+            build(folder)
+            output=folder/'dist'
+            self.assertEqual(len(list((output/'cases').glob('*/index.html'))),len(self.seed['cases']))
+            self.assertIn('Data Drawer',(output/'cases/2026-12-24-datadrawer-1/index.html').read_text())
+            self.assertIn('application/ld+json',(output/'index.html').read_text())
+            self.assertTrue((output/'libraries/index.html').is_file())
+            self.assertFalse((output/'worker').exists())

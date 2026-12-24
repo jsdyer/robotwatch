@@ -43,102 +43,73 @@ def metadata(root=ROOT):
     return tool
 
 
-def read_common_pages(root):
-    directory = root / "common-pages"
-    path = directory / "manifest.json"
-    if not path.exists():
-        return []
-    if directory.is_symlink() or path.is_symlink():
-        raise ValueError("Common-use definitions must not be symlinks")
-    entries = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(entries, list):
-        raise ValueError("Expected a list of common-use pages")
-    seen = set()
-    for entry in entries:
-        if not isinstance(entry, dict) or set(entry) != {"slug", "title", "description"}:
-            raise ValueError("Each common-use page needs a slug, title and description")
-        if not all(isinstance(v, str) and v.strip() for v in entry.values()):
-            raise ValueError("Empty or invalid common-use page field")
-        slug = entry["slug"]
-        if not SLUG.fullmatch(slug) or slug in seen:
-            raise ValueError("Common-use slugs must be safe, unique directory names")
-        seen.add(slug)
-    return entries
-
-
-def is_coolcode(tool):
-    slug = tool["id"]
-    return (slug != "coolcode-tool-template"
-            and tool["source"].rstrip("/") == f"https://github.com/jsdyer/{slug}")
-
-
-def render_page(page, tool, asset_prefix):
-    page = page.replace("{{ASSET_PREFIX}}", asset_prefix)
-    for token, key in {"TITLE": "title", "DESCRIPTION": "description", "TOOL_ID": "id", "SOURCE_URL": "source"}.items():
-        placeholder = "{{" + token + "}}"
-        if placeholder not in page:
-            raise ValueError(f"Missing template placeholder: {placeholder}")
-        page = page.replace(placeholder, escape(tool[key], quote=True))
-    slug = tool["id"]
-    on_coolcode = is_coolcode(tool)
-    site_markup = {
-        "{{COMMITMENTS}}": ('<p data-coolcode-commitments><small>No CoolCode account · No ads · '
-                            '<a href="/about/#our-commitments">How CoolCode works</a></small></p>'),
-        "{{VISIT_COUNTER}}": '<script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>',
-        "{{ISSUE_LINK}}": f'<a href="https://coolcode.ca/report/?tool={slug}" referrerpolicy="no-referrer">Report an issue</a>',
-    }
-    for placeholder, markup in site_markup.items():
-        if placeholder not in page:
-            raise ValueError(f"Missing template placeholder: {placeholder}")
-        page = page.replace(placeholder, markup if on_coolcode else "")
-    if re.search(r"\{\{[A-Z_]+\}\}", page):
-        raise ValueError("Unresolved template placeholder in web/index.html")
-    return add_search_metadata(page, tool)
-
-
 def build(root=ROOT):
-    tool = metadata(root)
-    output = root / "dist"
-    if output.is_symlink():
-        raise ValueError("dist must not be a symlink")
-    web = root / "web"
-    if web.is_symlink() or any(p.is_symlink() for p in web.rglob("*")):
-        raise ValueError("web/ must not contain symlinks")
-    with tempfile.TemporaryDirectory(prefix="coolcode-tool-") as temporary:
-        stage = Path(temporary) / "site"
-        shutil.copytree(web, stage)
-        index = stage / "index.html"
-        page = index.read_text(encoding="utf-8")
-        common = read_common_pages(root)
-        links = ' · '.join(f'<a href="./{entry["slug"]}/">{escape(entry["title"])}</a>' for entry in common)
-        marker = "<!-- common-use-links -->"
-        if common and marker not in page:
-            raise ValueError("Add the common-use-links marker to the main page")
-        page = page.replace(marker, f'<nav aria-label="Common uses">{links}</nav>' if common else "")
-        index.write_text(render_page(page, tool, "./"), encoding="utf-8")
-        for entry in common:
-            directory = stage / entry["slug"]
-            if directory.exists():
-                raise ValueError(f"Common-use route collides with web content: {entry['slug']}")
-            directory.mkdir()
-            definition = root / "common-pages" / (entry["slug"] + ".html")
-            if definition.is_symlink():
-                raise ValueError("Common-use HTML must not be a symlink")
-            preset = dict(tool, title=entry["title"], description=entry["description"],
-                          url=f'{tool["url"]}{entry["slug"]}/')
-            body = render_page(definition.read_text(encoding="utf-8"), preset, "../")
-            (directory / "index.html").write_text(body, encoding="utf-8")
-        if is_coolcode(tool):
-            finish_navigation(stage)
-        (stage / ".nojekyll").touch()
+    from refresh import validate, keys, integer
+    from datetime import datetime
+    tool=metadata(root)
+    output=root/'dist'
+    web=root/'web'
+    if web.is_symlink() or output.is_symlink() or any(p.is_symlink() for p in web.rglob('*')):
+        raise ValueError('Do not build through symlinks')
+    archive=json.loads((web/'data/archive.json').read_text())
+    validate(archive)
+    status=json.loads((web/'data/status.json').read_text())
+    keys(status,'version checked_at cases last_released_day')
+    if status['cases']!=len(archive['cases']) or not datetime.fromisoformat(status['checked_at'].replace('Z','+00:00')).tzinfo:
+        raise ValueError('Inconsistent check record')
+    origin='https://coolcode.ca/robotwatch/'
+    dates=sorted({r['day'] for r in archive['cases']+archive['coverage']})
+    dataset={"@type":"Dataset","@id":origin+'#dataset',"name":"Robot Watch · CoolCode traffic bursts",
+        "description":"Dated aggregate tool bursts with at least 100 reported pageviews in five minutes. Includes delayed automation evidence when available. Coverage can be partial.",
+        "url":origin,"isAccessibleForFree":True,"creator":{"@type":"Person","name":"Jeffrey Dyer"},
+        "temporalCoverage":dates[0]+'/'+dates[-1],"dateModified":archive['updated'],
+        "distribution":{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":origin+'data/archive.json'}}
+    with tempfile.TemporaryDirectory(prefix='robotwatch-') as tmp:
+        stage=Path(tmp)/'site'
+        shutil.copytree(web,stage)
+        path=stage/'index.html'
+        page=path.read_text()
+        for token in ('data-coolcode-commitments','/assets/tool-metrics.js','/report/?tool=robotwatch','data/archive.json','id="method"'):
+            if token not in page:
+                raise ValueError('Missing '+token)
+        page=add_search_metadata(page,tool,category='EducationalApplication',datasets=[dataset])
+        # Permanently addressable plain HTML versions work without JavaScript.
+        links=[]
+        for case in archive['cases']:
+            ident=case['id']
+            dest=stage/'cases'/ident
+            dest.mkdir(parents=True)
+            title=escape(case['name'])+' · '+case['day']
+            links.append(f'<li><a href="./cases/{ident}/">{title} · {case["views"]:,} views</a></li>')
+            evidence='No reliable tool-level screening result is available for this burst.'
+            if case['kind']=='context':
+                evidence=f'All {case["all"]:,} tool views across CoolCode carried a crawler or link-preview signature during this interval. This is indirect evidence.'
+            elif case['kind']=='direct':
+                evidence=f'{case["flags"]:,} of {case["checked"]:,} screened pageviews had automation signals.'
+            bars=''.join(f'<tr><td>{int(k)*5:+} min</td><td>{v:,}</td></tr>' for k,v in sorted(case['bins'].items(), key=lambda kv:int(kv[0])))
+            url=origin+'cases/'+ident+'/'
+            article=f"""<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} · Robot Watch</title><link rel="canonical" href="{url}"><link rel="icon" href="../../favicon.svg">
+<style>body{{background:#faf7f0;color:#211f38;font:1.1rem/1.6 system-ui,sans-serif;max-width:43rem;margin:3em auto;padding:0 1em}}h1{{font-size:clamp(2rem,6vw,3rem);line-height:1.1;letter-spacing:-.04em}}a{{color:#4c338f}}th,td{{padding:.5rem 1rem;text-align:left;border-bottom:1px solid #b7b4c1}}table{{border-collapse:collapse;background:white}}</style></head><body>
+<main><a href="../../#case={ident}">Open interactive replay →</a><h1>{title}</h1>
+<p>{case['views']:,} pageviews over {case['duration']} minutes. The busiest five-minute window held {case['peak']:,} views, peaking at {case['peak1']:,} in one minute. Dates are UTC.</p>
+<p>{evidence} A traffic burst cannot establish intent or a service outage.</p>
+<table><caption>Five-minute blocks relative to the peak</caption><tr><th>Start</th><th>Views</th></tr>{bars}</table>
+<p>Blocks can extend outside the case. Counts below ten are omitted. Unavailable blocks are also omitted.</p>
+<p>Source · <a href="../../data/archive.json">CoolCode archive</a> · <a href="../../#method">Methods</a> · <a href="/report/?tool=robotwatch">Corrections</a></p>
+<p>By Jeffrey Dyer · <a href="/">CoolCode.ca</a></p></main></body></html>"""
+            (dest/'index.html').write_text(article)
+        index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
+        page=page.replace('<!-- common-use-links -->',index)
+        path.write_text(page)
+        (stage/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+origin+part+'</loc></url>' for part in ['', 'libraries/']+['cases/'+c['id']+'/' for c in archive['cases']])+'</urlset>')
+        finish_navigation(stage)
+        (stage/'.nojekyll').touch()
         if output.exists():
             shutil.rmtree(output)
-        shutil.copytree(stage, output)
-    print(f'Built dist/ for {tool["id"]}')
+        shutil.copytree(stage,output)
+    print('Built Robot Watch with',len(links),'permanent case pages')
 
 
-if __name__ == "__main__":
-    try:
-        build()
-    except (OSError, ValueError) as exc:
-        raise SystemExit(f"Build failed: {exc}")
+if __name__=='__main__':
+    build()

@@ -1,0 +1,479 @@
+/* Robot Watch · By Jeffrey Dyer. Case links contain only public archive IDs. */
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const labels = {direct:'Tool screening', context:'Indirect evidence', unknown:'Unresolved'};
+const fmt = new Intl.NumberFormat('en-CA');
+const n = x => Number.isFinite(x) ? fmt.format(x) : '—';
+const pct = (a,b) => (a / b * 100).toFixed(1) + '%';
+const pretty = day => new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
+const caseTitle = r => r.name+' · '+pretty(r.day)+' · '+n(r.views)+' views';
+const blockName = k => k === 0 ? 'Peak' : (k>0?'+':'')+k*5;
+const text = (id,value) => { $(id).textContent=value; };
+const show = (id,on) => { $(id).hidden=!on; };
+function el(tag,txt,cls){
+  const node=document.createElement(tag);
+  if(txt != null)node.textContent=txt;
+  if(cls)node.className=cls;
+  return node;
+}
+function track(num,max){
+  const bar=el('span',null,'track'),fill=el('i');
+  fill.style.width=(max?100*num/max:0)+'%';
+  bar.setAttribute('aria-hidden','true');
+  bar.append(fill);return bar;
+}
+function link(url,title){
+  const a=el('a',title);a.href=url;a.referrerPolicy='no-referrer';return a;
+}
+function makeTable(title,headers,rows){
+  const wrap=el('div',null,'table-wrap');
+  const table=el('table');table.setAttribute('aria-label',title);
+  const head=table.createTHead().insertRow();
+  for(const header of headers){
+    const cell=el('th',header);cell.scope='col';head.append(cell);
+  }
+  const body=table.createTBody();
+  for(const values of rows){
+    const row=body.insertRow();
+    for(const [i,value] of values.entries()){
+      const cell=el(i===0?'th':'td',value);
+      if(!i)cell.scope='row';row.append(cell);
+    }
+  }
+  wrap.append(table);return wrap;
+}
+const dates = (a,b) => b.day.localeCompare(a.day);
+const by = field => (a,b) => b[field]-a[field] || dates(a,b);
+let archive=null, cases=[], local=false, current=null, other=null;
+let sameScale=false, timer=null, position=0, page=0;
+const idLink = r => '#case='+encodeURIComponent(r.id);
+const canonical = r => 'https://coolcode.ca/robotwatch/'+idLink(r);
+const setHash = value => history.replaceState(null,'',location.pathname+location.search+value);
+const warn = message => { text('notice',message);show('notice',Boolean(message)); };
+function stop(){
+  clearInterval(timer);timer=null;
+  text('play','▷ Replay');
+}
+function selectPosition(k){
+  position=k;
+  const rows=other?[current,other]:[current];
+  const explain = r => {
+    const v=r.bins[k];
+    return v ? n(v)+' views' : 'Below ten or unavailable';
+  };
+  const title=k===0?'Peak five minutes':blockName(k)+' min';
+  const value=title+' · '+rows.map(r=>(other?r.name+(current.name===other.name?' ('+pretty(r.day)+')':'')+' · ':'')+explain(r)).join('   /   ');
+  $('scrub').value=String(k);$('scrub').setAttribute('aria-valuetext',value);
+  text('reading',value);
+  for(const bar of $('plot').children)bar.setAttribute('aria-pressed',String(Number(bar.dataset.slot)===k));
+}
+function draw(){
+  if(!current)return;
+  stop();
+  $('fit').setAttribute('aria-pressed',String(!sameScale));
+  $('same').setAttribute('aria-pressed',String(sameScale));
+  const rows=other?[current,other]:[current];
+  const max=Math.max(...(sameScale?cases:rows).map(r=>r.peak));
+  const top=Math.ceil(max*1.22);
+  const legend=$('legend'),graph=$('plot');
+  legend.replaceChildren(el('span',other?current.name+' · '+pretty(current.day):'Pageviews','key'),el('span','Peak','key peak'));
+  if(other)legend.append(el('span',other.name+' · '+pretty(other.day),'key other'));
+  legend.append(el('span','0–'+n(top)+' views','mono'));
+  graph.replaceChildren();graph.classList.toggle('dual',Boolean(other));graph.classList.toggle('large',max>=1000);
+  for(let k=-5;k<=3;k++){
+    const btn=el('button',null,'bar'+(k===0?' peak':''));
+    btn.dataset.slot=k;
+    const info=[];
+    for(const r of rows){
+      const v=r.bins[k];
+      const b=el('span',null,r===other?'value other':'value');
+      b.style.setProperty('--h',v?100*v/top+'%':'0%');
+      b.append(el('b',v?n(v):'·'));btn.append(b);
+      info.push(r.name+' '+(v?n(v)+' pageviews':'below ten or unavailable'));
+    }
+    btn.append(el('span',blockName(k),'axis'));
+    btn.title=(k?blockName(k)+' minutes':'Peak')+' · '+info.join(' / ');
+    btn.setAttribute('aria-label',btn.title);
+    btn.onclick=()=>{stop();selectPosition(k);};
+    graph.append(btn);
+  }
+  selectPosition(position);
+}
+$('play').onclick=()=>{
+  if(timer){stop();return;}
+  selectPosition(-5);text('play','Ⅱ Pause');
+  timer=setInterval(()=>{selectPosition(position+1);if(position===3)stop();},850);
+};
+$('scrub').oninput=e=>{stop();selectPosition(Number(e.target.value));};
+$('peak').onclick=()=>{stop();selectPosition(0);};
+$('fit').onclick=()=>{sameScale=false;draw();};
+$('same').onclick=()=>{sameScale=true;draw();};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+function comparison(){
+  show('difference',Boolean(other));
+  if(other){
+    const a=current,b=other;
+    const t=makeTable('Side-by-side case totals',['Case',a.name,b.name],[
+      ['Observed',pretty(a.day),pretty(b.day)],
+      ['Views',n(a.views),n(b.views)],['Minutes',n(a.duration),n(b.duration)],
+      ['Five-minute peak',n(a.peak),n(b.peak)],['Estimated IPs',a.reach||'—',b.reach||'—'],
+      ['Screened',n(a.checked),n(b.checked)],['Flagged',n(a.flags),n(b.flags)]
+    ]);
+    t.tabIndex=0;
+    $('difference').replaceChildren(t,el('p','Both charts use the same scale and align the busiest five minutes. Blocks need not coincide in real time.','quiet small'));
+  }else $('difference').replaceChildren();
+  draw();
+}
+$('compare').onchange=()=>{
+  other=cases.find(r=>r.id===$('compare').value)||null;
+  comparison();
+};
+function evidence(r){
+  const badge=$('evidence');
+  badge.className='badge '+r.kind;
+  badge.textContent=labels[r.kind];
+  $('finding').className='finding '+r.kind;
+  let heading,signal;
+  if(r.kind==='context'){
+    heading='An unusually strong indirect signal';
+    signal='All '+n(r.all)+' tool pageviews during this burst carried a crawler or preview signature. The all-tool totals matched in each of the '+r.matched+' minutes. This strongly suggests automation. Screening for individual tools began later, so we cannot attribute the burst to a specific crawler.';
+  }else if(r.kind==='direct'){
+    heading=Number.isFinite(r.flags)&&r.checked?n(r.flags)+' flagged out of '+n(r.checked)+' screened':'Some figures are withheld';
+    signal=Number.isFinite(r.flags)&&r.checked?'The filter flagged '+pct(r.flags,r.checked)+' of the screened views. ':'Small screening groups are withheld. ';
+    if(r.checked)signal+=r.checked===r.views?'All reported views were screened. ':'Screening covered '+pct(r.checked,r.views)+' of the burst. The remaining activity is unclassified. ';
+    signal+='Software signatures can be imitated. Unflagged views can include automation.';
+  }else{
+    heading='A traffic spike with no screening verdict';
+    signal='There is too little evidence to tell a shared link from a crawler or another automated process. The size and speed of the burst alone cannot establish the cause.';
+  }
+  text('signal-title',heading);text('signal',signal);
+  text('reach',(r.reach?'Estimated distinct IPs across the burst fall in the '+r.reach+' range.'+
+    (r.peakReach?' The peak five-minute range is '+r.peakReach+'.':''):'No address estimate is available.')+
+    ' A crawler can use many addresses, and a crowd can share one. These counts cannot measure people.');
+  const h=r.health;
+  text('impact',h?.samples?n(h.samples)+' homepage checks overlapped the burst. '+n(h.failures)+' failed and '+n(h.slow)+' were slow.'+
+    (Number.isFinite(h.medianMs)?' Median time to headers was '+n(h.medianMs)+' ms.':'')+
+    ' A sample cannot establish the cause of a problem.':'Unknown. No homepage check is available during this burst. Traffic counts alone cannot establish an outage.');
+}
+function story(){
+  stop();position=0;text('copy-msg','');
+  const r=current;
+  show('story',Boolean(r));if(!r)return;
+  show('copy',!local);
+  text('when',pretty(r.day)+' UTC · '+n(r.duration)+' min');
+  text('name',r.name);
+  text('lead',n(r.peak)+' of '+n(r.views)+' pageviews arrived in '+(r.duration<5?'under five minutes':'a single five-minute block')+'. That’s '+pct(r.peak,r.views)+' of the burst.');
+  const stats=[[n(r.views),'Burst views'],[n(r.peak),'Peak five minutes'],[n(r.peak1),'Peak minute'],[r.reach||'—','Estimated distinct IPs']];
+  $('readings').replaceChildren(...stats.map(([value,label])=>{
+    const item=el('div',null);item.append(el('b',value),el('span',label));return item;
+  }));
+  show('share',Boolean(r.across));
+  if(r.across){
+    const share=pct(r.views,r.across);
+    $('share-fill').style.width=share;text('share-percent',share);
+    text('share-text',n(r.views)+' of '+n(r.across)+' tool views over the same '+n(r.duration)+' minutes. Site pages are excluded.');
+  }
+  evidence(r);
+  if(other===r)other=null;
+  const compare=$('compare');
+  compare.replaceChildren(new Option('Just this case',''));
+  const eligible=cases.filter(c=>c!==r);
+  for(const [i,c] of eligible.entries()){
+    const suffix=local?'#'+(i+1):'case '+c.id.split('-').pop();
+    const label=caseTitle(c)+' · '+suffix;
+    compare.add(new Option(label,c.id));
+  }
+  compare.value=other?.id||'';
+  compare.closest('.compare').hidden=eligible.length===0;
+  comparison();
+  const tail=$('case-end');tail.replaceChildren();
+  if(local)tail.textContent='Local analysis · Private input · Excluded from the public archive';
+  else{
+    tail.append(link('https://coolcode.ca/'+r.tool+'/','Open '+r.name+' ↗'),' · ',link(idLink(r),'Permanent link'),' · ',link('#method','Methods'),' · ',link('#sources','Data'));
+    tail.append(el('div',canonical(r),'print-link'));
+  }
+}
+function choose(r,writeLink=true){
+  current=r;
+  if(writeLink&&!local)setHash(idLink(r));
+  if(writeLink&&!local)warn('');
+  for(const btn of $('cases').children)btn.setAttribute('aria-pressed',String(btn.dataset.case===current.id));
+  story();
+}
+function rebuild(){
+  const term=$('search').value.trim().toLocaleLowerCase('en-CA');
+  const filter=$('filter').value,sort=$('sort').value;
+  const found=cases.filter(c=>(filter==='all'||filter===c.kind)&&c.name.toLocaleLowerCase('en-CA').includes(term))
+    .sort(sort==='day'?dates:by(sort));
+  text('case-count',n(found.length)+' / '+n(cases.length));
+  document.querySelector('.rail .nonempty').hidden=!found.length;
+  const list=$('cases');list.replaceChildren();
+  show('no-matches',!found.length);
+  if(!found.includes(current)){
+    current=found[0]||null;
+    if(!local&&location.hash.startsWith('#case='))setHash(current?idLink(current):'#archive');
+  }
+  const max=Math.max(1,...cases.map(r=>r.peak));
+  for(const r of found){
+    const btn=el('button',null,'case');
+    btn.dataset.case=r.id;btn.setAttribute('aria-pressed',String(current===r));
+    btn.append(el('span',pretty(r.day)+' UTC','stamp'),el('strong',r.name),track(r.peak,max),
+      el('small',n(r.peak)+' in 5 min · '+n(r.views)+' total'),el('small',labels[r.kind]));
+    btn.onclick=()=>{choose(r);if(innerWidth<931)$('story').scrollIntoView({block:'nearest'});};
+    list.append(btn);
+  }
+  if(current){
+    const chosen=list.querySelector('[aria-pressed="true"]');
+    const d=chosen.getBoundingClientRect(),l=list.getBoundingClientRect();
+    if(d.y<l.y||d.bottom>l.bottom)list.scrollTop+=d.y-l.y-6;
+    if(d.x<l.x||d.right>l.right)list.scrollLeft+=d.x-l.x-6;
+  }
+  story();
+}
+function clear(){
+  $('filter').value='all';$('search').value='';$('sort').value='day';
+}
+$('clear').onclick=()=>{clear();rebuild();};
+$('filter').onchange=rebuild;$('sort').onchange=rebuild;$('search').oninput=rebuild;
+$('print').onclick=()=>{stop();window.print();};
+$('copy').onclick=async()=>{
+  if(!current||local)return;
+  const r=current;
+  try{
+    await navigator.clipboard.writeText(canonical(r));
+    if(r===current)text('copy-msg','Case link copied.');
+  }catch{if(r===current)text('copy-msg',canonical(r));}
+};
+function useData(list,label='',focus=''){
+  local=Boolean(label);cases=list;current=cases.find(r=>r.id===focus)||[...cases].sort(dates)[0];
+  other=null;clear();show('archive-ready',true);show('reset',local);show('go-back',local&&Boolean(archive));
+  show('trends',!local&&Boolean(archive));
+  text('archive-status',local?label:n(cases.length)+' archived · Updated '+pretty(archive.updated)+' UTC');
+  show('load-error',false);
+  warn(local?'Local results only. '+(archive?'This view cannot be shared by link.':'The public archive is currently unavailable.'):focus&&current?.id!==focus?'That case is unavailable. Showing the latest archive instead.':'');
+  rebuild();
+}
+function route(){
+  const id=location.hash.startsWith('#case=')?location.hash.slice(6):'';
+  if(id&&archive){
+    useData(archive.cases,'',id);
+    $('archive').scrollIntoView();
+  }
+  if(location.hash==='#sources')$('sources').open=true;
+}
+window.addEventListener('hashchange',route);
+// Each trend only uses the released cases. Missing days are not reported as zeros.
+let days=[];
+const daySize=10;
+function trend(){
+  const end=days.length-page*daySize;
+  const shown=days.slice(Math.max(0,end-daySize),end);
+  const metric=$('history-metric').value;
+  const max=Math.max(1,...days.map(d=>d[metric]||0));
+  const graph=$('history');graph.replaceChildren();
+  text('history-note',metric==='minutes'?'Scanned UTC minutes out of 1,440 per day.':
+    'Includes unresolved cases. Scanned minutes describe coverage for each day.');
+  if(!shown.length)graph.append(el('p','No dates have been released yet.'));
+  for(const r of shown){
+    const line=el('div',null,'line');
+    const value=r[metric];
+    line.append(el('span',pretty(r.day)),track(value,max),el('b',n(value)),
+      el('span',r.minutes==null?'Scan unknown':n(r.minutes)+' min scanned','quiet small'));
+    graph.append(line);
+  }
+  show('navigation',days.length>daySize);
+  text('history-page',n(page+1)+' / '+n(Math.ceil(days.length/daySize)));
+  $('later').disabled=page===0;$('earlier').disabled=end<=daySize;
+}
+$('earlier').onclick=()=>{page++;trend();};
+$('later').onclick=()=>{page--;trend();};
+$('history-metric').onchange=trend;
+function grouped(list,key){
+  const totals=new Map();
+  for(const r of list){
+    const id=r[key];const item=totals.get(id)||{name:id,cases:0,views:0,peak:0};
+    item.cases++;item.views+=r.views;item.peak=Math.max(item.peak,r.peak||0);
+    totals.set(id,item);
+  }
+  return totals;
+}
+function rank(id,list,metric,empty){
+  const area=$(id);area.replaceChildren();area.className='rows';
+  if(!list.length){area.append(el('p',empty,'quiet'));return;}
+  const max=Math.max(...list.map(r=>r[metric]));
+  for(const row of list.sort((a,b)=>b[metric]-a[metric]||a.name.localeCompare(b.name))){
+    const item=el('div',null,'row'),line=el('div',null,'flex');
+    if(id==='targets'){
+      const target=link('#archive',row.name);
+      target.onclick=()=>{clear();$('search').value=row.name;current=null;rebuild();};
+      line.append(target);
+    }else line.append(el('b',row.name));
+    line.append(el('span',n(row[metric])+(metric==='cases'?(row.cases===1?' case':' cases'):' views')));
+    item.append(line,track(row[metric],max));
+    area.append(item);
+  }
+}
+function targetRank(){
+  rank('targets',[...grouped(archive.cases,'name').values()],$('target-metric').value,'No cases have been archived yet.');
+}
+function botRank(){
+  const day=$('bot-day').value;
+  const rows=archive.bots.filter(b=>day==='all'||b.day===day);
+  rank('bots',[...grouped(rows,'family').values()],'views','No daily crawler totals have been released yet. The archive delays publication and withholds small groups.');
+}
+$('target-metric').onchange=targetRank;
+$('bot-day').onchange=botRank;
+function showArchive(){
+  const daily=grouped(archive.cases,'day');
+  for(const d of archive.coverage){
+    const row=daily.get(d.day)||{name:d.day,cases:d.minutes?0:null,views:d.minutes?0:null,peak:null};
+    row.minutes=d.minutes;daily.set(d.day,row);
+  }
+  const ordered=[...daily.keys()].sort();
+  // Leave explicit gaps between observation days instead of implying a quiet day.
+  if(ordered.length>1){
+    const start=Date.parse(ordered[0]),end=Date.parse(ordered.at(-1));
+    if(end-start<86400000*20000){
+      for(let t=start;t<end;t+=86400000){
+        const day=new Date(t).toISOString().slice(0,10);
+        if(!daily.has(day))daily.set(day,{name:day,cases:null,views:null,peak:null});
+      }
+    }
+  }
+  days=[...daily.values()].map(r=>({...r,day:r.name})).sort((a,b)=>dates(b,a));
+  if(days.length)text('trend-range',pretty(days[0].day)+' – '+pretty(days.at(-1).day)+' UTC');
+  for(const date of [...new Set(archive.bots.map(b=>b.day))].sort().reverse())$('bot-day').add(new Option(pretty(date),date));
+  const checks=$('health');
+  if(archive.health.length){
+    const totals=archive.health.slice().sort(dates);
+    const rows=totals.map(r=>[pretty(r.day),n(r.samples),n(r.failures),n(r.slow),n(r.medianMs)]);
+    const tab=makeTable('Daily homepage checks',['UTC day','Samples','Failed','Slow','Median (ms)'],rows);
+    tab.tabIndex=0;checks.append(tab);
+  }else checks.append(el('p','No independent homepage samples have been published yet. Earlier bursts have no service reading.','quiet'));
+  text('updated','Archive updated '+pretty(archive.updated)+' UTC. '+n(archive.cases.length)+' published cases.');
+  trend();targetRank();botRank();
+}
+function library(entries){
+  if(!Array.isArray(entries)||!entries.length)return;
+  const list=$('library-list');list.replaceChildren();
+  for(const r of entries){
+    if(!r.url.startsWith('https://'))continue;
+    const card=el('article',null,'library box paper');
+    card.append(el('div',r.region+' · '+r.year,'eyebrow'),el('h3',r.name),el('p',r.summary));
+    if(Number.isFinite(r.before)&&Number.isFinite(r.after)){
+      const max=Math.max(r.before,r.after);
+      card.append(el('h4',r.metric));
+      for(const [label,v] of [['Before',r.before],['After',r.after]]){
+        const line=el('div',null,'flex');
+        line.append(el('span',label),el('b',n(v)+' '+r.unit));
+        card.append(line,track(v,max));
+      }
+    }
+    if(r.note)card.append(el('p',r.note,'quiet small'));
+    card.append(link(r.url,'Read the source ↗'));
+    list.append(card);
+  }
+}
+// Client-only analysis. No file, tool name or imported count goes into a URL.
+function detect(text){
+ const lines=text.trim().replace(/^\uFEFF/,'').split(/\r?\n/);
+ if(lines.shift()!=='tool,minute,views,screened,flagged'||!lines.length||lines.length>25000)throw Error('Use the exact five-column header and 1 to 25,000 data rows.');
+ const series=new Map();
+ for(const [i,line] of lines.entries()){
+  const [id,time,views,measured,flagged,...rest]=line.split(',');
+  const bad=()=>{throw Error('Check the format or totals on line '+(i+2)+'.')};
+  if(rest.length||!/^[a-z][a-z0-9-]{0,45}$/.test(id)||!/^20\d\d-\d\d-\d\dT\d\d:\d\dZ$/.test(time)||![views,measured,flagged].every(n=>/^\d{1,8}$/.test(n)))bad();
+  const t=Date.parse(time)/60000,v=Number(views),m=Number(measured),f=Number(flagged);
+  if(!Number.isInteger(t)||new Date(t*60000).toISOString().slice(0,16)+'Z'!==time||v<m||m<f||v===0)bad();
+  const group=id+'|'+time.slice(0,10);
+  if(!series.has(group))series.set(group,[]);
+  series.get(group).push({t,v,m,f});
+ }
+ const out=[];
+ for(const [group,rows] of series){
+  const name=group.split("|")[0];
+  rows.sort((a,b)=>a.t-b.t);
+  let left=0,sum=0,run=null;
+  const groups=[];
+  for(let j=0;j<rows.length;j++){
+   const {t,v}=rows[j];if(j&&rows[j-1].t===t)throw Error('A tool has multiple rows in the same minute. Combine them before importing.');
+   sum+=v;while(rows[left].t<t-4)sum-=rows[left++].v;
+   if(sum<100)continue;
+   if(!run||t>rows[run.hi].t+5){run={lo:left,hi:j,peak:sum,a:t-4};groups.push(run)}
+   run.hi=j;
+   if(sum>run.peak){run.peak=sum;run.a=t-4}
+  }
+  let pos=0;
+  for(const g of groups){
+   const item={name,day:new Date(rows[g.lo].t*60000).toISOString().slice(0,10),duration:rows[g.hi].t-rows[g.lo].t+1,views:0,checked:0,flags:0,peak:g.peak,peak1:0,bins:{}};
+   for(let k=g.lo;k<=g.hi;k++){
+    const {v,m,f}=rows[k];item.views+=v;item.checked+=m;item.flags+=f;item.peak1=Math.max(v,item.peak1)
+   }
+   while(pos<rows.length&&rows[pos].t<g.a-25)pos++;
+   for(let i=pos;i<rows.length&&rows[i].t<g.a+20;i++){
+    const slot=Math.floor((rows[i].t-g.a)/5);
+    item.bins[slot]=(item.bins[slot]||0)+rows[i].v;
+   }
+   for(const slot of Object.keys(item.bins))if(item.bins[slot]<10)delete item.bins[slot];
+   item.kind=item.checked?'direct':'unknown';
+   item.id='local-'+out.length;
+   out.push(item);
+   if(out.length>300)throw Error('Over 300 bursts. Try a shorter period.');
+  }
+ }
+ return out.sort((a,b)=>b.peak-a.peak);
+}
+
+function imported(input,label){
+  try{
+    const list=detect(input);
+    if(!list.length){text('lab-msg','No five-minute window reached 100 views. The previous report is unchanged.');return;}
+    setHash('#archive');
+    useData(list,label+' · '+n(list.length)+(list.length===1?' burst':' bursts'));
+    text('lab-msg','Local cases are shown in the replay above.');
+    $('archive').scrollIntoView();
+  }catch(error){text('lab-msg',error.message+' The previous report is unchanged.');}
+}
+$('demo').onclick=()=>imported($('example').textContent,'Fictional example');
+$('load').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;e.target.value='';
+  if(file.size>2000000){text('lab-msg','Choose a CSV of at most 2 MB.');return;}
+  try{imported(await file.text(),'Local CSV');}
+  catch{text('lab-msg','Unable to read this file. The previous report is unchanged.');}
+};
+$('go-back').onclick=$('reset').onclick=()=>{
+  if(!archive){location.reload();return;}
+  setHash('#archive');useData(archive.cases);text('lab-msg','Public archive restored.');
+  $('archive').scrollIntoView();
+};
+async function read(url){
+  const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!res.ok)throw Error('Missing archive');
+  return res.json();
+}
+async function start(){
+  try{
+    const data=await read('./data/archive.json');
+    if(data.version!==1||!['cases','coverage','bots','health'].every(k=>Array.isArray(data[k]))||
+        !data.cases.every(r=>/^[a-z0-9-]+$/.test(r.id)&&/^[a-z0-9-]+$/.test(r.tool)&&
+        Object.hasOwn(labels,r.kind)&&r.views>=r.peak&&r.bins?.[0]===r.peak&&r.peak>=100))throw Error('Invalid archive');
+    archive=data;showArchive();
+    if(!local)useData(archive.cases);
+    else show('go-back',true);
+  }catch{
+    if(!local){show('archive-ready',false);show('load-error',true);text('archive-status','No archive reading.');}
+  }
+  try{library(await read('./libraries.json'));}
+  catch{$('library-list').prepend(el('p','The library studies could not be loaded.'));}
+  if(!local){
+    if(location.hash.startsWith('#case='))route();
+    else if(location.hash){
+      const id=location.hash.slice(1);
+      if(id==='sources')$('sources').open=true;
+      if(['trends','libraries','sources','method','lab','archive','crawlers'].includes(id))$(id)?.scrollIntoView();
+    }
+  }
+}
+start();
+})();

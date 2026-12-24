@@ -1,0 +1,153 @@
+"""Merge delayed public aggregates only. No D1 access, secrets or clock-based backfill."""
+from datetime import date, datetime, timezone, timedelta
+import json
+from pathlib import Path
+import re
+from urllib.request import urlopen, Request
+
+ROOT = Path(__file__).resolve().parents[1]
+FEED = 'https://coolcode-robotwatch.jeffdyer.workers.dev/archive.json'
+FIELDS = 'name day duration views checked flags peak peak1 reach peakReach all matched bins across tool id kind health'
+FAMILIES = set("Googlebot|Other Google|Bingbot|Other Bing|OAI-SearchBot|GPTBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Amazonbot|Applebot|Bytespider|Meta|Common Crawl|Internet Archive|DuckDuckGo|Other search|SEO crawlers|Link previews|Other crawler|Headless browser|Script|Unnamed verified bot".split('|'))
+
+
+def require(ok):
+    if not ok:
+        raise ValueError('Unexpected, stale or conflicting aggregate. Keeping previous files.')
+
+
+def keys(row, fields):
+    require(isinstance(row,dict) and set(row)==set(fields.split()))
+
+
+def integer(x, minimum=0, maximum=10**12):
+    require(type(x) is int and minimum <= x <= maximum)
+
+
+def day(value):
+    d=date.fromisoformat(value)
+    require(d.isoformat()==value)
+    return d
+
+
+def health(h):
+    if h is None:
+        return
+    keys(h,'samples failures slow medianMs')
+    integer(h['samples'],1,1440)
+    integer(h['failures'],0,h['samples'])
+    integer(h['slow'],0,h['samples']-h['failures'])
+    if h['samples']==h['failures']:
+        require(h['medianMs'] is None)
+    else:
+        integer(h['medianMs'],0,120000)
+        require(h['medianMs']%50==0)
+
+
+def case(c):
+    keys(c,FIELDS)
+    day(c['day'])
+    require(re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', c['tool']) and c['tool'] not in {'site','robotwatch','noticeguide','pwncheck-kanon'})
+    require(re.fullmatch(re.escape(c['day']+'-'+c['tool']+'-')+'[1-9][0-9]*', c['id']))
+    require(1<=len(c['name'])<=200 and c['name'].isprintable())
+    integer(c['duration'],1,1440)
+    integer(c['views'],100)
+    integer(c['peak'],100,c['views'])
+    integer(c['peak1'],(c['peak']+4)//5,c['peak'])
+    if c['across'] is not None:
+        integer(c['across'],c['views'])
+    require(c['kind'] in ('direct','context','unknown'))
+    if c['kind']=='direct':
+        integer(c['checked'],10,c['views'])
+        integer(c['flags'],0,c['checked'])
+        require(all(v==0 or v>=10 for v in [c['flags'],c['checked']-c['flags'],c['views']-c['checked']]))
+    else:
+        require(c['checked'] is None and c['flags'] is None)
+    if c['all'] is not None:
+        integer(c['all'],c['views'])
+        require(c['matched']==c['duration'] and c['all']==c['across'])
+    else:
+        require(c['matched'] is None and c['kind']!='context')
+    require(c['bins']['0']==c['peak'])
+    for key,n in c['bins'].items():
+        require(key in {str(i) for i in range(-5,4)})
+        integer(n,10)
+    for k in ('reach','peakReach'):
+        if c[k] is None:
+            continue
+        a,b=map(int,c[k].split('–'))
+        require(a>=25 and a%25==0 and b==a+24 and c[k]==f'{a}–{b}' and a<=c['views' if k=='reach' else 'peak'])
+    health(c['health'])
+
+
+def validate(archive):
+    keys(archive,'version updated cases bots health coverage')
+    require(archive['version']==1 and len(archive['cases'])>=5)
+    day(archive['updated'])
+    for c in archive['cases']:
+        case(c)
+    for b in archive['bots']:
+        keys(b,'day family views')
+        day(b['day'])
+        require(b['family'] in FAMILIES)
+        integer(b['views'],10)
+    for h in archive['health']:
+        day(h['day'])
+        health({k:v for k,v in h.items() if k!='day'})
+    for d in archive['coverage']:
+        keys(d,'day minutes')
+        day(d['day'])
+        integer(d['minutes'],0,1440)
+    for field, unique in [('cases',lambda c:c['id']),('bots',lambda b:(b['day'],b['family'])),
+                          ('health',lambda h:h['day']),('coverage',lambda d:d['day'])]:
+        rows=archive[field]
+        require(len(rows)==len(set(map(unique,rows))))
+
+
+def merge(existing,feed,now):
+    validate(existing)
+    result=json.loads(json.dumps(existing))
+    keys(feed,'version checked_at days')
+    require(feed['version']==1 and isinstance(feed['days'],list))
+    checked=datetime.fromisoformat(feed['checked_at'].replace('Z','+00:00'))
+    require(timedelta(minutes=-5) <= now-checked <= timedelta(hours=3,minutes=15))
+    seen=set()
+    for packet in sorted(feed['days'],key=lambda x:x['day']):
+        keys(packet,'day cases bots health minutes')
+        stamp=packet['day']
+        require(day(stamp)>=date(2026,12,24) and day(stamp)+timedelta(days=2)<=checked.date() and stamp not in seen)
+        seen.add(stamp)
+        require(all(r['day']==stamp for r in packet['cases']+packet['bots']))
+        require(all(r['kind']!='context' and r['all'] is None for r in packet['cases']))
+        health(packet['health'])
+        incoming={'cases':packet['cases'],'bots':packet['bots'],'coverage':[dict(day=stamp,minutes=packet['minutes'])],
+                  'health':[dict(day=stamp,**packet['health'])] if packet['health'] else []}
+        for field,rows in incoming.items():
+            for row in rows:
+                if row not in result[field]:
+                    result[field].append(json.loads(json.dumps(row)))
+    if checked.date()>=date(2026,12,26):
+        require((checked.date()-timedelta(days=2)).isoformat() in seen)
+    if result!=existing:
+        result['updated']=checked.date().isoformat()
+    validate(result)
+    return result,{'checked_at':checked.isoformat().replace('+00:00','Z'),'cases':len(result['cases']),
+                   'last_released_day':max(seen,default=None),'version':1}
+
+
+def main():
+    path=ROOT/'web/data/archive.json'
+    with urlopen(Request(FEED,headers={'Accept':'application/json'}),timeout=45) as response:
+        require(response.url==FEED and response.headers.get_content_type()=='application/json')
+        raw=response.read(8_000_001)
+        require(len(raw)<=8_000_000)
+    archive,status=merge(json.loads(path.read_text()),json.loads(raw),datetime.now(timezone.utc))
+    for target,obj in [(path,archive),(path.with_name('status.json'),status)]:
+        tmp=target.with_suffix('.tmp')
+        tmp.write_text(json.dumps(obj,indent=2,ensure_ascii=False)+'\n')
+        tmp.replace(target)
+    print('Validated',status['cases'],'public cases. Collector check',status['checked_at'])
+
+
+if __name__=='__main__':
+    main()

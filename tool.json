@@ -1,16 +1,43 @@
 {
-  "id": "coolcode-tool-template",
-  "title": "CoolCode Tool Starter",
-  "description": "A browser-only example that trims lines and removes exact duplicates.",
-  "category": "security",
-  "tags": ["text", "lines", "duplicates"],
+  "id": "robotwatch",
+  "title": "Robot Watch",
+  "description": "Replay sudden traffic bursts and see how crawler activity can inflate audience estimates.",
+  "category": "liminal-tools",
+  "tags": [
+    "web crawlers",
+    "bots",
+    "traffic spikes",
+    "library archives",
+    "automation",
+    "pageviews",
+    "IP estimates",
+    "robot watch",
+    "data drawer",
+    "When Robots Attack"
+  ],
   "icon": "scan-search",
-  "url": "/coolcode-tool-template/",
-  "source": "https://github.com/jsdyer/coolcode-tool-template",
+  "url": "/robotwatch/",
+  "source": "https://github.com/jsdyer/robotwatch",
   "hosting": "project",
   "access": "browser",
   "data_info": {
-    "mode": "local",
-    "detail": "The browser reads the text you paste and compares its lines."
+    "mode": "snapshot",
+    "detail": "Delayed CoolCode traffic summaries and published library case studies.",
+    "cadence": "Every six hours",
+    "probes": [
+      {
+        "label": "Archive checked",
+        "url": "https://coolcode.ca/robotwatch/data/status.json",
+        "path": [
+          "checked_at"
+        ],
+        "count_at": {
+          "path": [
+            "cases"
+          ],
+          "unit": "cases"
+        }
+      }
+    ]
   }
 }
