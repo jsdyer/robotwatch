@@ -9,6 +9,20 @@ on:
 permissions:
   contents: read
 jobs:
+  feed:
+    name: Verify public feed from GitHub
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Read delayed summaries without writing files
+        run: python3 scripts/refresh.py --check-only
   build:
     permissions:
       contents: write

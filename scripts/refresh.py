@@ -135,13 +135,16 @@ def merge(existing,feed,now):
                    'last_released_day':max(seen,default=None),'version':1}
 
 
-def main():
+def main(check_only=False):
     path=ROOT/'web/data/archive.json'
     with urlopen(Request(FEED,headers={'Accept':'application/json','User-Agent':'CoolCode-RobotWatch/1.0 (+https://coolcode.ca/robotwatch/)'}),timeout=45) as response:
         require(response.url==FEED and response.headers.get_content_type()=='application/json')
         raw=response.read(8_000_001)
         require(len(raw)<=8_000_000)
     archive,status=merge(json.loads(path.read_text()),json.loads(raw),datetime.now(timezone.utc))
+    if check_only:
+        print('Read-only live check passed.',status['cases'],'cases. Collector check',status['checked_at'])
+        return
     for target,obj in [(path,archive),(path.with_name('status.json'),status)]:
         tmp=target.with_suffix('.tmp')
         tmp.write_text(json.dumps(obj,indent=2,ensure_ascii=False)+'\n')
@@ -150,4 +153,7 @@ def main():
 
 
 if __name__=='__main__':
-    main()
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check-only',action='store_true',help='Validate the feed without changing files.')
+    main(check_only=parser.parse_args().check_only)
