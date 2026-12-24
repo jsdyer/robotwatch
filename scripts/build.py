@@ -43,6 +43,29 @@ def metadata(root=ROOT):
     return tool
 
 
+def software(case):
+    """Permanent case pages work without JavaScript or another archive fetch."""
+    from refresh import FAMILIES
+    rows = case.get('agents')
+    if not rows:
+        return ('<p>No software breakdown was published for this case. Older bursts and those '
+                'with incomplete or small groups can lack labels. Daily crawler counts cover all '
+                'participating tools and cannot identify the software in this burst.</p>')
+    items = []
+    for row in rows:
+        family, views = row['family'], row['views']
+        label = 'Automation signal' if family in FAMILIES else 'Browser family'
+        if family in ('Unknown', 'Other'):
+            label = 'No recognised browser'
+        items.append(f'<li><b>{escape(family)}</b> · {views:,} views ({100*views/case["views"]:.1f}%) · {label}</li>')
+    hidden = case['views'] - sum(r['views'] for r in rows)
+    note = f' {hidden:,} views have labels withheld to protect small groups.' if hidden else ''
+    return ('<p>A user agent describes the software requesting a page. Each view has one label. '
+            'A recognised automation signal takes priority over a browser name. Shares use all views in this burst.</p>'
+            '<ul>' + ''.join(items) + '</ul><p>Labels need at least ten views.' + note +
+            ' Software can imitate a browser name, so these labels cannot establish who visited.</p>')
+
+
 def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime
@@ -86,6 +109,8 @@ def build(root=ROOT):
                 evidence=f'All {case["all"]:,} tool views across CoolCode carried a crawler or link-preview signature during this interval. This is indirect evidence.'
             elif case['kind']=='direct':
                 evidence=f'{case["flags"]:,} of {case["checked"]:,} screened pageviews had automation signals.'
+                if case['checked']==case['views']:
+                    evidence+=f' A chart excluding those flagged views would show {case["views"]-case["flags"]:,} views for this burst. Automation can still slip through.'
             reach=(f"Estimated distinct IP addresses in the burst fell in the {case['reach']} range. A person may use multiple addresses and one address may serve many people."
                    if case['reach'] else "There is no publishable estimate of distinct network addresses for this case.")
             samples=case['health']
@@ -99,10 +124,12 @@ def build(root=ROOT):
 <style>body{{background:#faf7f0;color:#211f38;font:1.1rem/1.6 system-ui,sans-serif;max-width:43rem;margin:3em auto;padding:0 1em}}h1{{font-size:clamp(2rem,6vw,3rem);line-height:1.1;letter-spacing:-.04em}}a{{color:#4c338f}}th,td{{padding:.5rem 1rem;text-align:left;border-bottom:1px solid #b7b4c1}}table{{border-collapse:collapse;background:white;width:100%}}td:nth-child(2){{width:60%;padding-inline:0}}td span{{display:block;background:#47326e;min-width:2px;height:1rem;print-color-adjust:exact}}td:last-child{{text-align:right}}caption{{text-align:left;font-weight:700;margin-bottom:1em}}</style></head><body>
 <main><a href="../../#case={ident}">Open interactive replay →</a><h1>{title}</h1>
 <p>{case['views']:,} pageviews over {case['duration']} minutes. The busiest five-minute window held {case['peak']:,} views, peaking at {case['peak1']:,} in one minute. Dates are UTC.</p>
-<p><strong>{share:.1f}%</strong> of the burst fell in the peak window.</p>
+<p><strong>{share:.1f}%</strong> of the burst fell in the peak window. If the views in the busiest minute had arrived evenly, they would have been about <strong>{60/case['peak1']:.2g} seconds apart</strong>. Actual spacing is unknown.</p>
 <table><caption>Five-minute blocks relative to the peak</caption><tr><th>Start</th><th>Relative volume</th><th>Views</th></tr>{bars}</table>
 <p>Blocks can extend outside the case. Counts below ten are omitted. Unavailable blocks are also omitted.</p>
 <h2>Evidence</h2><p>{evidence}</p><p>{reach}</p>
+<h2>User agents in this burst</h2>{software(case)}
+<p><a href="../../#agent-method">How we read software labels</a> · <a href="../../#quiz">Try the bot quiz</a></p>
 <h2>Service impact</h2><p>{impact} A burst alone cannot establish intent or an outage.</p>
 <p>Source · <a href="../../data/archive.json">CoolCode archive</a> · <a href="../../#method">Methods</a> · <a href="/report/?tool=robotwatch">Corrections</a></p>
 <p>By Jeffrey Dyer · <a href="/">CoolCode.ca</a></p></main></body></html>"""

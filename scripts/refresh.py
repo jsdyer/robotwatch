@@ -8,7 +8,8 @@ from urllib.request import urlopen, Request
 ROOT = Path(__file__).resolve().parents[1]
 FEED = 'https://coolcode-robotwatch.jeffdyer.workers.dev/archive.json'
 FIELDS = 'name day duration views checked flags peak peak1 reach peakReach all matched bins across tool id kind health'
-FAMILIES = set("Googlebot|Other Google|Bingbot|Other Bing|OAI-SearchBot|GPTBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Amazonbot|Applebot|Bytespider|Meta|Common Crawl|Internet Archive|DuckDuckGo|Other search|SEO crawlers|Link previews|Other crawler|Headless browser|Script|Unnamed verified bot".split('|'))
+FAMILIES = set("Googlebot|Other Google|Bingbot|Other Bing|OAI-SearchBot|GPTBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Amazonbot|Applebot|Bytespider|Meta|Common Crawl|Internet Archive|DuckDuckGo|Other search|SEO crawlers|Link previews|Other crawler|Headless browser|Script|WebDriver|Unnamed verified bot".split('|'))
+BROWSERS = {'Headless','Edge','Opera','Samsung Internet','Firefox','Chrome','Safari','Other','Unknown'}
 
 
 def require(ok):
@@ -44,8 +45,25 @@ def health(h):
         require(h['medianMs']%50==0)
 
 
+def case_agents(c):
+    require(c['kind']=='direct' and c['checked']==c['views'])
+    rows=c['agents']
+    require(isinstance(rows,list) and 0<len(rows)<=len(FAMILIES)+len(BROWSERS))
+    left=[c['views']-c['flags'],c['flags']]
+    seen=set()
+    for row in rows:
+        keys(row,'family views')
+        family=row['family']
+        require(isinstance(family,str) and family in FAMILIES|BROWSERS and family not in seen)
+        seen.add(family)
+        integer(row['views'],10,c['views'])
+        left[family in FAMILIES]-=row['views']
+    # Both the flagged count and its complement are available to readers.
+    require(all(v==0 or v>=10 for v in left))
+
+
 def case(c):
-    keys(c,FIELDS)
+    keys(c,FIELDS + (' agents' if isinstance(c,dict) and 'agents' in c else ''))
     day(c['day'])
     require(re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', c['tool']) and c['tool'] not in {'site','robotwatch','noticeguide','pwncheck-kanon'})
     require(re.fullmatch(re.escape(c['day']+'-'+c['tool']+'-')+'[1-9][0-9]*', c['id']))
@@ -63,6 +81,8 @@ def case(c):
         require(all(v==0 or v>=10 for v in [c['flags'],c['checked']-c['flags'],c['views']-c['checked']]))
     else:
         require(c['checked'] is None and c['flags'] is None)
+    if 'agents' in c:
+        case_agents(c)
     if c['all'] is not None:
         integer(c['all'],c['views'])
         require(c['matched']==c['duration'] and c['all']==c['across'])
@@ -84,13 +104,20 @@ def validate(archive):
     keys(archive,'version updated cases bots health coverage')
     require(archive['version']==1 and len(archive['cases'])>=5)
     day(archive['updated'])
+    shown={}
     for c in archive['cases']:
         case(c)
+        for row in c.get('agents',[]):
+            key=(c['day'],row['family'])
+            shown[key]=shown.get(key,0)+row['views']
     for b in archive['bots']:
         keys(b,'day family views')
         day(b['day'])
-        require(b['family'] in FAMILIES)
+        require(isinstance(b['family'],str) and b['family'] in FAMILIES)
         integer(b['views'],10)
+        # Independent sitewide counts can miss loads. Protect a small
+        # positive remainder that could be exposed by subtraction.
+        require(not 0 < b['views']-shown.get((b['day'],b['family']),0) < 10)
     for h in archive['health']:
         day(h['day'])
         health({k:v for k,v in h.items() if k!='day'})

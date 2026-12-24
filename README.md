@@ -5,7 +5,7 @@ By Jeffrey Dyer
 [Explore the case archive](https://coolcode.ca/robotwatch/) · [Library contributions](https://coolcode.ca/robotwatch/libraries/) · [Download JSON](https://coolcode.ca/robotwatch/data/archive.json)
 
 <!-- coolcode:guide -->
-Replay the Data Drawer burst and compare it with Planet Papers. See how many pageviews arrived in five minutes, which had direct automation evidence and where service impact is unknown.
+Compare the minute when Planet Papers drew 146 views with its earlier five-minute peak of 116. Try the bot quiz and look for software names on newer cases.
 <!-- /coolcode:guide -->
 
 ## Reading the time capsule
@@ -23,9 +23,17 @@ The detector looks for at least 100 reported loads of one eligible browser tool 
 * Unresolved cases predate adequate screening or lack publishable counts. A popular link can also cause a spike.
 * The synthetic sample measures the homepage through receipt of response headers from one network. It does not run the counter. A slow sample takes at least two seconds. Failure includes timeouts at ten seconds and non-2xx responses. Medians use successful requests rounded to 50 ms. A coincidence cannot establish a denial of service or its cause.
 
+## What did the software call itself?
+
+Try the [bot quiz](https://coolcode.ca/robotwatch/#quiz) to explore why a program might open a link. In the replay, choose **With user agents** to see only cases with software counts. The five launch cases predate this measurement. A low count, a missing minute or incomplete screening can also leave a case without labels. The highlights on each replay and permanent case page use published figures, including historical cases. The blocks surrounding the peak can include traffic outside the burst.
+
+The optional `agents` field adds a list of `family` and `views` pairs to an existing case. For each affected tool the collector compares the same minutes in the private grouped counters with the screened and flagged counts. Only a fully screened case with matching counts in every minute can publish labels. Each view contributes once. A recognised crawler, script or automated browser label takes priority over the broad browser family. The name is a clue about the software. It does not verify the operator or the reason for a request.
+
+Each published family needs at least ten loads during that case. The collector can withhold additional families to protect small remainders within flagged and unflagged totals and the separate daily crawler totals. The import checks the fixed labels, uniqueness, minimum counts and arithmetic. Existing records without these fields remain valid. No backfill is possible from sitewide crawler or referrer lists.
+
 ## Privacy and preservation
 
-The scheduled collector reads existing minute counters and rotating aggregate sketches. It writes only summaries to a separate archive. It keeps no visitor records, addresses, fingerprints, raw browser strings, referrers, exact incident times or browsing sequences. Estimated distinct network addresses appear in bands of 25 only with sufficient coverage. Addresses can change or be shared. Do not interpret them as people. Small chart blocks and daily sitewide crawler families below ten loads are omitted. Family rankings cannot attribute any individual case. Robot Watch itself, site pages, Notice Guide and Password Exposure Check are excluded from the automatic burst detector.
+The scheduled collector reads existing minute counters and rotating aggregate sketches. It writes only summaries to a separate archive. It keeps no visitor records, addresses, fingerprints, raw browser strings, referrers, exact incident times or browsing sequences. Estimated distinct network addresses appear in bands of 25 only with sufficient coverage. Addresses can change or be shared. Do not interpret them as people. Small chart blocks and daily sitewide crawler families below ten loads are omitted. The sitewide family rankings cannot establish which software appeared in a specific case. Case labels use the separate tool-specific checks above. Robot Watch itself, site pages, Notice Guide and Password Exposure Check are excluded from the automatic burst detector.
 
 The collector uses the last validated public catalogue for up to 24 hours if a fresh copy is unavailable. A private Cloudflare Worker samples the homepage every five minutes and checkpoints aggregates roughly hourly, leaving the newest five minutes open. It seals completed UTC days after a 30-minute grace period. During extended outages the last available partial checkpoint can be preserved with its coverage. The daily records and launch backup have no automatic expiry. Temporary probe details roll off after 48 hours. A separate reader with only the archive binding serves the latest 90 released days after at least 24 hours have elapsed since each day closed. It refuses stale collector checks.
 

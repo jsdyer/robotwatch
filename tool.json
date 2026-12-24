@@ -1,10 +1,12 @@
 {
   "id": "robotwatch",
   "title": "Robot Watch",
-  "description": "Replay sudden traffic bursts and see how crawler activity can inflate audience estimates.",
+  "description": "Replay traffic spikes, compare what happened in a minute and test how well you know web robots.",
   "category": "liminal-tools",
   "tags": [
     "web crawlers",
+    "user agents",
+    "bot quiz",
     "bots",
     "traffic spikes",
     "library archives",

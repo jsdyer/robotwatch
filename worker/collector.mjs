@@ -8,7 +8,8 @@ const exclude=new Set(['noticeguide','pwncheck-kanon','site','robotwatch']);
 const allowedFamilies=new Set(['Googlebot','Other Google','Bingbot','Other Bing','OAI-SearchBot','GPTBot',
  'ChatGPT-User','ClaudeBot','Claude-SearchBot','Claude-User','PerplexityBot','Perplexity-User','Amazonbot',
  'Applebot','Bytespider','Meta','Common Crawl','Internet Archive','DuckDuckGo','Other search','SEO crawlers',
- 'Link previews','Other crawler','Headless browser','Script','Unnamed verified bot']);
+ 'Link previews','Other crawler','Headless browser','Script','WebDriver','Unnamed verified bot']);
+const browsers=new Set(['Headless','Edge','Opera','Samsung Internet','Firefox','Chrome','Safari','Other','Unknown']);
 export function health(probes) {
  if(!probes.length)return null;
  const ok=probes.filter(p=>p.status>=200&&p.status<300).map(p=>p.ms).sort((a,b)=>a-b);
@@ -79,8 +80,64 @@ export function botRows(day,rows){
   .map(r=>({day,family:r.family,views:r.views}));
 }
 const query=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
+
+// A crawler or automation signal takes precedence over a browser token.
+// The verified-bot verdict does not authenticate the particular family name.
+function caseAgents(minutes,details) {
+ const remaining=new Map(minutes.map(r=>[r.t,[r.v-r.f,r.f]]));
+ const counts=new Map();
+ for(const {t,reason,browser,views} of details){
+  const balance=remaining.get(t), flagged=reason!=='clear';
+  if(!balance||!Number.isSafeInteger(views)||views<=0||typeof reason!=='string'||!browsers.has(browser))return [];
+  const family=flagged?reason.replace(/^Verified bot · /,''):browser;
+  if(flagged&&!allowedFamilies.has(family))return [];
+  balance[Number(flagged)]-=views;
+  counts.set(family,(counts.get(family)||0)+views);
+ }
+ // A matching overall count can still hide a missing minute or mismatched flags.
+ for(const [clear,flagged] of remaining.values())if(clear!==0||flagged!==0)return [];
+ const rows=[...counts].map(([family,views])=>({family,views}))
+  .sort((a,b)=>b.views-a.views||a.family.localeCompare(b.family));
+ // Flags and non-flags are separately derivable. Suppress one extra label
+ // if subtracting published rows would expose a group of one to nine.
+ const visible=rows.filter(r=>r.views>=settings.minimum);
+ for(const group of [allowedFamilies,browsers]){
+  const hidden=rows.reduce((n,r)=>n+(group.has(r.family)&&r.views<settings.minimum?r.views:0),0);
+  if(hidden&&hidden<settings.minimum){
+   const last=visible.findLastIndex(r=>group.has(r.family));
+   if(last>=0)visible.splice(last,1);
+  }
+ }
+ return visible;
+}
+async function addAgents(db,candidates,bots){
+ if(!candidates.length)return;
+ // One indexed range per case. The archive never receives network, browser
+ // version, navigation, or individual minute fields from this query.
+ const ranges=candidates.map(({item,minutes})=>[item.tool,minutes[0].t,minutes.at(-1).t]);
+ const rows=await query(db,`SELECT w.key AS idx, d.minute AS t, d.reason, d.browser, SUM(d.views) AS views
+   FROM json_each(?) AS w CROSS JOIN detail_minutes AS d
+   WHERE d.minute BETWEEN json_extract(w.value,'$[1]') AND json_extract(w.value,'$[2]')
+    AND d.tool=json_extract(w.value,'$[0]')
+   GROUP BY w.key,d.minute,d.reason,d.browser`,JSON.stringify(ranges));
+ for(const r of rows)candidates[r.idx].details.push(r);
+ for(const c of candidates)c.visible=caseAgents(c.minutes,c.details);
+ // Protect small differences against the independent all-tool daily list too.
+ for(const bot of bots){
+  let remainder=bot.views, smallest;
+  for(const c of candidates){
+   const row=c.visible.find(r=>r.family===bot.family);
+   if(!row)continue;
+   remainder-=row.views;
+   if(!smallest||row.views<smallest.row.views)smallest={c,row};
+  }
+  if(smallest&&remainder>0&&remainder<settings.minimum)
+   smallest.c.visible=smallest.c.visible.filter(r=>r!==smallest.row);
+ }
+ for(const {item,visible} of candidates)if(visible.length)item.agents=visible;
+}
 export async function snapshot(env,begin,end,names) {
- const day=date(begin),cases=[],totals=new Map(), groups=new Map();
+ const day=date(begin),cases=[],candidates=[],totals=new Map(), groups=new Map();
  const rows=await query(env.REPORTS,`WITH r AS (
    SELECT tool,minute AS t,SUM(total) AS v FROM count_minutes
    WHERE type='pageview' AND minute>=?1 AND minute<?2 AND tool!='site' GROUP BY tool,minute
@@ -101,10 +158,13 @@ export async function snapshot(env,begin,end,names) {
    const identity={id:day+'-'+tool+'-'+(++index),tool,name:names.get(tool)};
    if(seq[group.hi].t<reviewedThrough)continue; // Five reviewed opening cases already committed.
    if(!maps)maps=await query(env.REPORTS,'SELECT minute, measured, '+col+' AS bits FROM reach_minutes WHERE minute>=? AND minute<? AND tool=?',begin,end,tool);
-   cases.push(summarize(seq,group,totals,probes,maps,identity));
+   const item=summarize(seq,group,totals,probes,maps,identity);
+   cases.push(item);
+   if(item.checked===item.views)candidates.push({item,minutes:seq.slice(group.lo,group.hi+1),details:[]});
   }
  }
  const bots=botRows(day,await query(env.REPORTS,'SELECT family,views FROM bot_days WHERE day=? ORDER BY family',day));
+ await addAgents(env.REPORTS,candidates,bots);
  return {day,cases,bots,health:health(probes),minutes:end-begin};
 }
 async function probe(db,minute){

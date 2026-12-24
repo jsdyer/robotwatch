@@ -11,17 +11,18 @@
 <link rel="stylesheet" href="./style.css">
 <script defer src="/assets/tool-metrics.js" data-tool="robotwatch" referrerpolicy="no-referrer"></script>
 <script defer src="./trends.js"></script>
+<script defer src="./insights.js"></script>
 <script defer src="./app.js"></script>
 </head>
 <body data-tool-id="robotwatch">
 <a class="skip" href="#archive">Skip to the cases</a>
 <header class="masthead" id="top"><div class="wrap">
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
-<nav aria-label="Robot Watch"><a href="#archive">Cases</a><a href="#trends">Trends</a><a href="#crawlers">Crawlers</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<nav aria-label="Robot Watch"><a href="#archive">Cases</a><a href="#quiz">Bot quiz</a><a href="#trends">Trends</a><a href="#crawlers">Crawlers</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
-<p class="deck">A crowd of addresses can belong to a single crawler. Replay the traffic bursts and see what the evidence supports.</p></div>
+<p class="deck">One crawler can look like a crowd. Replay a traffic spike, look for clues in the software names and see how bots can change a popularity chart.</p></div>
 <img src="./mast.svg" width="348" height="148" alt="" class="mascot">
 </div></div></header>
 <main id="main" class="wrap" data-no-coolcode-discovery>
@@ -37,13 +38,13 @@
 <div class="flex"><h3>Case files</h3><span class="mono" id="case-count"></span></div>
 <div class="filters">
 <label>Evidence<select id="filter">
-<option value="all">All cases</option><option value="direct">Tool screening</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
+<option value="all">All cases</option><option value="direct">Tool screening</option><option value="agents">With user agents</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
 </select></label>
 <label>Sort by<select id="sort"><option value="day">Most recent</option><option value="peak">Highest peak</option><option value="views">Most views</option><option value="duration">Longest</option></select></label>
 </div>
 <label class="search-field">Find a tool<input type="search" id="search" placeholder="Search the cases" maxlength="80" autocomplete="off" spellcheck="false"></label>
 <div id="cases" class="cases" aria-label="Available cases"></div>
-<div id="no-matches" hidden><p class="quiet">No matching cases.</p><button id="clear">Clear filters</button></div>
+<div id="no-matches" hidden><p class="quiet" id="no-match-note">No matching cases.</p><button id="clear">Clear filters</button></div>
 <p class="quiet small nonempty">Bars compare the busiest five minutes in each case. <span class="touch-hint">Scroll sideways for more cases.</span></p>
 </aside>
 <article class="story box" id="story" aria-labelledby="name">
@@ -53,6 +54,10 @@
 <p id="copy-msg" role="status" class="quiet small"></p>
 <p id="lead" aria-live="polite"></p>
 <div class="readings" id="readings"></div>
+<div class="clue">
+<h4 id="clue-title"></h4><p id="clue-text"></p>
+<div class="actions"><button id="compare-clue" hidden>Compare these cases</button><button id="agent-jump">User agents ↓</button></div>
+</div>
 </div>
 <figure class="scope">
 <div class="flex">
@@ -69,15 +74,39 @@
 <div class="compare controls"><label>Compare with<select id="compare"></select></label></div>
 <div class="table-wrap" id="difference" hidden></div>
 <div id="share"><div class="flex"><h4>Share of counted tool views during the burst</h4><strong id="share-percent"></strong></div><div class="track"><span id="share-fill"></span></div><p id="share-text" class="quiet small"></p></div>
-<div class="finding" id="finding"><h4 id="signal-title"></h4><p id="signal"></p></div>
+<div class="finding" id="finding"><h4 id="signal-title"></h4><p id="signal"></p>
+<div id="popularity" hidden>
+<div class="flex"><b>What would a popularity chart show?</b><label><input type="checkbox" id="hide-flagged"> Hide flagged views</label></div>
+<output for="hide-flagged" id="remaining"></output>
+<div class="track" aria-hidden="true"><span id="remaining-fill"></span></div>
+<small>This example changes only the bar above. The replay keeps all recorded views.</small>
+</div></div>
+<div id="software" tabindex="-1">
+<div class="flex"><h4>User agents in this burst</h4><a href="#quiz">Try the bot quiz ↓</a></div>
+<p id="software-note"></p>
+<div id="agent-rows"></div>
+<p class="quiet small" id="agent-coverage"></p>
+<p class="quiet small"><a href="#agent-method">How we read a software label</a></p>
+</div>
 <div class="pair">
-<div><h4>Phantom audience?</h4><p id="reach" class="quiet"></p></div>
+<div><h4>How many network addresses?</h4><p id="reach" class="quiet"></p></div>
 <div><h4>Service impact</h4><p id="impact" class="quiet"></p></div>
 </div>
 <p class="quiet small case-end" id="case-end"></p>
 </div>
 </article>
 </div>
+</div>
+</section>
+<section class="chapter" id="quiz" hidden aria-labelledby="quiz-title">
+<p class="eyebrow">Bot quiz</p>
+<h2 id="quiz-title">Why would a robot open a page?</h2>
+<div class="box paper">
+<p class="mono" id="quiz-count"></p>
+<h3 id="quiz-question" tabindex="-1"></h3>
+<div id="choices" role="group" aria-labelledby="quiz-question"></div>
+<div id="answer" role="status"></div>
+<button id="next-quiz" hidden>Next question →</button>
 </div>
 </section>
 <section class="chapter" id="trends" hidden aria-labelledby="history-title">
@@ -99,9 +128,9 @@
 <div class="box paper"><h3>Which tools saw the biggest bursts?</h3><label class="inline">Rank by<select id="target-metric"><option value="views">Burst views</option><option value="cases">Number of bursts</option><option value="peak">Five-minute peak</option></select></label>
 <div id="targets"></div><p class="quiet small">Includes every evidence level. Automated case rankings exclude Robot Watch itself. Popular links can also trigger a case. Select a name to find its cases.</p>
 </div>
-<div class="box paper" id="crawlers"><h3>Which crawlers identified themselves?</h3>
+<div class="box paper" id="crawlers"><h3>Which automation signals appeared across tools?</h3>
 <label class="inline">Report<select id="bot-day"><option value="all">All published dates</option></select></label>
-<div id="bots"></div><p class="quiet small">Daily counts across participating tools. A name needs ten views in a UTC day to appear. A software label can be imitated. These totals cannot identify a specific case or operator.</p>
+<div id="bots"></div><p class="quiet small">These daily counts include views outside bursts. A name needs ten views in a UTC day to appear. A software label can be imitated. For evidence specific to a burst, check its user agents in the replay.</p>
 </div></div>
 <div class="box paper health"><div class="flex"><h3>How was the site responding?</h3><a href="#method">How we check</a></div>
 <div id="health"></div>
@@ -131,6 +160,10 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 <details><summary>What do the evidence labels mean?</summary><p><b>Tool screening.</b> A filter examined at least part of the burst for signs of automation, including declared crawlers, link previews, scripts and headless browsers. An unflagged load could still be automated. Any unscreened views remain unknown.</p>
 <p><b>Indirect evidence.</b> In the early Data Drawer case, the separate all-tool count and crawler or preview tally matched in every minute. That supports an inference for the burst. The tool itself had no screening result then.</p>
 <p><b>Unresolved.</b> We have counts without enough evidence to judge automation. No case here establishes malicious intent. Demonstrating service disruption requires independent evidence of impaired access.</p></details>
+<details id="agent-method"><summary>What can a user agent tell us?</summary>
+<p>A <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/User-Agent" rel="noreferrer">user agent</a> describes the software making a request. A crawler can name itself, imitate a browser or leave this blank. Even a verified bot signal cannot confirm which company sent a particular request.</p>
+<p>Each view gets one label. A recognised crawler, script or other automation signal takes priority over the browser family. For example, a Chrome browser reporting automated control can count under <a href="https://developer.mozilla.org/en-US/docs/Web/API/Navigator/webdriver" rel="noreferrer">WebDriver</a>. Otherwise we use a broad browser label. “Other” means an unfamiliar description. “Unknown” means there was no usable description.</p>
+<p>Only cases with matching screening and software totals throughout the burst can show a breakdown. A label needs at least ten views on that tool within the burst. We sometimes hide larger groups too so that subtraction cannot reveal a small count. The five original cases predate this breakdown. Daily crawler totals cover all tools and cannot fill that gap.</p></details>
 <details><summary>What gets counted and what stays private?</summary>
 <p>Participating pages report a load when their counter runs. Reloads count again. Scripts that never send a report are invisible. Privacy settings, rate limits or blocked scripts can also leave gaps. See <a href="https://coolcode.ca/about/#counting">how CoolCode counts</a>.</p>
 <p>Temporary aggregate counters estimate distinct IP addresses within a window. One computer may use several, and many users may share one. Estimates appear in bands of 25 where the counters covered the full period and had enough distinct activity. Never add these estimates across periods. This archive contains no IP addresses, raw browser strings, visitor identifiers or individual browsing histories.</p>

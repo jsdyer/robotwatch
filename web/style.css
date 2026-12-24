@@ -243,3 +243,40 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
 #period-report .readings{margin-bottom:1rem}
 #period-report .readings b{overflow-wrap:anywhere;color:var(--deep)}
 #period-report .row p{margin-top:10px}
+/* Read the clue alongside the chart, then check the labels for this case. */
+.clue{margin-top:18px;padding:16px 18px;border-radius:9px;background:#eeebfa;color:#32214f}
+.clue p,#software p{margin-top:7px;font-size:15px}
+.clue .actions{margin-top:10px}
+.clue .actions:not(:has(button:not([hidden]))){display:none}
+.clue button{color:#503186;min-height:36px;padding:6px 10px;border-color:#a092c6}
+#popularity{background:white;border:1px solid #9fcdbc;border-radius:8px;margin-top:14px;padding:12px}
+#popularity label{display:flex;gap:6px;align-items:center;cursor:pointer;min-height:36px}
+#popularity input{margin:0;width:18px;height:18px;accent-color:var(--green)}
+#popularity output{display:block;margin-top:8px;font-weight:bold;font-size:17px;color:#18504b}
+#popularity .track{background:#dfe2e7}
+#remaining-fill{background:var(--green)}
+#software{scroll-margin:15px;margin:20px 0;padding-block:18px;border-block:1px solid var(--line)}
+#software .flex>a,#software .small{font-size:14px}
+#agent-rows:not(:empty){margin:14px 0}
+#agent-rows .row{break-inside:avoid;font-size:15px}
+#agent-rows .flagged .track i{background:var(--green)}
+#agent-rows small{color:var(--quiet);font-weight:600}
+#agent-rows .flagged small{color:var(--green)}
+#quiz .box{border-top:5px solid var(--violet);background:linear-gradient(115deg,#fffcf4,#eee8ff)}
+#quiz-count{color:#57379a;text-transform:uppercase}
+#quiz-question{margin-block:9px 18px;line-height:1.3}
+#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:10px}
+#choices button{font-size:16px;padding:12px;line-height:1.35}
+#choices [aria-disabled]{cursor:default}
+#choices .right,#next-quiz{background:var(--green);color:white;border-color:var(--green)}
+#choices .miss{background:#ffe8e1;border-color:var(--rust);color:#962e1c}
+#answer:not(:empty){margin:18px 0 13px}
+#answer p{margin:5px 0}
+#answer a{font-size:14px}
+#next-quiz{padding-inline:16px}
+#next-quiz:hover{background:#024e40}
+@media print{
+ .clue,#software,.scope{break-inside:avoid}
+ .clue p,#software p,#software .small,#agent-rows .row{font-size:12px}
+ #software a{display:none}
+}

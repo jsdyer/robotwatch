@@ -49,6 +49,70 @@ test('aggregation excludes unlisted tools, small bins, maps and caller details',
  assert.deepEqual(row.bins,{'0':155});
  assert.ok(!/hidden|bits|minute":/.test(JSON.stringify(data)));
 });
+
+function userAgents(){
+ const REPORTS=db(`CREATE TABLE count_minutes(tool,minute,total,type);
+ CREATE TABLE screened_minutes(tool,minute,measured,total);
+ CREATE TABLE reach_minutes(minute,tool,measured,a,b,c);
+ CREATE TABLE bot_days(day,family,views);
+ CREATE TABLE detail_minutes(minute,tool,asn,browser,reason,nav,views,
+    PRIMARY KEY(minute,tool,asn,browser,reason,nav)) WITHOUT ROWID`);
+ const ARCHIVE=db(schema),start=Date.parse('2026-12-27T12:00Z')/60000;
+ function count(t,n,clear,measured=n){
+  REPORTS.conn.prepare("INSERT INTO count_minutes VALUES('shown',?,?,'pageview')").run(start+t,n);
+  REPORTS.conn.prepare("INSERT INTO screened_minutes VALUES('shown',?,?,?)").run(start+t,measured,clear);
+ }
+ function info(t,reason,browser,views,tool='shown',asn=60001){
+  REPORTS.conn.prepare("INSERT INTO detail_minutes VALUES(?,?,?,?,?,'reload',?)").run(start+t,tool,asn,browser,reason,views);
+ }
+ function daily(family,n){
+  REPORTS.conn.prepare("INSERT INTO bot_days VALUES('2026-12-27',?,?)").run(family,n);
+ }
+ return {count,info,daily,read:()=>snapshot({REPORTS,ARCHIVE},start,start+60,new Map([['shown','Shown']]))};
+}
+test('eligible bursts use only their own tool and minutes, one fixed label per view',async()=>{
+ const {count,info,daily,read}=userAgents();
+ count(0,75,35);count(2,55,20);count(12,100,0);
+ info(0,'Verified bot · Googlebot','Chrome',40);
+ info(0,'clear','Chrome',30);info(0,'clear','Chrome',5,'shown',70123);
+ info(2,'Googlebot','Other',20);info(2,'WebDriver','Chrome',15);info(2,'clear','Firefox',20);
+ info(12,'Script','Unknown',100);
+ info(0,'Script','Other',900,'elsewhere');info(10,'Bingbot','Safari',100);
+ daily('WebDriver',15);
+ const report=await read();
+ assert.deepEqual(report.cases.map(r=>r.agents),[
+  [{family:'Googlebot',views:60},{family:'Chrome',views:35},{family:'Firefox',views:20},{family:'WebDriver',views:15}],
+  [{family:'Script',views:100}]
+ ]);
+ assert.equal(report.bots[0].family,'WebDriver');
+ assert.doesNotMatch(JSON.stringify(report),/60001|70123|reload|Verified bot|Bingbot|elsewhere|"minute":/);
+});
+test('omit agents on incomplete, shifted, inconsistent or unexpected detail',async()=>{
+ for(const rows of [[],[[0,'clear','Chrome',60]],
+   [[0,'clear','Chrome',55],[1,'Googlebot','Other',5],[2,'Googlebot','Other',40]],
+   [[0,'Googlebot','Other',40],[0,'clear','Chrome',20],[2,'clear','Chrome',40]],
+   [[0,'clear','Chrome/100.1',60],[2,'Googlebot','Chrome',40]],
+   [[0,'clear','Chrome',60],[2,'unlisted','Chrome',40]]]){
+  const {count,info,read}=userAgents();
+  count(0,60,60);count(2,40,0);
+  for(const row of rows)info(...row);
+  assert.ok(!('agents' in (await read()).cases[0]));
+ }
+ const {count,info,read}=userAgents();
+ count(0,100,90,90);info(0,'clear','Chrome',100);
+ assert.ok(!('agents' in (await read()).cases[0]));
+});
+test('hide small labels and protect differences against screened totals and daily families',async()=>{
+ const {count,info,daily,read}=userAgents();
+ count(0,150,60);
+ info(0,'Googlebot','Other',70);info(0,'Script','Other',18);info(0,'WebDriver','Other',2);
+ info(0,'clear','Chrome',48);info(0,'clear','Firefox',7);info(0,'clear','Safari',5);
+ count(12,100,0);info(12,'Googlebot','Other',100);
+ const before=await read();
+ assert.deepEqual(before.cases[0].agents,[{family:'Googlebot',views:70},{family:'Chrome',views:48}]);
+ daily('Googlebot',175);
+ assert.deepEqual((await read()).cases.map(c=>c.agents),[[{family:'Chrome',views:48}],[{family:'Googlebot',views:100}]]);
+});
 test('reader returns only released records and fails closed for stale collectors',async()=>{
  const ARCHIVE=db(schema),request=new Request('https://example.org/archive.json');
  assert.equal((await feed.fetch(request,{ARCHIVE})).status,503);

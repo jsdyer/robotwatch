@@ -117,6 +117,7 @@ function comparison(){
     const t=makeTable('Side-by-side case totals',['Case',a.name,b.name],[
       ['Observed',pretty(a.day),pretty(b.day)],
       ['Views',n(a.views),n(b.views)],['Minutes',n(a.duration),n(b.duration)],
+      ['Busiest minute',n(a.peak1),n(b.peak1)],
       ['Five-minute peak',n(a.peak),n(b.peak)],['Estimated IPs',a.reach||'—',b.reach||'—'],
       ['Screened',n(a.checked),n(b.checked)],['Flagged',n(a.flags),n(b.flags)]
     ]);
@@ -128,6 +129,47 @@ function comparison(){
 $('compare').onchange=()=>{
   other=cases.find(r=>r.id===$('compare').value)||null;
   comparison();
+};
+function caseClues(r){
+  const clue=robotWatchClue(r,cases);
+  text('clue-title',clue.title);
+  text('clue-text',clue.fact);
+  show('compare-clue',Boolean(clue.peer));
+  $('compare-clue').onclick=()=>{
+    other=clue.peer;
+    $('compare').value=other.id;
+    position=0;
+    comparison();
+    $('peak').focus({preventScroll:true});
+    $('plot').closest('figure').scrollIntoView();
+  };
+  const report=robotWatchAgents(r);
+  const list=$('agent-rows');
+  list.replaceChildren();
+  show('agent-jump',!local);
+  show('software',!local);
+  if(local)return;
+  text('agent-jump',report?'User agents · '+report.rows[0].family+' ↓':'What can we tell about the bots? ↓');
+  if(!report){
+    text('software-note','No software breakdown was published for this case. Earlier bursts and cases with incomplete or small groups can lack labels.');
+    text('agent-coverage','Daily crawler counts cover every participating tool. They cannot tell us which software opened '+r.name+' during this burst.');
+    return;
+  }
+  text('software-note','A user agent is how software describes itself. A recognised automation signal takes priority over a browser name. Each bar shows a share of all '+n(r.views)+' views in this burst.');
+  for(const {family,views,signal} of report.rows){
+    const row=el('div',null,'row'+(signal?' flagged':''));
+    const head=el('div',null,'flex');
+    head.append(el('strong',family),el('span',n(views)+' views · '+pct(views,r.views)));
+    const label=signal?'Automation signal':family==='Unknown'?'No usable description':family==='Other'?'Unrecognised software':'Browser family';
+    row.append(head,track(views,r.views),el('small',label));
+    list.append(row);
+  }
+  const coverage=report.hidden?n(report.hidden)+' views have labels withheld to protect small groups. ':'All views are represented. ';
+  text('agent-coverage',coverage+'Labels need at least ten views. Software names can be imitated, and a browser name alone cannot tell us whether a person was there.');
+}
+$('agent-jump').onclick=()=>{
+  $('software').focus({preventScroll:true});
+  $('finding').scrollIntoView();
 };
 function evidence(r){
   const badge=$('evidence');
@@ -148,6 +190,18 @@ function evidence(r){
     signal='There is too little evidence to tell a shared link from a crawler or another automated process. The size and speed of the burst alone cannot establish the cause.';
   }
   text('signal-title',heading);text('signal',signal);
+  const complete=r.kind==='direct' && r.checked===r.views;
+  show('popularity',complete);
+  if(complete){
+    const omit=$('hide-flagged');
+    omit.checked=false;
+    omit.onchange=()=>{
+      const kept=omit.checked ? r.views-r.flags : r.views;
+      text('remaining',n(kept)+(kept===1?' view':' views')+' · '+n(r.views-kept)+' hidden');
+      $('remaining-fill').style.width=100*kept/r.views+'%';
+    };
+    omit.onchange();
+  }
   text('reach',(r.reach?'Estimated distinct IPs across the burst fall in the '+r.reach+' range.'+
     (r.peakReach?' The peak five-minute range is '+r.peakReach+'.':''):'No address estimate is available.')+
     ' A crawler can use many addresses, and a crowd can share one. These counts cannot measure people.');
@@ -177,6 +231,7 @@ function story(){
     $('share-fill').style.width=share;text('share-percent',share);
     text('share-text',n(r.views)+' of '+n(r.across)+' tool views over the same '+n(r.duration)+' minutes. Site pages are excluded.');
   }
+  caseClues(r);
   evidence(r);
   if(other===r)other=null;
   const compare=$('compare');
@@ -207,12 +262,13 @@ function choose(r,writeLink=true){
 function rebuild(){
   const term=$('search').value.trim().toLocaleLowerCase('en-CA');
   const filter=$('filter').value,sort=$('sort').value;
-  const found=cases.filter(c=>(filter==='all'||filter===c.kind)&&c.name.toLocaleLowerCase('en-CA').includes(term))
+  const found=cases.filter(c=>(filter==='all'||filter===c.kind||(filter==='agents'&&robotWatchAgents(c)))&&c.name.toLocaleLowerCase('en-CA').includes(term))
     .sort(sort==='day'?dates:by(sort));
   text('case-count',n(found.length)+' / '+n(cases.length));
   document.querySelector('.rail .nonempty').hidden=!found.length;
   const list=$('cases');list.replaceChildren();
   show('no-matches',!found.length);
+  text('no-match-note',filter==='agents'&&!cases.some(robotWatchAgents)?(local?'Imported CSV files contain counts only.':'No case has a published user-agent breakdown yet. The original five cases predate these counts.'):'No matching cases.');
   if(!found.includes(current)){
     current=found[0]||null;
     if(!local&&location.hash.startsWith('#case='))setHash(current?idLink(current):'#archive');
@@ -222,7 +278,7 @@ function rebuild(){
     const btn=el('button',null,'case');
     btn.dataset.case=r.id;btn.setAttribute('aria-pressed',String(current===r));
     btn.append(el('span',pretty(r.day)+' UTC','stamp'),el('strong',r.name),track(r.peak,max),
-      el('small',n(r.peak)+' in 5 min · '+n(r.views)+' total'),el('small',labels[r.kind]));
+      el('small',n(r.peak)+' in 5 min · '+n(r.views)+' total'),el('small',labels[r.kind]+(robotWatchAgents(r)?' · User agents':'')));
     btn.onclick=()=>{choose(r);if(innerWidth<931)$('story').scrollIntoView({block:'nearest'});};
     list.append(btn);
   }
@@ -263,9 +319,66 @@ function route(){
     useData(archive.cases,'',id);
     $('archive').scrollIntoView();
   }
-  if(location.hash==='#sources')$('sources').open=true;
+  if(['#sources','#agent-method'].includes(location.hash))$(location.hash.slice(1)).open=true;
 }
 window.addEventListener('hashchange',route);
+// These are documented examples. No question depends on an observed case or a visitor.
+const questions=[
+  {
+    prompt:'You paste a link into Slack. Could the website get a request before anyone clicks?',
+    choices:['Only after a click','Yes, for the preview','Only if someone forwards it'], correct:1,
+    clue:'Slack can fetch part of the page to build a preview card. A request like that may never run the page counter, so a server and a pageview chart can tell different stories.',
+    source:'How Slack previews links',url:'https://api.slack.com/robots'
+  },
+  {
+    prompt:'Which of these names can mean someone asked ChatGPT to open a page?',
+    choices:['GPTBot','OAI-SearchBot','ChatGPT-User'],correct:2,
+    clue:'ChatGPT-User can follow a person’s request. OAI-SearchBot helps with search results. GPTBot gathers material that may be used to train models. The name alone cannot verify who sent a request.',
+    source:'OpenAI’s crawler guide',url:'https://developers.openai.com/api/docs/bots'
+  },
+  {
+    prompt:'Which kind of page can Googlebot visit?',
+    choices:['Both mobile and desktop','Desktop only','Mobile only'],correct:0,
+    clue:'Google uses two Googlebot crawlers. One simulates a phone, the other a desktop. Seeing a mobile browser description alone is a poor way to count people holding phones.',
+    source:'Google’s guide to Googlebot',url:'https://developers.google.com/search/docs/crawling-indexing/googlebot'
+  },
+  {
+    prompt:'A browser says Chrome and reports WebDriver control. Which label does Robot Watch use?',
+    choices:['Chrome','WebDriver','Both'],correct:1,
+    clue:'WebDriver lets software control a browser. A website test can use it to click buttons automatically. Robot Watch counts this signal once, even when the browser also names itself.',
+    source:'How browsers report automation',url:'https://developer.mozilla.org/en-US/docs/Web/API/Navigator/webdriver'
+  }
+];
+let quizIndex=0;
+function question(){
+  const q=questions[quizIndex],choices=$('choices'),answer=$('answer');
+  text('quiz-count','Question '+(quizIndex+1)+' of '+questions.length);
+  text('quiz-question',q.prompt);
+  choices.replaceChildren();
+  answer.replaceChildren();
+  show('next-quiz',false);
+  for(const [i,choice] of q.choices.entries()){
+    const pick=el('button',choice);
+    pick.onclick=()=>{
+      if(answer.childElementCount)return;
+      for(const option of choices.children)option.setAttribute('aria-disabled','true');
+      choices.children[q.correct].classList.add('right');
+      if(i!==q.correct)pick.classList.add('miss');
+      answer.append(el('strong',(i===q.correct?'Correct · ':'Answer · ')+q.choices[q.correct]),
+        el('p',q.clue),link(q.url,q.source));
+      text('next-quiz',quizIndex===questions.length-1?'Play again':'Next question →');
+      show('next-quiz',true);
+    };
+    choices.append(pick);
+  }
+}
+$('next-quiz').onclick=()=>{
+  quizIndex=(quizIndex+1)%questions.length;
+  question();
+  $('quiz-question').focus();
+};
+question();
+show('quiz',true);
 // Each trend only uses the released cases. Missing days are not reported as zeros.
 let days=[];
 const daySize=10;
@@ -358,7 +471,7 @@ function targetRank(){
 function botRank(){
   const day=$('bot-day').value;
   const rows=archive.bots.filter(b=>day==='all'||b.day===day);
-  rank('bots',[...grouped(rows,'family').values()],'views','No daily crawler totals have been released yet. The archive delays publication and withholds small groups.');
+  rank('bots',[...grouped(rows,'family').values()],'views','No daily labels to show. The archive delays publication and withholds small groups.');
 }
 $('target-metric').onchange=targetRank;
 $('bot-day').onchange=botRank;
@@ -537,8 +650,8 @@ async function start(){
     if(location.hash.startsWith('#case='))route();
     else if(location.hash){
       const id=location.hash.slice(1);
-      if(id==='sources')$('sources').open=true;
-      if(['ledger','trends','libraries','sources','method','lab','archive','crawlers'].includes(id))$(id)?.scrollIntoView();
+      if(['sources','agent-method'].includes(id))$(id).open=true;
+      if(['ledger','trends','libraries','sources','agent-method','method','lab','archive','crawlers','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

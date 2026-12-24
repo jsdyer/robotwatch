@@ -25,6 +25,32 @@ class RobotTests(unittest.TestCase):
         self.new['name']='Conflicting edit'
         with self.assertRaises(ValueError):merge(a,self.feed,self.now)
 
+    def test_agent_counts_are_optional_and_match_automation_and_browser_totals(self):
+        n=self.new['views']
+        self.new.update(checked=n,flags=n-30,agents=[dict(family='Googlebot',views=n-50),
+            dict(family='Chrome',views=30),dict(family='WebDriver',views=20)])
+        self.packet['bots']=[dict(day=self.new['day'],family='WebDriver',views=20)]
+        archive,_=merge(self.seed,self.feed,self.now)
+        self.assertEqual(archive['cases'][-1]['agents'],self.new['agents'])
+        self.assertEqual(archive['cases'][:-1],self.seed['cases'])
+        self.packet['bots'][0]['views']=25
+        with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+
+    def test_case_agents_reject_raw_fields_partial_counts_and_small_differences(self):
+        n=self.new['views']
+        self.new.update(checked=n,flags=n-30)
+        valid=dict(family='Script',views=10)
+        for agents in [None,[],[valid,valid],[dict(valid,views=True)],[dict(valid,views=9)],
+                       [dict(valid,family='Chrome/124')],[dict(valid,family=[])],[dict(valid,asn=1234)],
+                       [dict(valid,views=n)],[dict(valid,views=n-31)],[dict(family='Chrome',views=28)]]:
+            self.new['agents']=agents
+            with self.subTest(agents=agents),self.assertRaises(ValueError):
+                merge(self.seed,self.feed,self.now)
+        self.new.update(checked=n-10,agents=[valid])
+        with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+        self.new.update(kind='unknown',checked=None,flags=None)
+        with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+
     def test_unexpected_fields_undersized_samples_stale_or_early_payload_do_not_pass(self):
         for changes in [{'id':'bad/route'},{'untrusted':'secret'},{'reach':'8–9'},{'peak':80},
                         {'bins':{'1':3,'0':self.new['peak']}},{'flags':3},{'tool':'robotwatch'}]:
