@@ -290,8 +290,8 @@ export async function comparison(db,begin,end,cases,bots) {
 
  const [counts]=await query(db,`SELECT
    (SELECT SUM(total) FROM count_minutes WHERE minute>=?1 AND minute<?2 AND type='pageview') AS views,
-   (SELECT SUM(total) FROM open_minutes WHERE minute>=?1 AND minute<?2) AS opens,
-   SUM(measured) AS screened,SUM(measured-total) AS flagged FROM screened_minutes
+   (SELECT SUM(total) FROM traffic_open_minutes WHERE minute>=?1 AND minute<?2) AS opens,
+   SUM(measured) AS screened,SUM(measured-total) AS flagged FROM traffic_screened_minutes
    WHERE minute>=?1 AND minute<?2`,Math.floor(first/60000),end);
  const {views,opens,screened,flagged}=counts;
  if(!views||screened!==views||![views,opens,views-opens].every(publishable)||
@@ -312,7 +312,7 @@ export async function snapshot(env,begin,end,names) {
  const rows=await query(env.REPORTS,`WITH r AS (
    SELECT tool,minute AS t,SUM(total) AS v FROM count_minutes
    WHERE type='pageview' AND minute>=?1 AND minute<?2 AND tool!='site' GROUP BY tool,minute
- ), s AS (SELECT tool,minute AS t,SUM(measured) AS m,SUM(measured-total) AS f FROM screened_minutes
+ ), s AS (SELECT tool,minute AS t,SUM(measured) AS m,SUM(measured-total) AS f FROM traffic_screened_minutes
     WHERE minute>=?1 AND minute<?2 GROUP BY tool,minute)
  SELECT tool,t,v,coalesce(m,0) m,coalesce(f,0) f FROM r LEFT JOIN s USING(tool,t) ORDER BY t`,begin,end);
  const probes=await query(env.ARCHIVE,'SELECT minute,status,ms FROM robot_probes WHERE minute>=? AND minute<? ORDER BY minute',begin,end);

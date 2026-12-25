@@ -34,6 +34,7 @@ test('approximate address bands require full coverage and a substantial group',(
 test('aggregation excludes unlisted tools, small bins, maps and caller details',async()=>{
  const REPORTS=db(`CREATE TABLE count_minutes(tool,minute,total,type);
  CREATE TABLE screened_minutes(tool,minute,measured,total);
+ CREATE VIEW traffic_screened_minutes AS SELECT * FROM screened_minutes;
  CREATE TABLE reach_minutes(minute,tool,measured,a,b,c);
  CREATE TABLE bot_days(day,family,views)`);
  const ARCHIVE=db(schema),now=30000000;
@@ -53,6 +54,7 @@ test('aggregation excludes unlisted tools, small bins, maps and caller details',
 function userAgents(){
  const REPORTS=db(`CREATE TABLE count_minutes(tool,minute,total,type);
  CREATE TABLE screened_minutes(tool,minute,measured,total);
+ CREATE VIEW traffic_screened_minutes AS SELECT * FROM screened_minutes;
  CREATE TABLE reach_minutes(minute,tool,measured,a,b,c);
  CREATE TABLE bot_days(day,family,views);
  CREATE TABLE detail_minutes(minute,tool,asn,browser,reason,nav,views,
@@ -176,6 +178,7 @@ import collector from '../worker/collector.mjs';
 test('scheduled archive seals one day, delays publication and retries after a missing catalogue',async t=>{
  const REPORTS=db(`CREATE TABLE count_minutes(tool,minute,total,type);
  CREATE TABLE screened_minutes(tool,minute,measured,total);
+ CREATE VIEW traffic_screened_minutes AS SELECT * FROM screened_minutes;
  CREATE TABLE reach_minutes(minute,tool,measured,a,b,c);
  CREATE TABLE bot_days(day,family,views)`);
  const ARCHIVE=db(schema),env={ARCHIVE,REPORTS};
@@ -291,7 +294,9 @@ test('only a complete day releases comparable site totals, starting at the proxy
  const {gzipSync}=await import('node:zlib');
  const REPORTS=db(`CREATE TABLE count_minutes(tool,minute,total,type);
  CREATE TABLE screened_minutes(tool,minute,measured,total);
+ CREATE VIEW traffic_screened_minutes AS SELECT * FROM screened_minutes;
  CREATE TABLE open_minutes(tool,minute,total);
+ CREATE VIEW traffic_open_minutes AS SELECT * FROM open_minutes;
  CREATE TABLE bot_days(day,family,views);
  CREATE TABLE edge_days(day,until_ms,limited,packed,published)`);
  const ARCHIVE=db(schema),begin=Date.parse('2026-12-25T00:00Z')/60000,end=begin+1440;
@@ -346,7 +351,9 @@ test('a late HTTP day adds only the comparison once, before release and minute e
  const {gzipSync}=await import('node:zlib');
  const REPORTS=db(`CREATE TABLE count_minutes(tool,minute,total,type);
  CREATE TABLE screened_minutes(tool,minute,measured,total);
+ CREATE VIEW traffic_screened_minutes AS SELECT * FROM screened_minutes;
  CREATE TABLE open_minutes(tool,minute,total);
+ CREATE VIEW traffic_open_minutes AS SELECT * FROM open_minutes;
  CREATE TABLE bot_days(day,family,views);
  CREATE TABLE edge_days(day,until_ms,limited,packed,published)`);
  const ARCHIVE=db(schema+`
