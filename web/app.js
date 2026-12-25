@@ -962,6 +962,45 @@ function showGuide(source){
   observer.observe($('field-guide'));
 }
 
+// The airport study is individually reviewed. New daily runs contain no
+// record positions, start times or per-minute data.
+function showRuns(view,inspect) {
+  const rows=view.runs, root=$('run-list');
+  const order=$('run-sort'),limit=6;
+  const count=view.runDays;
+  const span=view.daily.length+view.gaps;
+  let take=limit;
+  function draw(){
+    const results=rows.filter(r=>order.value!=='ordered'||r.ordered);
+    results.sort((a,b)=>order.value==='largest'?b.distinct-a.distinct||b.day.localeCompare(a.day):
+      b.day.localeCompare(a.day)||b.distinct-a.distinct);
+    const coverage=n(count)+' of '+n(span)+' UTC '+(span===1?'day':'days')+' checked';
+    const parts=[coverage];
+    if(view.runPartial)parts.push(n(view.runPartial)+' partial');
+    if(view.runSampled)parts.push('Includes sampled traffic');
+    text('run-coverage',count?parts.join(' · ')+'. '+(results.length?
+      n(results.length)+(results.length===1?' published run.':' published runs.'):'No matching run was published for this selection.'):
+      'No detector coverage in this selection. We can’t tell whether a run happened.');
+    root.replaceChildren();
+    const peak=results.reduce((a,r)=>Math.max(a,r.distinct),1);
+    for(const r of results.slice(0,take)){
+      const line=el('li'), heading=el('div',null,'flex');
+      const pick=el('button',r.family+' · '+pretty(r.day));
+      pick.onclick=()=>inspect(r.family,r.day);
+      heading.append(link('https://coolcode.ca/'+r.tool+'/',r.name),pick);
+      line.append(heading,track(r.distinct,peak),el('strong','At least '+n(r.distinct)+' different records'),
+        el('span',' · '+n(r.requests)+' requests in '+n(r.minutes)+' minutes'));
+      if(r.ordered)line.append(el('span','Airport directory order','order-flag'));
+      root.append(line);
+    }
+    show('run-more',results.length>take);
+    $('run-more').onclick=()=>{take+=12;draw();};
+  }
+  order.onchange=()=>{take=limit;draw();};
+  show('run-switch',!!rows.length);
+  draw();
+}
+
 function requestActivity(data){
   const model=robotWatchRequests;
   const who=$('request-name'),when=$('request-day'),status=$('request-status');
@@ -1015,6 +1054,9 @@ function requestActivity(data){
   function draw(){
     const labels=who.value==='all'?[]:groups.get(who.value)||[who.value];
     view=model.select(data,labels,when.value);
+    showRuns(view,(family,day)=>{
+      who.value=family;when.value=day;draw();who.focus();
+    });
     robotWatchPatterns.renderPatterns($('patterns'),view,(family,day)=>{
       who.value=family;when.value=day;draw();who.focus();
     });
@@ -1353,7 +1395,7 @@ async function start(){
     else if(location.hash){
       const id=location.hash.slice(1);
       if(['sources','agent-method','crawl-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['ledger','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['ledger','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

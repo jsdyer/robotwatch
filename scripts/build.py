@@ -186,7 +186,13 @@ def build(root=ROOT):
         case=mirendil.published_case(requests)
         section=''
         if case:
-            section,article=mirendil.render(case,requests['names'],origin)
+            replay=case[0].get('trails',{}).get('replay')
+            section,article=mirendil.render(case,requests['names'],origin,replay)
+            if replay:
+                page=page.replace('<!-- approved replay link -->',
+                    '<p><a href="#mirendilbot">Play the airport crawl →</a> · A closer look at one reviewed case</p>')
+                page=page.replace('</head>', '<link rel="stylesheet" href="./replay.css">'
+                                  '<script defer src="./replay.js"></script></head>')
             dest=stage/'cases'/mirendil.SLUG
             dest.mkdir(parents=True)
             (dest/'index.html').write_text(article)

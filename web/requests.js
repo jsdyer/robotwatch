@@ -33,6 +33,7 @@ const robotWatchRequests=(()=>{
   }
   function read(source){
     if(!Array.isArray(source.days)||!source.names)throw Error('Missing HTTP days');
+    const runs=[];
     const rows=[],labels=new Set(),days=new Map();
     for(const packet of source.days){
       const {day,partial,sampled,bots,verification,firewall,responses,checks=[],checksPartial=false}=packet;
@@ -63,8 +64,26 @@ const robotWatchRequests=(()=>{
         });
         rows.push({day,partial,sampled,family,requests,large,missing,bytes:bytes??null,tools:clean});
       }
+      if(packet.trails) {
+        const {runs:items,partial,sampled}=packet.trails;
+        if(!Array.isArray(items)||items.length>30||typeof partial!=='boolean'||typeof sampled!=='boolean')
+          throw Error('Invalid run history');
+        const seenPairs=new Set();
+        for(const {family,tool,minutes,requests,distinct,ordered} of items){
+          const total=bots.find(b=>b.family===family)?.tools.find(t=>t.tool===tool)?.requests;
+          const key=family+'|'+tool;
+          if(!total||seenPairs.has(key)||!count(requests)||!count(distinct)||distinct<100||distinct>4096||
+             requests<distinct||requests>total||requests>2*distinct||!Number.isInteger(minutes)||minutes<3||minutes>20||
+             typeof ordered!=='boolean'||ordered&&tool!=='flightweather'||
+             (total!==requests&&!count(total-requests))||(requests!==distinct&&!count(requests-distinct)))
+            throw Error('Invalid run');
+          seenPairs.add(key);
+          runs.push({day,family,tool,name:source.names[tool],requests,minutes,distinct,ordered});
+        }
+        days.get(day).runsCovered={partial,sampled};
+      }
     }
-    return {rows,days:[...days.values()].sort((a,b)=>b.day.localeCompare(a.day)),labels:[...labels].sort(),
+    return {runs,rows,days:[...days.values()].sort((a,b)=>b.day.localeCompare(a.day)),labels:[...labels].sort(),
       first:source.start,last:source.through,release:iso(Date.parse(source.start)+2*dayMs)};
   }
   // Each section has its own collection window. Never infer a classification
@@ -120,7 +139,10 @@ const robotWatchRequests=(()=>{
     const total=key=>rows.reduce((n,r)=>r[key]===null?n:(n||0)+r[key],null);
     const peak=rows.filter(r=>r.missing).sort((a,b)=>b.missing-a.missing||b.day.localeCompare(a.day)||a.family.localeCompare(b.family))[0];
     const peakCategory=peak?signals(days.filter(d=>d.day===peak.day),'verification',[peak.family]):null;
-    return {first,last,rows,families,tools,peak,large:total('large'),missing:total('missing'),total:total('requests'),
+    const captured=days.filter(d=>d.runsCovered);
+    const runs=data.runs.filter(r=>selected(r)&&(!labels.length||labels.includes(r.family)));
+    return {runs,runDays:captured.length,runPartial:captured.filter(d=>d.runsCovered.partial).length,
+      runSampled:captured.some(d=>d.runsCovered.sampled),first,last,rows,families,tools,peak,large:total('large'),missing:total('missing'),total:total('requests'),
       verification:signals(days,'verification',labels),firewall:signals(days,'firewall'),
       responses:signals(days,'responses'),peakCategory,
       gaps:last?(Date.parse(last)-Date.parse(first))/dayMs+1-days.length:0,

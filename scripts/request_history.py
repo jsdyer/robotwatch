@@ -1,11 +1,12 @@
 """Preserve released Cloudflare HTTP summaries without touching browser reports."""
+import hashlib
 import json
 import re
 from datetime import datetime, timedelta, timezone
 from urllib.request import Request, urlopen
 from refresh import ROOT, day, require, keys, integer, EXCLUDED_TOOLS, FAMILIES, INDEXING_FAMILIES
 
-FEED = 'https://coolcode-edge-history.jeffdyer.workers.dev/public/crawlers'
+FEED = 'https://coolcode-edge-history.jeffdyer.workers.dev/public/trails'
 CATALOGUE = 'https://coolcode.ca/api/v1/tools.json'
 START = '2026-12-25'
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
@@ -97,6 +98,59 @@ def check_jobs(packet):
     require(requests>=10 or requests==size==0)
 
 
+# This is the reviewed public projection only. The trace itself stays private
+# until it appears on an eligible, closed day with a matching tool total.
+AIRPORT_DIGEST = '0dfd7761126036eb538f3e764e59eae3f2f3724f1b1774781a19e83123248382'
+
+
+def check_trails(packet):
+    if 'trails' not in packet:
+        return
+    trails = packet['trails']
+    keys(trails, 'partial sampled runs' + (' replay' if 'replay' in trails else ''))
+    require(type(trails['partial']) is bool and type(trails['sampled']) is bool)
+    require(isinstance(trails['runs'], list) and len(trails['runs']) <= 30)
+    published = {(b['family'], t['tool']): t['requests'] for b in packet['bots'] for t in b['tools']
+                 if b['family'] in TOOL_FAMILIES - {'CoolCode checks'} and t['tool'] not in EXCLUDED_TOOLS}
+    seen = set()
+    for run in trails['runs']:
+        keys(run, 'family tool requests distinct minutes ordered')
+        require(isinstance(run['tool'], str) and isinstance(run['family'], str))
+        key = run['family'], run['tool']
+        require(key in published and key not in seen)
+        seen.add(key)
+        integer(run['minutes'], 3, 20)
+        integer(run['distinct'], 100, 4096)
+        integer(run['requests'], run['distinct'], min(published[key], 2*run['distinct']))
+        require(type(run['ordered']) is bool and
+                (not run['ordered'] or (run['tool'] == 'flightweather' and run['distinct'] <= 3369)))
+        require(published[key]-run['requests'] not in range(1, 10))
+        require(run['requests']-run['distinct'] not in range(1, 10))
+    if 'replay' not in trails:
+        return
+    trace = trails['replay']
+    keys(trace, 'day family tool size sitemap closed listed regions bins')
+    require(packet['day'] == trace['day'] == '2026-12-25' and trace['family'] == 'MirendilBot'
+            and trace['tool'] == 'flightweather')
+    key = trace['family'], trace['tool']
+    require(key in published)
+    require(hashlib.sha256(json.dumps(trace, separators=(',', ':')).encode()).hexdigest() == AIRPORT_DIGEST)
+    integer(trace['size'], 1, 10000)
+    require(len(trace['bins']) == 15)
+    last = 0
+    total = 0
+    for i, (minute, requests, positions) in enumerate(trace['bins']):
+        integer(minute, 0, 1439)
+        require(minute == trace['bins'][0][0] + i + int(i > 0))
+        integer(requests, 10)
+        require(10 <= len(positions) <= requests)
+        for position in positions:
+            integer(position, last+1, trace['size'])
+            last = position
+        total += requests
+    require(total <= published[key] and published[key]-total not in range(1, 10))
+
+
 def check(data, latest, *, stored=False):
     keys(data, 'start through days' + (' names' if stored else ''))
     require(data['start'] == START and isinstance(data['days'], list))
@@ -106,7 +160,7 @@ def check(data, latest, *, stored=False):
     used = set()
     for packet in data['days']:
         require(isinstance(packet,dict))
-        keys(packet, 'day sampled partial bots ' + ' '.join(set(packet) & (SIGNALS | {'checks','checksPartial'})))
+        keys(packet, 'day sampled partial bots ' + ' '.join(set(packet) & (SIGNALS | {'checks','checksPartial','trails'})))
         stamp = packet['day']
         require(data['through'] is not None and day(START) <= day(stamp) <= day(data['through']))
         require(stamp not in dates and type(packet['sampled']) is bool and type(packet['partial']) is bool)
@@ -144,6 +198,7 @@ def check(data, latest, *, stored=False):
                     require(bot['requests'] - (bot[key] or 0) not in range(1,10))
         check_signals(packet)
         check_jobs(packet)
+        check_trails(packet)
     if stored:
         require(isinstance(data['names'],dict) and set(data['names']) == used)
         for title in data['names'].values():
@@ -180,6 +235,18 @@ def merge(old, new, latest, names):
             if field in previous and (field not in updated or
                                       updated[field]['partial'] and not previous[field]['partial']):
                 updated[field] = previous[field]
+        # Keep approved observations across rolling windows and transient
+        # feed omissions, only while the matching totals remain eligible.
+        if 'trails' in previous:
+            old_trails = previous['trails']
+            candidate = updated.get('trails', old_trails)
+            if 'replay' in old_trails and 'replay' not in candidate:
+                candidate = dict(candidate, replay=old_trails['replay'])
+            try:
+                check_trails(dict(updated, trails=candidate))
+                updated['trails'] = candidate
+            except ValueError:
+                pass  # A corrected total may exclude the previous run.
         packets[stamp] = updated
     used = {t['tool'] for p in packets.values() for b in p['bots'] for t in b['tools']}
     through = max(filter(None,[old['through'],new['through']]),default=None)

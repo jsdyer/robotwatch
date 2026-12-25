@@ -133,3 +133,24 @@ test('published names explain only a matching sealed day, independently of brows
     ...[{named:999},{flagged:101},{views:3},{opens:6},{sampled:1}].map(p=>({...record,comparison:{...c,...p}}))])
     assert.deepEqual(model.comparisons([partial],http),[]);
 });
+
+test('crawler runs follow name and UTC filters and are never added to request totals',()=>{
+  const s=structuredClone(source);
+  const d=s.days[0];
+  d.bots[0].requests=250;
+  d.bots[0].tools[0].requests=225;
+  const run={family:'GPTBot',tool:'new-tool',minutes:4,requests:200,distinct:155,ordered:false};
+  d.trails={sampled:true,partial:true,runs:[run]};
+  const data=read(s);
+  const all=select(data);
+  assert.equal(all.runDays,1);assert.equal(all.runPartial,1);
+  assert.equal(all.runSampled,true);
+  assert.equal(all.runs[0].name,'New Tool');
+  assert.equal(all.total,410);
+  assert.equal(select(data,['Googlebot']).runs.length,0);
+  assert.equal(select(data,[],'7').runDays,0);
+  assert.equal(select(data,['GPTBot'],d.day).runs.length,1);
+  for(const bad of [{requests:220},{minutes:30},{ordered:true},{tool:'elsewhere'},{distinct:99},{distinct:199}]){
+    d.trails.runs=[{...run,...bad}];assert.throws(()=>read(s));
+  }
+});

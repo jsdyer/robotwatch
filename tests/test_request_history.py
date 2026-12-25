@@ -154,3 +154,22 @@ class TestRequestHistory(unittest.TestCase):
         self.day.update(partial=True,checks=[],checksPartial=True)
         self.row.update(bytes=1100)
         self.assertEqual(self.ingest(full),full)
+
+
+    def test_aggregate_limits_eligibility_and_retention(self):
+        self.row.update(requests=500,tools=[dict(tool='new-tool',requests=435)])
+        run=dict(family='GPTBot',tool='new-tool',minutes=5,requests=383,distinct=243,ordered=False)
+        self.day['trails']=dict(partial=True,sampled=True,runs=[run])
+        saved=deepcopy(self.ingest())
+        for change in (dict(ordered=True),dict(requests=430),dict(distinct=381),dict(distinct=122),
+                       dict(minutes=2),dict(minutes=True),dict(family='ShapBot'),dict(client='unsafe')):
+            self.day['trails']['runs']=[dict(run,**change)]
+            with self.assertRaises(ValueError):
+                self.ingest()
+        self.day['trails']['runs']=[run,run]
+        with self.assertRaises(ValueError):
+            self.ingest()
+        del self.day['trails']
+        self.assertEqual(saved,self.ingest(saved))
+        self.row['tools']=[]
+        self.assertNotIn('trails',self.ingest(saved)['days'][0])

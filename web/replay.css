@@ -1,0 +1,53 @@
+.airport-replay {
+  --muted: #d8d3eb;
+  margin-block: 18px;
+  padding: clamp(12px, 2.3vw, 20px);
+  border-radius: 12px;
+  background: var(--navy);
+  color: white;
+  break-inside: avoid;
+  container-type: inline-size;
+}
+.airport-replay :focus-visible {outline-color: var(--gold)}
+.airport-replay figcaption,
+.replay-times {display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:5px}
+.airport-replay figcaption span {color:var(--gold); font-size:14px}
+.replay-axes {display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; margin:15px 0}
+.replay-times, .replay-scale {font:600 12px/1.4 var(--mono); color:var(--muted)}
+.replay-times {margin-top:5px}
+.replay-scale {display:flex; flex-direction:column; justify-content:space-between; text-align:right; margin-bottom:22px}
+.replay-plot {
+  display:block;
+  width:100%;
+  height:clamp(180px, 40cqi, 270px);
+  cursor:crosshair;
+  background: repeating-linear-gradient(to bottom, #504863 0 1px, transparent 1px 25%) #19182d;
+  border-bottom:1px solid #514961;
+}
+.replay-plot rect {fill:transparent; stroke:#f5ecff10}
+.replay-plot g:hover rect {fill:#ffffff12}
+.replay-plot .chosen rect {fill:#ffc95d20; stroke:var(--gold)}
+.replay-plot circle {fill:var(--sea); opacity:.78}
+.replay-plot .chosen circle {fill:var(--gold); opacity:1}
+.replay-controls label {display:flex; align-items:center; flex-wrap:wrap; gap:0 12px}
+.replay-controls input {margin:0; height:36px; min-width:120px; flex:1; accent-color:var(--gold)}
+.replay-buttons {display:grid; grid-template-columns:1fr 1fr 1fr 1.45fr; gap:6px; margin-block:8px 14px}
+.replay-buttons button {padding:7px 4px; min-height:42px; color:white; background:transparent; border-color:#8f89ab}
+.replay-buttons button:hover:not(:disabled) {background:#433c69}
+.replay-buttons [data-replay-play] {background:var(--gold); border-color:var(--gold); color:var(--navy)}
+.replay-buttons [data-replay-play]:hover:not(:disabled) {background:#ffde9c}
+.replay-readout {padding:10px 12px; background:#36314e; color:#fff1c9; border-left:3px solid var(--gold); font-size:15px; font-weight:600}
+.replay-zoom {display:flex; gap:8px; align-items:center; cursor:pointer; padding-top:12px; color:var(--sea)}
+.replay-zoom input {margin:0; accent-color:var(--sea); width:18px; height:18px; flex:none}
+.airport-replay p {color:var(--muted); font-size:13px; margin-bottom:0}
+.replay-table summary {color:var(--deep)}
+.replay-table .table-wrap {margin-top:8px}
+@container (max-width: 425px) {
+  .replay-buttons {grid-template-columns:1fr 1fr}
+  .replay-controls label {display:block}
+  .replay-controls input {display:block; width:100%}
+}
+@media print {
+  .replay-controls,.replay-zoom {display:none}
+  .replay-plot {height:175px}
+}

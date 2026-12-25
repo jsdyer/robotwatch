@@ -1,4 +1,5 @@
-"""Build one editorial case from a validated, released HTTP archive only."""
+"""Build one editorial case from validated, released observations only."""
+import json
 from html import escape
 
 DAY = '2026-12-25'
@@ -33,13 +34,73 @@ def tool_chart(tools, names):
             'Up to 30 tools can appear. Small groups and some destinations stay private.</p></figure>')
 
 
-def body(packet, bot, names, prefix, level):
+def airport_replay(replay, level):
+    """The approved trace joins its first two minutes into one column."""
+    def clock(minute):
+        return f'{minute // 60:02}:{minute % 60:02}'
+
+    bins = replay['bins']
+    positions = {p for _, _, records in bins for p in records}
+    # The comparison with the directory, status and sitemap covers only
+    # the six minutes beginning four minutes into this observation.
+    focus = [row for row in bins if 4 <= row[0] - bins[0][0] < 10]
+    records = {p for _, _, pages in focus for p in pages}
+    listed = f'{replay["listed"]:,}' if replay['listed'] else 'None'
+    rows = []
+    for i, (minute, count, pages) in enumerate(bins):
+        label = clock(minute)
+        if i == 0:
+            label += '–' + clock(bins[1][0] - 1)
+        rows.append(f'<tr><th scope="row">{label}</th><td>{count:,}</td>'
+                    f'<td>{len(pages):,}</td><td>{pages[0]:,}–{pages[-1]:,}</td></tr>')
+    # Only the numeric bins and scale reach the chart. Even without the
+    # script, the evidence and a complete interval table remain available.
+    data = escape(json.dumps(bins, separators=(',', ':')), quote=True)
+    return f'''<h{level}>A trail down the airport directory</h{level}>
+<p>Picture a robot working its way down <a href="/flightweather/airports/">Flight Weather’s airport directory</a>. Between {clock(bins[0][0])} and {clock(bins[-1][0]+1)} UTC, requests bearing this name reached <b>{len(positions):,} different airport pages</b>. Compare where one column ends with where the next one starts.</p>
+<figure class="airport-replay" hidden data-airport-replay="{data}" data-size="{replay['size']}">
+<figcaption><b>Directory position ↓</b><span class="mono" data-replay-time></span></figcaption>
+<div class="replay-axes">
+<div class="replay-scale" aria-hidden="true"><span>1</span><span data-replay-middle></span><span data-replay-limit></span></div>
+<div><svg class="replay-plot" role="img" aria-label="Directory positions progress down the list over time. The table below gives the counts and ranges for each interval."></svg>
+<div class="replay-times" aria-hidden="true"><span>{clock(bins[0][0])}</span><span>UTC →</span><span>{clock(bins[-1][0])}</span></div></div>
+</div>
+<div class="replay-controls">
+<label>Inspect an interval<input type="range" data-replay-range min="0" max="{len(bins)-1}" step="1"></label>
+<div class="replay-buttons">
+<button type="button" data-replay-play>Play trail</button>
+<button type="button" data-replay-prev>← Earlier</button>
+<button type="button" data-replay-next>Later →</button>
+<button type="button" data-replay-peak>Busiest minute</button>
+</div>
+</div>
+<div class="replay-readout" data-replay-readout role="status" aria-atomic="true"></div>
+<label class="replay-zoom"><input type="checkbox" data-replay-full>Show all {replay['size']:,} directory positions</label>
+<p>Each dot marks a different airport page within a column. The first column combines two minutes to protect small counts. Each later column covers one minute. Dots spread sideways for visibility. Select a column or move the slider.</p>
+</figure>
+<details class="replay-table"><summary>Read the interval counts</summary>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">UTC</th><th scope="col">Requests</th><th scope="col">Pages</th><th scope="col">Positions</th></tr></thead>
+<tbody>{''.join(rows)}</tbody></table></div>
+<p class="quiet small">The replay uses a separate sample of HTTP requests for airport pages. Counts are estimates. Sampling and repeat requests can both make the request count higher than the number of distinct pages. Gaps can indicate skipped pages or missing observations.</p></details>
+<h{level}>How did it find closed airports?</h{level}>
+<p>Look at the six minutes starting at {clock(focus[0][0])} UTC. We saw <b>{sum(r[1] for r in focus):,} requests</b> for {len(records):,} different airports across {replay['regions']} provinces and territories. Of those airports, <b>{replay['closed']:,} were marked closed</b>.</p>
+<p>All {len(records):,} appeared in the directory. <b>{listed} appeared in the <a href="/flightweather/sitemap.xml">sitemap</a></b>, a file that helps crawlers discover pages. On December 25, the directory linked to {replay['size']:,} airports and the sitemap listed just {replay['sitemap']:,}.</p>
+<p>Following links in directory order could explain the pattern. We cannot tell where the crawler got its list or the order of requests within a column. <a href="https://github.com/jsdyer/flightweather/blob/main/scripts/airport_pages.py" rel="noreferrer">See how the two lists are built</a>.</p>
+<h{level}>Could this have slowed the site down?</h{level}>
+<p>Those six minutes averaged <b>{sum(row[1] for row in focus)/360:.1f} requests a second</b>. The busiest minute averaged {max(row[1] for row in bins[1:])/60:.1f} per second. Requests can bunch up within a second, too. To check for disruption, compare sitewide rate-limit responses (429), server errors (5xx) and response times before, during and after a spike. A busy crawler alone doesn’t establish that anyone lost access.</p>
+<h{level}>Across CoolCode that day</h{level}>'''
+
+
+def body(packet, bot, names, prefix, level, replay=None):
     def count(key):
         return 'Unavailable' if bot.get(key) is None else format(bot[key], ',')
     coverage = 'Partial day' if packet['partial'] else 'Full collection window'
     sampling = 'Sampled estimates' if packet['sampled'] else 'No sampling reported'
     clue = ''
-    if any(row['tool'] == 'flightweather' for row in bot['tools']):
+    if replay:
+        clue = airport_replay(replay, level)
+    elif any(row['tool'] == 'flightweather' for row in bot['tools']):
         clue = f'''<h{level}>How does a crawler find a closed airport?</h{level}>
 <p>Try opening <a href="/flightweather/airports/">Flight Weather’s airport directory</a>. On December 25 it linked to 3,369 records, including closed airports. Its <a href="/flightweather/sitemap.xml">sitemap</a> listed just 489 individual airports. A crawler following the links on that one page could find thousands of records missing from the sitemap.</p>
 <p>The chart counts requests anywhere in Flight Weather. It cannot tell us which links the crawler followed. <a href="https://github.com/jsdyer/flightweather/blob/main/scripts/airport_pages.py" rel="noreferrer">See how the two lists are built</a>.</p>'''
@@ -52,6 +113,7 @@ def body(packet, bot, names, prefix, level):
 <p class="trail-note">{coverage} · {sampling}</p>
 <p>On December 25, CoolCode recorded <b>{count("requests")} HTTP requests</b> carrying this name.
 Each request asked for one thing. Opening a single tool can fetch the page, a script and a data file.</p>
+{clue if replay else ''}
 <dl class="trail-stats">
 <div><dt>Response bytes</dt><dd>{count("bytes")}</dd></div>
 <div><dt>404 responses</dt><dd>{count("missing")}</dd></div>
@@ -60,36 +122,43 @@ Each request asked for one thing. Opening a single tool can fetch the page, a sc
 <p class="quiet small">A watched file can also return a 404. These counts can overlap. Unavailable figures may be withheld to protect small groups.</p>
 {lead}
 {tool_chart(bot['tools'],names)}
-{clue}
+{clue if not replay else ''}
 <h{level}>Who uses this name?</h{level}>
 <p><a href="https://crawler.mirendil.dev/bot" rel="noreferrer">Mirendil Research</a> describes a crawler that collects public pages for research and selects material for training AI models. It says it follows site crawl rules, signs its requests and publishes a <a href="https://crawler.mirendil.dev/ips.json" rel="noreferrer">network list</a>.</p>
 <h{level}>How did we recognize a name missing from the directory?</h{level}>
 <p>A program can introduce itself in a request header called the user agent. <a href="https://github.com/jsdyer/jsdyer.github.io/blob/6f6e85d984a9af2dea99ad4fe89e5e899213dd48/services/cloudflare-edge/labels.mjs#L39-L46" rel="noreferrer">CoolCode’s rule</a> looks for the word <b>MirendilBot</b> after removing web addresses. The December 25 snapshot of Cloudflare’s Radar directory had 2,334 entries and no entry for this name. The directory and the name check work independently.</p>
 <p>Anyone can send this name. The public totals carry no signature or network check. They cannot establish who sent the requests, how the pages were used or whether there was an attack.</p>
 <h{level}>Would this trigger the burst detector?</h{level}>
-<p>The detector looks for 100 browser pageview reports on one tool within five minutes. A program can download files without running that counter. A daily request count cannot tell us whether a burst occurred.</p>
+<p>The browser detector looks for 100 pageview reports on one tool within five minutes. A crawler can download pages without running that counter. Our <a href="{prefix}#crawler-runs">crawler run detector</a> looks for many different pages under the same name, even when JavaScript never runs.</p>
 <p class="quiet small">Source · <a href="{prefix}data/requests.json">Released HTTP archive</a> · December 25, 2026 UTC · MirendilBot.
 Each published name and tool needs at least ten requests. <a href="{prefix}#requests">Explore other names and dates</a></p></div>'''
 
 
-def render(case, names, origin):
+def render(case, names, origin, replay=None):
     packet, bot = case
+    if not any(row['tool'] == 'flightweather' for row in bot['tools']):
+        replay = None
+    title = 'MirendilBot and the trail of closed airports' if replay else TITLE
+    label = FAMILY + (' · The airport trail' if replay else '')
+    assets = ('<link rel="stylesheet" href="../../replay.css"><script defer src="../../replay.js"></script>'
+              if replay else '')
+    keywords = ' Flight Weather airport directory closed records replay' if replay else ''
     heading = '<p class="eyebrow">25 Dec 2026 UTC</p><span class="badge">Sitewide study</span>'
     section = f'''<section class="box paper study" id="mirendilbot" aria-labelledby="mirendil-title"
- data-day="{DAY}" data-name="{FAMILY}" data-keywords="HTTP requests crawler tools AI research training 404 watched files">
-<div class="flex">{heading}</div><h3 id="mirendil-title" tabindex="-1">{TITLE}</h3>
+ data-day="{DAY}" data-name="{label}" data-keywords="HTTP requests crawler tools AI research training 404 watched files{keywords}">
+<div class="flex">{heading}</div><h3 id="mirendil-title" tabindex="-1">{title}</h3>
 <div class="actions"><a href="./cases/{SLUG}/">Permanent page</a><button data-study-copy>Copy link</button><button data-study-print>Print study</button></div>
 <p class="quiet small" data-study-feedback role="status"></p>
-{body(packet, bot, names, './', 4)}
+{body(packet, bot, names, './', 4, replay)}
 <p class="print-link">{origin}cases/{SLUG}/</p></section>'''
     article = f'''<!doctype html><html lang="en-CA"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{TITLE} · Robot Watch</title><link rel="canonical" href="{origin}cases/{SLUG}/">
-<link rel="icon" href="../../favicon.svg"><link rel="stylesheet" href="../../style.css"></head>
+<title>{title} · Robot Watch</title><link rel="canonical" href="{origin}cases/{SLUG}/">
+<link rel="icon" href="../../favicon.svg"><link rel="stylesheet" href="../../style.css">{assets}</head>
 <body><main class="study-page box paper">
 <a href="../../#mirendilbot">Open this case in Robot Watch →</a>
-<div class="flex">{heading}</div><h1>{TITLE}</h1>
-{body(packet, bot, names, '../../', 2)}
+<div class="flex">{heading}</div><h1>{title}</h1>
+{body(packet, bot, names, '../../', 2, replay)}
 <p><a href="../../#archive">All case files</a> · By Jeffrey Dyer · <a href="/">CoolCode.ca</a></p>
 </main></body></html>'''
     return section, article

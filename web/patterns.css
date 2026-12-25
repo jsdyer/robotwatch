@@ -112,3 +112,16 @@
 #study-bars .track{height:13px;margin:5px 0 10px}
 #study-bars .track:nth-of-type(2) i{background:var(--green)}
 #study-bars>b{color:var(--green)}
+
+#crawler-runs{margin:24px 0;padding:clamp(14px,3vw,24px);border:1px solid #bcd9cf;border-radius:12px;background:#f3faf7;overflow-wrap:anywhere}
+#crawler-runs .eyebrow{color:var(--green);margin-bottom:6px}
+#crawler-runs .pattern-head{margin-bottom:12px}
+#crawler-runs details{margin-top:14px}
+#run-list{margin:0;padding:0;list-style:none;font-size:15px}
+#run-list li{padding:12px 0;border-bottom:1px solid #c0d9d0}
+#run-list a{font-weight:700}
+#run-list button{padding:5px 10px;font-size:14px;min-height:36px}
+#run-list .track{margin:8px 0;height:9px;background:#dbe8e4}
+#run-list .track i{background:var(--green)}
+#run-list .order-flag{display:block;color:#036044;font-weight:700}
+#run-more{margin-top:15px}

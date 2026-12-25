@@ -105,3 +105,35 @@ class MirendilStudy(unittest.TestCase):
         self.assertIn('No tool counts were released', page)
         self.assertIn('Response bytes</dt><dd>Unavailable', page)
         self.assertNotIn('999 HTTP requests', page)
+
+
+    # Use a temporary case with synthetic observations only.
+    def test_holds_and_publishes_the_same_reviewed_chart_in_both_readers(self):
+        import hashlib
+        data = sample()
+        data['names'] = {'flightweather': 'Flight Weather'}
+        bot = data['days'][0]['bots'][0]
+        bot.update(requests=750, tools=[dict(tool='flightweather', requests=690)])
+        replay = dict(day=DAY, family='MirendilBot', tool='flightweather', size=800, sitemap=70,
+                      closed=21, listed=0, regions=2,
+                      bins=[[minute, 25, list(range(i*20+1,i*20+21))]
+                            for i,minute in enumerate([60,*range(62,76)])])
+        data['days'][0]['trails'] = dict(partial=True, sampled=True, runs=[], replay=replay)
+        digest = hashlib.sha256(json.dumps(replay, separators=(',', ':')).encode()).hexdigest()
+        with self.assertRaises(ValueError):
+            build_fixture(self.root, data)
+        with patch('request_history.AIRPORT_DIGEST', digest):
+            with self.assertRaises(ValueError):
+                build_fixture(self.root, data, '2026-12-26T23:59:59+00:00')
+            build_fixture(self.root, data)
+            for path in (self.permanent, self.out / 'index.html'):
+                page = path.read_text()
+                self.assertIn('replay.js', page)
+                self.assertIn('replay.css', page)
+                self.assertIn('300 different airport pages', page)
+            bot['tools'][0]['requests'] = 380
+            with self.assertRaises(ValueError):
+                build_fixture(self.root, data)
+            bot['tools'] = []
+            with self.assertRaises(ValueError):
+                build_fixture(self.root, data)

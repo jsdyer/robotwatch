@@ -24,7 +24,7 @@
 <a class="skip" href="#archive">Skip to the cases</a>
 <header class="masthead" id="top"><div class="wrap">
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
-<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
@@ -372,13 +372,27 @@
 <button id="show-checks" hidden>Explore CoolCode checks</button>
 </details>
 <div id="request-filters" class="crawl-filters" hidden>
-<label>Company or declared name<select id="request-name" aria-controls="request-status request-results request-summary request-verification"><option value="all">All published names</option></select></label>
-<label>UTC period<select id="request-day" aria-controls="request-status request-results request-summary request-signals"><option value="all">All published dates</option><option value="7">Latest 7 calendar days</option><option value="30">Latest 30 calendar days</option></select></label>
+<label>Company or declared name<select id="request-name" aria-controls="request-status request-results request-summary crawler-runs request-verification"><option value="all">All published names</option></select></label>
+<label>UTC period<select id="request-day" aria-controls="request-status request-results request-summary crawler-runs request-signals"><option value="all">All published dates</option><option value="7">Latest 7 calendar days</option><option value="30">Latest 30 calendar days</option></select></label>
 <button id="request-clear">Reset</button>
 <button id="request-csv" disabled>CSV by name</button>
 </div>
 <div id="request-status" role="status" aria-atomic="true">Reading published HTTP requests…</div>
 <div class="crawl-summary" id="request-summary" hidden></div>
+<section id="crawler-runs" aria-labelledby="runs-title">
+<p class="eyebrow">Crawler runs · automatic observations</p>
+<div class="pattern-head"><h3 id="runs-title">Did a crawler work its way down a list?</h3>
+<label id="run-switch" hidden>Show runs<select id="run-sort"><option value="recent">Newest first</option><option value="largest">Most records</option><option value="ordered">Airport directory order</option></select></label></div>
+<p>Fetching the same page 100 times looks very different from opening 100 different records. Look for a crawler covering a lot of ground in a few minutes. Change the name or date above to narrow the list.</p>
+<!-- approved replay link -->
+<p id="run-coverage" class="quiet" role="status">Waiting for the first delayed day. No observations are public yet.</p>
+<ol id="run-list"></ol>
+<button id="run-more" hidden>Show more runs</button>
+<details><summary>How do you spot a run?</summary>
+<p>A known crawler name must request at least five different records per minute on one tool for 3–20 consecutive minutes, with at least 100 distinct records overall. At least half the successful requests must reach different records. We check pages and selected data files.</p>
+<p>Bars compare the minimum number of different records reached. A small counting table can put two records in the same slot. Sampling and limits on how many groups we watch can also hide runs. We keep one highlight per name and tool per UTC day, up to 30. Select a name and date to see that day’s other measurements.</p>
+<p><b>Airport directory order</b> means each minute’s positions were all farther down the December 25, 2026 Flight Weather list than the previous minute’s. Other tools have no order check. Different programs can share a name. A run alone cannot show who sent it, how they found the pages or whether the site slowed down.</p>
+</details></section>
 <div id="patterns" hidden></div>
 <aside id="http-finding" class="clue" hidden aria-labelledby="http-finding-title">
 <h3 id="http-finding-title">Which name drew the most 404s in one day?</h3>
