@@ -346,6 +346,7 @@ function useData(list,label='',focus=''){
   other=null;clear();show('archive-ready',true);show('reset',local);show('go-back',local&&Boolean(archive));
   show('trends',!local&&Boolean(archive));
   show('crawlers',!local&&Boolean(archive));
+  show('requests',!local);
   text('archive-status',local?label:n(cases.length)+' archived · Updated '+pretty(archive.updated)+' UTC');
   show('load-error',false);
   warn(local?'Local results only. '+(archive?'This view cannot be shared by link.':'The public archive is currently unavailable.'):focus&&current?.id!==focus?'That case is unavailable. Showing the latest archive instead.':'');
@@ -632,6 +633,102 @@ function crawlerActivity(){
   };
   draw();
 }
+function requestActivity(source){
+  const model=robotWatchRequests,data=model.read(source);
+  const who=$('request-name'),when=$('request-day'),status=$('request-status');
+  if(!data.last){
+    const late=Date.now()-Date.parse(data.release)>=86400000;
+    status.replaceChildren(el('strong',late?'The first release is delayed':'Waiting for the first public day'),
+      el('p','Collection began on '+pretty(data.first)+' UTC. The earliest release date is '+pretty(data.release)+
+        ' UTC. We wait at least 24 hours after each day closes. Each name needs ten requests in a single day.'),
+      el('p','Look here for requests that returned 404, checks on large datasets and the tools each crawler asked for.'));
+    return;
+  }
+  const groups=robotWatchCrawlers.groups;
+  for(const [company,names] of groups){
+    if(names.some(name=>data.labels.includes(name)))who.add(new Option(company+' · all names',company));
+  }
+  for(const label of data.labels)who.add(new Option(label,label));
+  for(const {day} of data.days)when.add(new Option(pretty(day),day));
+  show('request-filters',true);
+  who.disabled=!data.labels.length;
+  let view;
+  const dayCount=x=>n(x)+(x===1?' day':' days');
+  function list(id,items,field){
+    const root=$(id),peak=Math.max(1,...items.map(r=>r.requests||0));
+    root.replaceChildren();root.scrollTop=0;
+    for(const r of items){
+      const row=el('div'),line=el('div',null,'flex');
+      const target=field?el('button',r.day?pretty(r.day):r.name):link('https://coolcode.ca/'+r.id+'/',r.name);
+      if(field)target.onclick=()=>{field.value=r.id||r.day;draw();field.focus();};
+      line.append(target,el('b',r.requests?n(r.requests)+' requests':'—'));
+      const bar=track(r.requests||0,peak);
+      if(r.missing){
+        const portion=el('i',null,'request-404');
+        portion.style.width=(100*r.missing/r.requests)+'%';
+        bar.firstElementChild.append(portion);
+      }
+      row.append(line,bar);
+      const notes=r.day?[r.partial?'Partial day':'',r.sampled?'Sampled':'']:[dayCount(r.days)];
+      if(r.large!=null)notes.push(n(r.large)+' for watched files');
+      if(r.missing!=null)notes.push(n(r.missing)+' returned 404');
+      if(!r.requests)notes.push('No published count');
+      row.append(el('small',notes.filter(Boolean).join(' · ')));
+      root.append(row);
+    }
+    if(!items.length)root.append(el('p','No tool counts qualified for publication.','quiet'));
+  }
+  function draw(){
+    const labels=who.value==='all'?[]:groups.get(who.value)||[who.value];
+    view=model.select(data,labels,when.value);
+    const range=(view.first===view.last?'':pretty(view.first)+' – ')+pretty(view.last)+' UTC';
+    const valid=!!view.rows.length;
+    status.replaceChildren(el('strong',who.selectedOptions[0].text+' · '+range));
+    if(groups.has(who.value))status.append(el('p','Names in this filter · '+labels.join(', ')));
+    const notes=[];
+    if(Date.now()-Date.parse(data.last)>4*86400000)notes.push('The public archive is behind. Latest release covers '+pretty(data.last)+' UTC.');
+    if(view.sampled)notes.push('Includes estimates from sampled traffic.');
+    if(view.partial)notes.push(dayCount(view.partial)+' with partial coverage.');
+    if(view.gaps)notes.push(dayCount(view.gaps)+' missing from the archive.');
+    if(notes.length)status.append(el('p',notes.join(' ')));
+    $('request-csv').disabled=!valid;
+    show('request-results',valid);
+    if(!valid){
+      status.append(el('p','No public figures for this selection. A name needs at least ten requests on one UTC day. Smaller groups stay private.'));
+      return;
+    }
+    const summary=$('request-summary');
+    summary.replaceChildren();
+    for(const [value,unit] of [[view.total,'Published requests'],[view.active,'Days with a count'],
+      [view.missing,'Published 404 responses'],[view.large,'Published requests for watched files']]){
+      const cell=el('div');
+      cell.append(el('b',n(value)),el('span',unit));summary.append(cell);
+    }
+    status.append(el('p','Each name needs ten requests in a UTC day. A dash means no published count. Watched files include smaller copies of large datasets.'));
+    const peak=view.peak;
+    show('http-finding',!!peak);
+    if(peak){
+      show('request-peak',when.value!==peak.day||who.value!==peak.family);
+      $('request-peak').onclick=()=>{who.value=peak.family;when.value=peak.day;draw();who.focus();};
+      const qualifier=[peak.sampled?'estimate':'',peak.partial?'partial day':''].filter(Boolean).join(', ');
+      text('http-example','On '+pretty(peak.day)+' UTC, '+n(peak.missing)+' of '+n(peak.requests)+
+        ' requests using the name '+peak.family+' returned “404 Not Found”'+(qualifier?' ('+qualifier+')':'')+
+        '. That’s '+pct(peak.missing,peak.requests)+' for that name on that day.');
+    }
+    list('request-labels',view.families,who);
+    list('request-dates',view.daily,when);
+    list('request-tools',view.tools);
+  }
+  who.onchange=when.onchange=draw;
+  $('request-clear').onclick=()=>{when.value=who.value='all';draw();};
+  $('request-csv').onclick=()=>{
+    const a=el('a');
+    a.href=URL.createObjectURL(new Blob([model.csv(view)],{type:'text/csv;charset=utf-8'}));
+    a.download='robot-requests-'+view.first+'-to-'+view.last+'.csv';
+    try{a.click();}finally{setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+  };
+  draw();
+}
 function showArchive(){
   const daily=grouped(archive.cases,'day');
   for(const d of archive.coverage){
@@ -800,6 +897,8 @@ async function start(){
   }catch{
     if(!local){show('archive-ready',false);show('load-error',true);text('archive-status','No archive reading.');}
   }
+  try{requestActivity(await read('./data/requests.json'));}
+  catch{text('request-status','The HTTP archive is unavailable. Browser reports and burst replays load separately.');}
   try{library(await read('./libraries.json'));}
   catch{$('library-list').prepend(el('p','The library studies could not be loaded.'));}
   if(!local){
@@ -807,7 +906,7 @@ async function start(){
     else if(location.hash){
       const id=location.hash.slice(1);
       if(['sources','agent-method','crawl-method'].includes(id))$(id).open=true;
-      if(['ledger','trends','crawl-method','libraries','sources','agent-method','method','lab','archive','crawlers','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['ledger','trends','crawl-method','libraries','sources','agent-method','method','lab','archive','crawlers','requests','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

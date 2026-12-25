@@ -73,6 +73,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#paper-copy')).to_be_hidden()
         expect(page.locator('#software')).to_be_hidden()
         expect(page.locator('#crawlers')).to_be_hidden()
+        expect(page.locator('#requests')).to_be_hidden()
         assert not requests and 'localtest' not in page.url
         page.click('#reset')
         expect(page.locator('#crawlers')).to_be_visible()
@@ -89,7 +90,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         # A company filter should be informative even before the first release.
         waiting=dict(data,bots=[],coverage=[dict(day='2026-12-23',minutes=1440)])
         page.route('**/data/archive.json',lambda r:r.fulfill(json=waiting),times=1)
+        page.route('**/data/requests.json',lambda r:r.fulfill(json={'start':'2026-12-25','through':None,'days':[],'names':{}}),times=1)
         page.goto(base+'/index.html#crawlers')
+        expect(page.locator('#request-status')).to_contain_text('27 Dec 2026')
+        expect(page.locator('#request-filters')).to_be_hidden()
         status=page.locator('#crawl-status')
         expect(status).to_contain_text('Waiting for the first daily figures')
         expect(status).to_contain_text('26 Dec 2026')
@@ -125,7 +129,47 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
             dict(day='2026-12-20',family='GPTBot',views=20,tools=[tool]),
             dict(day='2026-12-12',family='GPTBot',views=40,network=dict(match=40,outside=0),tools=[tool])]
         page.route('**/data/archive.json', lambda r:r.fulfill(json=sample))
-        page.goto(base+'/#ledger')
+        http_data={'start':'2026-12-25','through':'2026-12-27','names':{'test':'Test Tool'},'days':[
+            dict(day='2026-12-25',sampled=False,partial=True,bots=[
+                dict(family='Googlebot',requests=90,tools=[],large=None,missing=60),
+                dict(family='GPTBot',requests=100,tools=[dict(tool='test',requests=50)],large=10,missing=20)]),
+            dict(day='2026-12-27',sampled=True,partial=False,bots=[
+                dict(family='OAI-SearchBot',requests=200,tools=[dict(tool='test',requests=80)],large=10,missing=None)])]}
+        page.route('**/data/requests.json',lambda r:r.fulfill(json=http_data))
+        page.goto(base+'/#requests')
+        expect(page.locator('#request-summary')).to_contain_text('390')
+        expect(page.locator('#http-example')).to_contain_text('60 of 90 requests using the name Googlebot')
+        expect(page.locator('#request-status')).to_contain_text('1 day missing')
+        expect(page.locator('#request-status')).to_contain_text('sampled traffic')
+        expect(page.locator('#request-labels .request-404')).to_have_count(2)
+        page.click('#request-peak')
+        expect(page.locator('#request-day')).to_have_value('2026-12-25')
+        expect(page.locator('#request-name')).to_have_value('Googlebot')
+        expect(page.locator('#request-peak')).to_be_hidden()
+        page.click('#request-clear')
+        page.select_option('#request-name','OpenAI')
+        expect(page.locator('#request-summary')).to_contain_text('300')
+        expect(page.locator('#http-example')).to_contain_text('20.0%')
+        expect(page.locator('#request-labels')).not_to_contain_text('Googlebot')
+        expect(page.locator('#request-tools a')).to_have_attribute('href','https://coolcode.ca/test/')
+        expect(page.locator('#request-tools')).to_contain_text('130 requests')
+        expect(page.locator('#bot-name')).to_have_value('all')
+        page.locator('#requests').screenshot(path=str(out/('requests-'+str(w)+'.png')))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('#request-dates button').first.click()
+        expect(page.locator('#request-day')).to_have_value('2026-12-27')
+        expect(page.locator('#request-tools')).to_contain_text('80 requests')
+        expect(page.locator('#http-finding')).to_be_hidden()
+        page.select_option('#request-name','Googlebot')
+        expect(page.locator('#request-status')).to_contain_text('No public figures')
+        expect(page.locator('#request-csv')).to_be_disabled()
+        page.click('#request-clear')
+        page.locator('#request-labels button').first.click()
+        expect(page.locator('#request-name')).to_have_value('OAI-SearchBot')
+        with page.expect_download() as saved_request:
+            page.click('#request-csv')
+        assert '2026-12-27,OAI-SearchBot,200,10,,false,true,test 80' in saved_request.value.path().read_text()
+
         expect(page.locator('#period-report')).to_contain_text('previously')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.select_option('#period','30')

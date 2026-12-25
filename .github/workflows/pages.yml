@@ -23,6 +23,8 @@ jobs:
           python-version: '3.12'
       - name: Read delayed summaries without writing files
         run: python3 scripts/refresh.py --check-only
+      - name: Verify public HTTP release without writing files
+        run: python3 scripts/request_history.py --check-only
   build:
     permissions:
       contents: write
@@ -46,6 +48,14 @@ jobs:
       - name: Archive delayed Robot Watch summaries
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: python3 scripts/refresh.py
+      - name: Preserve delayed Cloudflare request summaries independently
+        id: requests
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: python3 scripts/request_history.py
+      - name: Surface a missed HTTP import without interrupting browser releases
+        if: steps.requests.outcome == 'failure'
+        run: echo "::warning::Cloudflare request import failed. Keeping the last public HTTP archive. Check the feed before its 60-day window rolls over."
       - name: Test the application
         run: node --test tests/*.test.mjs
       - name: Test the builder
@@ -85,7 +95,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add web/data/archive.json web/data/status.json
+          git add web/data/archive.json web/data/status.json web/data/requests.json
           if ! git diff --cached --quiet; then
             git commit -m "Preserve delayed cases and update archive check"
             git push origin HEAD:main

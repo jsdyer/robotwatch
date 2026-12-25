@@ -357,3 +357,26 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
  .crawl-filters button{padding-inline:7px}
  .crawl-summary span{font-size:13px}
 }
+
+/* Keep HTTP activity distinct from the green browser-report panel. */
+#requests{scroll-margin-top:18px}
+#requests .crawl-panel{border-top:5px solid var(--violet)}
+#request-status{padding:14px 16px;background:#eeebfa;border-left:4px solid var(--violet);font-size:15px;overflow-wrap:anywhere}
+#request-filters:not([hidden])+#request-status{margin-block:16px}
+#request-status strong{font-size:17px}
+#request-status p{margin-top:5px}
+#request-csv{color:white;background:var(--deep)}
+#request-csv:not(:disabled):hover{background:var(--violet)}
+#requests .crawl-list>div{padding:10px 0;border-bottom:1px solid var(--line);break-inside:avoid}
+#requests .crawl-list button{background:transparent;border:0;min-height:32px;text-align:left;color:#5535a1;padding:2px 4px;text-decoration:underline;text-underline-offset:3px;font-size:15px}
+#requests .crawl-list button:hover{text-decoration-thickness:2px}
+#requests .crawl-list :is(a,button):focus-visible{outline-offset:-2px}
+#requests .crawl-list .track{margin:5px 0}
+#request-tools .track i{background:var(--green)}
+#request-tools a{font-weight:670}
+#request-results>h3{margin-bottom:8px}
+#requests details{margin-block:15px}
+#request-peak{margin-top:12px}
+#request-key{margin-top:16px}
+#request-key b{color:#994107}
+#requests .track .request-404{background:#bf500b;border-radius:0}

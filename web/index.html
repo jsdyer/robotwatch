@@ -13,13 +13,14 @@
 <script defer src="./trends.js"></script>
 <script defer src="./insights.js"></script>
 <script defer src="./crawlers.js"></script>
+<script defer src="./requests.js"></script>
 <script defer src="./app.js"></script>
 </head>
 <body data-tool-id="robotwatch">
 <a class="skip" href="#archive">Skip to the cases</a>
 <header class="masthead" id="top"><div class="wrap">
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
-<nav aria-label="Robot Watch"><a href="#archive">Cases</a><a href="#crawlers">Everyday crawlers</a><a href="#quiz">Bot quiz</a><a href="#trends">Trends</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<nav aria-label="Robot Watch"><a href="#archive">Cases</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#quiz">Bot quiz</a><a href="#trends">Trends</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
@@ -111,10 +112,10 @@
 </div>
 </section>
 <section class="chapter" id="crawlers" hidden aria-labelledby="crawl-title">
-<p class="eyebrow">Everyday crawlers</p>
+<p class="eyebrow">Everyday crawlers · Browser reports</p>
 <div class="section-head"><h2 id="crawl-title">Who keeps coming back?</h2>
 <a href="#crawl-method">How to read these counts</a></div>
-<p class="intro">A crawler can visit a different tool every day without causing a traffic spike. Follow a name across quiet days and bursts. We count only tool pages that run the counter. Crawlers that fetch a page without running its code can go unseen.</p>
+<p class="intro">Follow a name across quiet days and bursts. This panel counts tool pages that ran the counter. For crawlers that fetch files without running JavaScript, <a href="#requests">explore HTTP requests</a>.</p>
 <div class="box paper crawl-panel">
 <div class="crawl-filters">
 <label>Company or reported name<select id="bot-name" aria-controls="crawl-status crawl-index"><option value="all">All names and signals</option></select></label>
@@ -123,7 +124,7 @@
 <button id="crawl-csv" disabled>Download daily CSV</button>
 </div>
 <div id="crawl-status" role="status" aria-atomic="true"></div>
-<p class="crawl-scope">Filters apply to the daily figures, tool list and CSV. Burst replays have separate filters.</p>
+<p class="crawl-scope">These filters apply to browser reports and their CSV. HTTP requests and burst replays have separate filters.</p>
 <div id="crawl-index" hidden>
 <div class="crawl-summary" id="crawl-summary"></div>
 <div class="crawl-pair">
@@ -155,6 +156,45 @@
 <p>The tool list covers selected automatic crawlers with at least ten matching loads on eligible public tools that day. It excludes user-requested fetches and shows only the presence of a tool. A daily network breakdown can stay private even when tool names qualify. The search field narrows only the tool list. The CSV includes all published tool names as URL slugs for each selected date and software label.</p>
 <p>Figures wait at least 24 hours after each UTC day ends. A case is never required. The <a href="./data/archive.json">public archive</a> contains no visitor addresses. <a href="#agent-method">How we check a burst</a></p>
 </details>
+</div>
+</section>
+<section class="chapter" id="requests" aria-labelledby="requests-title">
+<p class="eyebrow">Everyday crawlers · HTTP requests</p>
+<div class="section-head"><h2 id="requests-title">What did the robots ask for?</h2>
+<a href="#crawlers">Compare browser reports ↑</a></div>
+<p class="intro">A crawler can ask for a page, a map and a data file. That makes <b>three requests</b>, even if it never runs the page’s code. Cloudflare can see all three. Names are self-reported. This panel does not verify them against the operators’ network lists.</p>
+<div class="box paper crawl-panel">
+<div id="request-filters" class="crawl-filters" hidden>
+<label>Company or declared name<select id="request-name" aria-controls="request-status request-results"><option value="all">All published names</option></select></label>
+<label>UTC period<select id="request-day" aria-controls="request-status request-results"><option value="all">All published dates</option><option value="7">Latest 7 calendar days</option><option value="30">Latest 30 calendar days</option></select></label>
+<button id="request-clear">Reset</button>
+<button id="request-csv" disabled>Download request CSV</button>
+</div>
+<div id="request-status" role="status" aria-atomic="true">Reading published HTTP requests…</div>
+<div id="request-results" hidden>
+<div class="crawl-summary" id="request-summary"></div>
+<aside id="http-finding" class="clue" hidden aria-labelledby="http-finding-title">
+<h3 id="http-finding-title">Which name drew the most 404s in one day?</h3>
+<p id="http-example"></p>
+<p>A crawler can follow hundreds of outdated links without reaching a working tool. A 404 means the server couldn’t find a page or file. It doesn’t tell us why the crawler asked for it.</p>
+<button id="request-peak">Inspect this name and day</button>
+</aside>
+<p id="request-key" class="quiet">Bar length shows total requests in each list. <b>Orange</b> marks published 404s within each bar. Some 404 counts stay private.</p>
+<div class="crawl-pair">
+<div><h3>Which names appeared?</h3><p class="quiet">Choose a name to explore its requests.</p>
+<div id="request-labels" class="crawl-list"></div></div>
+<div><h3>When did they show up?</h3><p class="quiet">Choose a day for its breakdown.</p>
+<div id="request-dates" class="crawl-list"></div></div></div>
+<h3>Which tools drew requests?</h3>
+<p class="quiet">Includes tool pages and their files. We show up to 30 tools per eligible crawler name each UTC day. Each needs ten requests under that name. User-triggered fetches have no tool list.</p>
+<div id="request-tools" class="crawl-list"></div>
+</div>
+<details><summary>How can a large file get a request without a download?</summary>
+<p>A crawler can ask for just the file’s size or modification date with a <code>HEAD</code> request. The reply carries no file contents. A <code>GET</code> can also return only part of a file or an error. We count each request, including checks for <a href="https://github.com/jsdyer/jsdyer.github.io/blob/main/services/cloudflare-edge/generate_inventory.py" rel="noreferrer">selected large datasets and their smaller copies</a>.</p>
+<p>A request for a missing file can appear under watched files, tools and 404 responses. The overall count already includes that request once. One page can make many requests, so subtracting browser views cannot tell us how often JavaScript was skipped.</p>
+<p>We group requests by the crawler name in the user agent and wait at least 24 hours after a UTC day ends before publishing. Sampled days contain estimates. Partial days have incomplete coverage. We publish a breakdown only for zero or at least ten requests per name in a UTC day. We may withhold larger counts too. A dash means no published count.</p>
+</details>
+<p class="small quiet">Source · <a href="./data/requests.json">CoolCode’s daily Cloudflare summaries</a> · <a href="https://github.com/jsdyer/robotwatch/blob/main/scripts/request_history.py" rel="noreferrer">Archive checks</a></p>
 </div>
 </section>
 <section class="chapter" id="quiz" hidden aria-labelledby="quiz-title">
@@ -194,7 +234,7 @@
 <section id="libraries" class="chapter" aria-labelledby="library-title">
 <p class="eyebrow">Across the web</p>
 <div class="section-head"><h2 id="library-title">What libraries saw</h2><a class="button" href="./libraries/">Contribute a study ↗</a></div>
-<p class="intro">Library systems often count HTTP requests. A single page can make many requests. CoolCode records pageview reports. Compare the patterns within each study.</p>
+<p class="intro">Library systems often count HTTP requests. A single page can make many requests. CoolCode’s burst charts use pageview reports. Compare the patterns within each study.</p>
 <div class="duo" id="library-list"><p>Read the <a href="./libraries/">library guide</a> for ways to share aggregate figures.</p></div>
 </section>
 <section id="lab" class="chapter" aria-labelledby="lab-title"><p class="eyebrow">Local experiment</p><h2 id="lab-title">Find a burst in your own counts</h2>
@@ -230,7 +270,7 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 <p>A scheduled sample requests the CoolCode homepage from Cloudflare about every five minutes. The timer runs through receipt of response headers. The slow threshold is two seconds and the timeout is ten seconds. Successful responses have a status in the 200s. Slow counts and medians cover successful responses only. Medians are rounded to 50 milliseconds. Only samples that overlap a case can appear in its summary. A dash indicates missing data.</p>
 </details>
 <details id="sources"><summary>Download and cite the archive</summary>
-<p>CoolCode compiles these aggregate observations from its own counters and homepage checks. Automated releases wait at least 24 hours after the UTC day ends. The first five cases were reviewed separately at launch. Dates describe the observations in UTC. Coverage may be partial. The numbers only describe the activity CoolCode can measure. Automated scans include eligible public browser tools. They exclude Robot Watch itself, site pages, Notice Guide and Password Exposure Check.</p>
+<p>CoolCode compiles the burst archive from its own counters and homepage checks. Automated releases wait at least 24 hours after the UTC day ends. The first five cases were reviewed separately at launch. Dates describe the observations in UTC. Coverage may be partial. The numbers only describe the activity CoolCode can measure. Automated scans include eligible public browser tools. They exclude Robot Watch itself, site pages, Notice Guide and Password Exposure Check.</p>
 <p id="updated"></p><p id="collector-status"></p>
 <p><a href="./data/archive.json">Download archive JSON</a> · <a href="./libraries.json">Library references</a> · <a href="https://github.com/jsdyer/robotwatch">Source and documentation</a> · <a href="https://github.com/jsdyer/robotwatch/commits/main/">Revision history</a></p>
 <p>When citing a case, include CoolCode, the tool name, the UTC date and the case link. Refer to the original publishers for the terms governing library material.</p></details>
