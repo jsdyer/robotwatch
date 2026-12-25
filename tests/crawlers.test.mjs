@@ -36,6 +36,22 @@ test('last seven days are calendar days and single-day selections can have no pu
   assert.equal(select(data,'OpenAI','2027-01-01').total.checked,40);
   assert.equal(select(read({bots:[],coverage:[]}),'all','30').rows.length,0);
 });
+test('historical burst dates do not offer daily filters before collection',()=>{
+  const historical={day:'2026-12-23',minutes:1440};
+  const before=read({bots:[],coverage:[historical]});
+  assert.deepEqual(before.dates,[]);
+  const group=select(before,'Google','7');
+  assert.equal(group.waiting,true);
+  assert.deepEqual(group.names,['Googlebot','Other Google']);
+  assert.equal(group.rows.length,0);
+  assert.equal(crawlers.firstRelease,'2026-12-26');
+  const quiet=read({bots:[],coverage:[historical,{day:'2026-12-24',minutes:1440}]});
+  assert.deepEqual(quiet.dates,['2026-12-24']);
+  assert.equal(select(quiet,'Google').waiting,false);
+  assert.equal(select(quiet,'Google').beforeChecks,true);
+  assert.equal(select(data,'OpenAI').beforeChecks,false);
+  assert.deepEqual(select(data,'GPTBot').names,[]);
+});
 test('CSV preserves absent checks as blanks and only emits safe public labels and tool IDs',()=>{
   const unsafe=read({bots:[
     {day:'2027-02-01',family:'=1+1',views:200},

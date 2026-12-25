@@ -117,12 +117,13 @@
 <p class="intro">A crawler can visit a different tool every day without causing a traffic spike. Follow a name across quiet days and bursts. We count only tool pages that run the counter. Crawlers that fetch a page without running its code can go unseen.</p>
 <div class="box paper crawl-panel">
 <div class="crawl-filters">
-<label>Company or reported name<select id="bot-name"><option value="all">All names and signals</option></select></label>
-<label>UTC period<select id="bot-day"><option value="all">All published dates</option><option value="7">Latest 7 calendar days</option><option value="30">Latest 30 calendar days</option></select></label>
+<label>Company or reported name<select id="bot-name" aria-controls="crawl-status crawl-index"><option value="all">All names and signals</option></select></label>
+<label>UTC period<select id="bot-day" aria-controls="crawl-status crawl-index"><option value="all">All published dates</option><option value="7">Latest 7 calendar days</option><option value="30">Latest 30 calendar days</option></select></label>
 <button id="crawl-clear">Reset</button>
 <button id="crawl-csv" disabled>Download daily CSV</button>
 </div>
-<div id="crawl-status" role="status"></div>
+<div id="crawl-status" role="status" aria-atomic="true"></div>
+<p class="crawl-scope">Filters apply to the daily figures, tool list and CSV. Burst replays have separate filters.</p>
 <div id="crawl-index" hidden>
 <div class="crawl-summary" id="crawl-summary"></div>
 <div class="crawl-pair">
@@ -140,7 +141,7 @@
 <div id="crawl-tools" class="crawl-list"></div>
 </div>
 <aside id="crawl-guide" aria-labelledby="name-guide">
-<h3 id="name-guide">Three reasons a bot might visit</h3>
+<h3 id="name-guide">Three reasons a bot might visit · OpenAI examples</h3>
 <div class="crawl-roles">
 <div><b>OAI-SearchBot</b><p>A search engine is looking for pages it can show in answers.</p></div>
 <div><b>GPTBot</b><p>A crawler is gathering material that may be used to train models.</p></div>

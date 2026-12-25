@@ -537,6 +537,7 @@ function crawlerActivity(){
     root.scrollTop=0;
     if(!tools.length){
       root.append(el('p',view.tools.length?'No matching tool. Try a shorter name.':
+        view.beforeChecks?'We began checking networks on '+pretty(model.firstChecks)+' UTC. Earlier reports cannot identify tools on matching networks.':
         'No public tool list for this selection. Some types of request never name tools here, including fetches on behalf of a user.','quiet'));
       return;
     }
@@ -551,15 +552,30 @@ function crawlerActivity(){
     view=model.select(data,who.value,when.value);
     const {total,first,last}=view,valid=view.rows.length>0;
     show('crawl-index',valid);
+    show('crawl-guide',who.value==='all'||who.value==='OpenAI');
     $('crawl-csv').disabled=!valid;
-    const span=first&&last?(first===last?pretty(last):pretty(first)+' – '+pretty(last))+' UTC':'';
+    const status=$('crawl-status');
+    const name=who.value==='all'?who.selectedOptions[0].text:who.value;
+    const period=when.selectedOptions[0].text;
+    const range=first&&last?(first===last?pretty(last):pretty(first)+' – '+pretty(last))+' UTC':'';
+    const choice=when.value===last?range:period;
+    status.replaceChildren(el('strong',name+' · '+choice));
+    if(view.names.length){
+      const names=el('div','Names in this filter','crawl-names');
+      for(const value of view.names)names.append(el('span',value));
+      status.append(names);
+    }
+    if(range&&choice!==range)status.append(el('p',range));
     if(!valid){
-      text('crawl-status',data.rows.length?'No published counts for this selection. '+span+
-        '. Small groups or missing reports can leave a gap. Try all names or a longer period.':
-        'Waiting for the first daily figures. Names need ten tool views in a UTC day. Results appear at least 24 hours after that day ends, even if there was no burst.');
+      const note=view.waiting?'Waiting for the first daily figures. Collection began on '+pretty(model.firstReport)+
+        ' UTC. That day can appear after 00:00 UTC on '+pretty(model.firstRelease)+', once the archive updates.':
+        'No published counts for this selection. '+(data.rows.length?'Reset the filters to see all available reports.':'Coverage can be incomplete.');
+      status.append(el('p',note,'crawl-message'),
+        el('p','Each name needs at least ten reported tool views in one UTC day. Smaller counts stay private.'));
       return;
     }
-    text('crawl-status',span+' · Only names with ten or more tool views in a day appear here. A missing day can still have visits.');
+    status.append(el('p',count(view.labels.length,'published label')+' across '+count(total.days,'day')+
+      '. Each label needs at least ten tool views in a UTC day. Small counts can be hidden.'));
     const summary=$('crawl-summary');
     summary.replaceChildren();
     for(const [number,unit] of [[n(total.views),'Published tool views'],[n(total.days),'Days with a report'],

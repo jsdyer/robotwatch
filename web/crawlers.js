@@ -1,6 +1,10 @@
 /* Daily crawler activity is an independent series. Never fill a gap with
    labels from a burst or interpret an unpublished day as zero activity. */
 const robotWatchCrawlers=(()=>{
+  // The first two archive dates cover historical bursts only.
+  const firstReport='2026-12-24';
+  const firstRelease=new Date(Date.parse(firstReport)+2*86400000).toISOString().slice(0,10);
+  const firstChecks='2026-12-25';
   const groups=new Map([
     ['OpenAI',['OAI-SearchBot','GPTBot','ChatGPT-User','OAI-AdsBot']],
     ['Amazon',['Amazonbot','Amzn-SearchBot','Amzn-User']],
@@ -28,7 +32,8 @@ const robotWatchCrawlers=(()=>{
       }
       rows.push({day,family,views,match:checked?match:null,outside:checked?outside:null,tools:names});
     }
-    const dates=[...new Set([...rows,...archive.coverage].map(r=>r.day).filter(isDay))].sort().reverse();
+    const recorded=archive.coverage.filter(r=>r.day>=firstReport);
+    const dates=[...new Set([...rows,...recorded].map(r=>r.day).filter(isDay))].sort().reverse();
     return {rows:rows.sort((a,b)=>b.day.localeCompare(a.day)||a.family.localeCompare(b.family)),dates};
   }
   const start=(end,length)=>new Date(Date.parse(end)-(length-1)*86400000).toISOString().slice(0,10);
@@ -64,7 +69,8 @@ const robotWatchCrawlers=(()=>{
     }
     const tools=[...toolDays.values()].map(r=>({...r,days:r.days.size,families:[...r.families].sort()}))
       .sort((a,b)=>b.days-a.days||b.latest.localeCompare(a.latest)||a.name.localeCompare(b.name));
-    return {first,last,rows,tools,total:sum(rows),daily:grouped(rows,'day'),
+    return {first,last,rows,tools,names:group||[],waiting:!data.dates.length,
+      beforeChecks:!!last&&last<firstChecks,total:sum(rows),daily:grouped(rows,'day'),
       labels:grouped(rows,'family').sort((a,b)=>b.views-a.views||a.name.localeCompare(b.name))};
   }
   function csv({rows}){
@@ -75,6 +81,6 @@ const robotWatchCrawlers=(()=>{
       r.views-(r.match??0)-(r.outside??0),[...r.tools.keys()].sort().join(' | ')]);
     return lines.map(row=>row.join(',')).join('\r\n')+'\r\n';
   }
-  return {groups,read,select,csv};
+  return {groups,firstReport,firstRelease,firstChecks,read,select,csv};
 })();
 if(typeof module!=='undefined')module.exports=robotWatchCrawlers;
