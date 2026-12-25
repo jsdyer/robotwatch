@@ -113,3 +113,23 @@ test('Reject unsafe categories, event groups and counts',()=>{
     assert.throws(()=>read(copy));
   }
 });
+
+test('a crawler can increase direct HTML visits and requests without adding an open',()=>{
+  assert.deepEqual(model.example(0),{requests:5,visits:1,opens:1});
+  assert.deepEqual(model.example(1200),{requests:1205,visits:1201,opens:1});
+  assert.throws(()=>model.example(-1));
+});
+
+test('published names explain only a matching sealed day, independently of browser reports',()=>{
+  const http=read(source),day='2026-12-25';
+  const c={sampled:false,requests:1000,named:60,views:130,opens:20,flagged:100};
+  const record={day,minutes:1440,comparison:c};
+  const [row]=model.comparisons([record],http);
+  assert.equal(row.lead.name,'GPTBot');
+  assert.equal(row.tool.name,'New Tool');
+  assert.equal(model.comparisons([record],null)[0].lead,null);
+  assert.equal(model.comparisons([{...record,comparison:{...c,named:70}}],http)[0].lead,null);
+  for(const partial of [{day,minutes:1440},{...record,minutes:300},
+    ...[{named:999},{flagged:101},{views:3},{opens:6},{sampled:1}].map(p=>({...record,comparison:{...c,...p}}))])
+    assert.deepEqual(model.comparisons([partial],http),[]);
+});

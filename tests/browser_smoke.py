@@ -74,6 +74,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#software')).to_be_hidden()
         expect(page.locator('#crawlers')).to_be_hidden()
         expect(page.locator('#requests')).to_be_hidden()
+        expect(page.locator('#christmas-crawl')).to_be_hidden()
         assert not requests and 'localtest' not in page.url
         page.click('#reset')
         expect(page.locator('#crawlers')).to_be_visible()
@@ -91,7 +92,19 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         waiting=dict(data,bots=[],coverage=[dict(day='2026-12-23',minutes=1440)])
         page.route('**/data/archive.json',lambda r:r.fulfill(json=waiting),times=1)
         page.route('**/data/requests.json',lambda r:r.fulfill(json={'start':'2026-12-25','through':None,'days':[],'names':{}}),times=1)
-        page.goto(base+'/index.html#crawlers')
+        page.clock.set_fixed_time('2026-12-25T15:00:00Z')
+        page.goto(base+'/index.html#christmas-crawl')
+        expect(page.locator('#christmas-crawl')).to_be_visible()
+        expect(page.locator('#comparison-wait')).to_contain_text('December 27')
+        expect(page.locator('#comparison-reading')).to_be_hidden()
+        expect(page.locator('#crawl-result')).to_contain_text('105')
+        page.locator('#extra-pages').press('End')
+        expect(page.locator('#crawl-result b')).to_have_text(['1,005','1,001','1'])
+        page.locator('#extra-pages').press('Home')
+        expect(page.locator('#crawl-result b')).to_have_text(['5','1','1'])
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('#christmas-crawl').screenshot(path=str(out/('christmas-'+str(w)+'.png')))
+        page.clock.set_fixed_time('2026-12-30T15:00:00Z')
         expect(page.locator('#request-status')).to_contain_text('27 Dec 2026')
         expect(page.locator('#request-filters')).to_be_hidden()
         expect(page.locator('#request-signals')).to_contain_text('Security events')
@@ -131,10 +144,18 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
             dict(day='2026-12-20',family='OAI-SearchBot',views=120,network=dict(match=80,outside=20),tools=[tool]),
             dict(day='2026-12-20',family='GPTBot',views=20,tools=[tool]),
             dict(day='2026-12-12',family='GPTBot',views=40,network=dict(match=40,outside=0),tools=[tool])]
+        comparison_days=[
+            dict(day='2026-12-25',minutes=1440,comparison=dict(
+                requests=1100,named=220,sampled=False,views=220,opens=40,flagged=170)),
+            dict(day='2026-12-27',minutes=1440,comparison=dict(
+                requests=300,named=200,sampled=True,views=140,opens=20))]
         page.route('**/data/archive.json', lambda r:r.fulfill(json=sample))
+        comparison_sample=dict(sample,coverage=sample['coverage']+comparison_days)
+        page.route('**/data/archive.json', lambda r:r.fulfill(json=comparison_sample),times=1)
         http_data={'start':'2026-12-25','through':'2026-12-27','names':{'test':'Test Tool'},'days':[
             dict(day='2026-12-25',sampled=False,partial=True,bots=[
                 dict(family='ShapBot',requests=10,tools=[],large=None,missing=None),
+                dict(family='CoolCode checks',requests=20,tools=[],large=None,missing=None),
                 dict(family='Googlebot',requests=90,tools=[],large=None,missing=60),
                 dict(family='GPTBot',requests=100,tools=[dict(tool='test',requests=50)],large=10,missing=20)],
                 verification=dict(partial=True,sampled=True,
@@ -153,13 +174,33 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
                 responses=dict(partial=False,sampled=True,events=None,kinds=[]))]}
         page.route('**/data/requests.json',lambda r:r.fulfill(json=http_data))
         page.goto(base+'/#requests')
-        expect(page.locator('#request-summary')).to_contain_text('400')
+        expect(page.locator('#comparison-window')).to_contain_text('07:09:07')
+        expect(page.locator('#comparison-network')).to_contain_text('20.0%')
+        expect(page.locator('#comparison-browser')).to_contain_text('170 pageviews')
+        expect(page.locator('#comparison-clue')).to_contain_text('Test Tool')
+        page.select_option('#comparison-day','2026-12-27')
+        expect(page.locator('#comparison-window')).to_contain_text('estimates')
+        expect(page.locator('#comparison-browser')).to_contain_text('unavailable')
+        expect(page.locator('#comparison-clue')).to_contain_text('OAI-SearchBot')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('#christmas-crawl').screenshot(path=str(out/('published-example-'+str(w)+'.png')))
+        page.click('#comparison-jump')
+        expect(page.locator('#request-day')).to_have_value('2026-12-27')
+        expect(page.locator('#request-name')).to_have_value('OAI-SearchBot')
+        page.click('#request-clear')
+        expect(page.locator('#request-summary')).to_contain_text('420')
         expect(page.locator('#category-data b').first).to_have_text('170')
         expect(page.locator('#category-data')).to_contain_text('1,200 without a category')
         expect(page.locator('#response-data')).to_contain_text('Configuration or credentials')
         expect(page.locator('#firewall-data')).to_contain_text('Browser Integrity Check')
         expect(page.locator('#firewall-data')).to_contain_text('May be sampled')
         expect(page.locator('#http-category')).to_contain_text('Search Engine Crawler')
+        page.click('a[href="#coolcode-checks"]')
+        expect(page.locator('#show-checks')).to_be_visible()
+        page.click('#show-checks')
+        expect(page.locator('#request-name')).to_have_value('CoolCode checks')
+        expect(page.locator('#request-summary')).to_contain_text('20')
+        page.click('#coolcode-checks summary')
         page.click('#shapbot summary')
         page.click('#show-shapbot')
         expect(page.locator('#request-name')).to_have_value('ShapBot')
@@ -208,6 +249,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
             page.click('#request-csv')
         assert '2026-12-27,OAI-SearchBot,200,10,,false,true,test 80' in saved_request.value.path().read_text()
 
+        page.goto(base+'/index.html#ledger')
         expect(page.locator('#period-report')).to_contain_text('previously')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.select_option('#period','30')

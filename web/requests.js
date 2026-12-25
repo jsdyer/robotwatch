@@ -121,6 +121,33 @@ const robotWatchRequests=(()=>{
       r.tools.map(t=>t.tool+' '+t.requests).join(' | ')]);
     return rows.map(r=>r.join(',')).join('\r\n')+'\r\n';
   }
-  return {read,select,csv};
+  // Model one direct page with four supporting files and one counter report.
+  // The additional direct HTML fetches execute no scripts in this example.
+  function example(extra){
+    if(!Number.isSafeInteger(extra)||extra<0||extra>Number.MAX_SAFE_INTEGER-5)throw Error('Invalid page count');
+    return {requests:extra+5,visits:extra+1,opens:1};
+  }
+  function comparisons(coverage,http){
+    const safe=n=>n===0||count(n);
+    const available=[],byDay=new Map();
+    for(const row of http?.rows||[]){
+      if(!byDay.has(row.day))byDay.set(row.day,[]);
+      byDay.get(row.day).push(row);
+    }
+    for(const {day,minutes,comparison:c} of coverage){
+      if(!c||minutes!==1440||day<'2026-12-25'||typeof c.sampled!=='boolean'||
+         !count(c.requests)||!count(c.views)||![c.named,c.opens,c.requests-c.named,c.views-c.opens].every(safe))continue;
+      if('flagged' in c&&(!safe(c.flagged)||!safe(c.views-c.opens-c.flagged)))continue;
+      // A corrected or missing HTTP day never changes a sealed comparison.
+      // Offer a named example only when the released aggregate still agrees.
+      const rows=byDay.get(day);
+      const eligible=rows&&rows[0].sampled===c.sampled&&rows.reduce((n,r)=>n+r.requests,0)===c.named;
+      const lead=eligible?rank(rows,'family')[0]:null;
+      const tool=lead?rank(rows.find(r=>r.family===lead.id).tools,'tool')[0]:undefined;
+      available.push({day,...c,lead,tool});
+    }
+    return available.sort((a,b)=>b.day.localeCompare(a.day));
+  }
+  return {read,select,csv,example,comparisons};
 })();
 if(typeof module!=='undefined')module.exports=robotWatchRequests;

@@ -24,7 +24,8 @@
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
-<p class="deck">One crawler can look like a crowd. Replay a traffic spike or <a href="#crawlers">follow everyday crawlers</a> to see which tools they open on quieter days.</p></div>
+<p class="deck">One crawler can look like a crowd. Replay a traffic spike or <a href="#crawlers">follow everyday crawlers</a> to see which tools they open on quieter days.</p>
+<a class="case-jump" href="#christmas-crawl">Christmas case · Why only 120 opens? ↓</a></div>
 <img src="./mast.svg" width="348" height="148" alt="" class="mascot">
 </div></div></header>
 <main id="main" class="wrap" data-no-coolcode-discovery>
@@ -111,6 +112,49 @@
 </div>
 </div>
 </section>
+<section id="christmas-crawl" class="chapter" aria-labelledby="christmas-title">
+<p class="eyebrow">Case study &nbsp; / &nbsp; Christmas Day 2026</p>
+<h2 id="christmas-title">How can a busy site show only 120 opens?</h2>
+<div class="box paper">
+<div class="crawl-story">
+<div>
+<p>At 14:46 UTC on December 25, CoolCode’s homepage counter read <b>000120</b>. Meanwhile, Cloudflare had already seen <b>hundreds of thousands of requests</b>.</p>
+<p>The homepage was counting <a href="/about/#counting">filtered opens</a> since December 24. Cloudflare only started seeing traffic here on December 25. A single visit can request a page, scripts, maps and dozens of data files. The gap alone can’t tell us how much traffic came from bots.</p>
+<p>One clue was <a href="https://parallel.ai/parallel-web-systems-bots" rel="noreferrer">ShapBot</a>, a name used by Parallel’s search crawler. That name appeared on requests across the catalogue. Even a redirect or a missing document counted. The pattern fits indexing. A name alone can’t prove who sent a request or establish an attack.</p>
+<p><b>We visit ourselves, too.</b> CoolCode checks catalogue links and tests whether pages load. A test browser can run JavaScript without anyone at the keyboard. Our tests that render pages and replay visits opt out of pageview reporting. A direct page request can still register as a Cloudflare visit. <a href="#coolcode-checks">How can you spot our checks?</a></p>
+</div>
+<div class="crawl-demo" id="crawl-demo" hidden>
+<p class="eyebrow">Try an example · Simulated</p>
+<h3>One reader and one crawler</h3>
+<p>A reader opens one page that needs four more files. A crawler fetches extra pages without running JavaScript. Slide to see which counters move.</p>
+<label for="extra-pages">Pages fetched by the crawler <b id="extra-count"></b></label>
+<input type="range" id="extra-pages" min="0" max="1000" step="1" value="100">
+<output id="crawl-result" for="extra-pages"></output>
+<p class="small">Assume each page arrives directly, returns HTML successfully and has no referring site. One crawler can generate many <a href="https://developers.cloudflare.com/analytics/account-and-zone-analytics/zone-analytics/" rel="noreferrer">Cloudflare visits</a>.</p>
+</div>
+</div>
+<div id="compare-days">
+<div class="flex">
+<h3>Compare the same hours</h3>
+<label class="inline" hidden id="comparison-choice">UTC day<select id="comparison-day"></select></label>
+</div>
+<p id="comparison-wait" role="status">The first comparison covers the part of December 25 after the proxy started. Publication waits a full day after midnight UTC, then the next archive update. The earliest release is December 27, 2026 UTC.</p>
+<div id="comparison-reading" hidden aria-live="polite" aria-atomic="true">
+<p class="quiet" id="comparison-window"></p>
+<div class="comparison-columns">
+<div id="comparison-network"></div><div id="comparison-browser"></div>
+</div>
+<p id="comparison-clue"></p>
+</div>
+<button id="comparison-jump" hidden></button>
+</div>
+<details><summary>Where do the numbers come from?</summary>
+<p>The opening observation compares the public homepage display with Cloudflare’s dashboard. A filtered open is a page load with a qualifying navigation and no detected automation. Refreshes, unknown navigation types and flagged loads stay out. A program can still get through. A Cloudflare visit starts with a successful HTML response from a direct or external link. Neither measure counts people.</p>
+<p>For the comparison, find the date in <a href="./data/archive.json">coverage → comparison</a>. Divide requests under published automation names by all HTTP requests for the named share. Each published name needs at least ten requests. The names include scripts and automated browsers. The rest may also include bots. Find the day’s software names, tools, 404s and separate bot categories in <a href="./data/requests.json">the HTTP archive</a>.</p>
+<p>The browser totals cover all site and tool pageviews that reached the counter. JavaScript can be disabled or blocked. A crawler can run it too. We can’t pair an HTTP request with a pageview. The two counts overlap and have different units. Small groups and incomplete comparisons stay unpublished.</p>
+</details>
+</div>
+</section>
 <section class="chapter" id="crawlers" hidden aria-labelledby="crawl-title">
 <p class="eyebrow">Everyday crawlers · Browser reports</p>
 <div class="section-head"><h2 id="crawl-title">Who keeps coming back?</h2>
@@ -162,12 +206,16 @@
 <p class="eyebrow">Everyday crawlers · HTTP requests</p>
 <div class="section-head"><h2 id="requests-title">What did the robots ask for?</h2>
 <a href="#crawlers">Compare browser reports ↑</a></div>
-<p class="intro">A crawler can ask for a page, a map and a data file. That makes <b>three requests</b>, even if it never runs the page’s code. Cloudflare can see all three. The browser counter might see none.</p>
+<p class="intro">A crawler can ask for a page, a map and a data file. That makes <b>three requests</b>, even if it never runs the page’s code. Cloudflare can see all three. The browser counter might see none. <a href="#christmas-crawl">Read the Christmas case study</a>.</p>
 <div class="box paper crawl-panel">
 <details id="shapbot"><summary>What is ShapBot? Why so many requests?</summary>
 <p><a href="https://parallel.ai/parallel-web-systems-bots" rel="noreferrer">Parallel describes ShapBot</a> as the crawler that builds and refreshes its search index. One run can follow thousands of links. Each dead end still counts as a request, even when nobody opened a working tool.</p>
 <p>Compare the 404s with the requests under that name. Anyone can send “ShapBot” in a user agent. Parallel publishes addresses and signs requests, but this archive does not check those signatures or addresses. Request volume alone can’t tell us the operator’s intent.</p>
 <button id="show-shapbot" hidden>Explore ShapBot requests</button>
+</details>
+<details id="coolcode-checks"><summary>How can you spot CoolCode’s own tests?</summary>
+<p>Starting December 25, 2026, our automated checks can identify themselves as <b>CoolCode checks</b>. Look for that label in the HTTP requests below after it reaches ten requests in a day and the day is published. Earlier tests may look like ordinary browsers or scripts. Even now, a reported name can be copied, and some checks may still use another name.</p>
+<button id="show-checks" hidden>Explore CoolCode checks</button>
 </details>
 <div id="request-filters" class="crawl-filters" hidden>
 <label>Company or declared name<select id="request-name" aria-controls="request-status request-results request-summary request-verification"><option value="all">All published names</option></select></label>

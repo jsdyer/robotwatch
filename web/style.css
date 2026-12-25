@@ -397,3 +397,38 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
 .signal-count b{font-size:24px;line-height:1.1;letter-spacing:-.03em}
 .signal-note{color:var(--quiet);font-size:13px;margin-top:10px}
 @media(max-width:900px){#request-signals{grid-template-columns:minmax(0,1fr);gap:18px}}
+
+/* Keep the two observation systems on separate scales. */
+.masthead a.case-jump{display:inline-block;color:var(--gold);font-size:15px;font-weight:700;line-height:1.4;margin-top:14px}
+#christmas-crawl{scroll-margin-top:15px}
+#christmas-crawl .box{border-top:5px solid var(--gold)}
+.crawl-story,.comparison-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.crawl-story>div:first-child>p:first-child{font-size:clamp(18px,2vw,23px);letter-spacing:-.025em;line-height:1.35}
+.crawl-story>div:first-child>p:first-child b{color:var(--violet)}
+.crawl-demo{background:var(--navy);color:white;border-radius:10px;padding:clamp(16px,2vw,23px)}
+.crawl-demo :is(a,.eyebrow,#extra-count){color:var(--gold)}
+.crawl-demo :focus-visible{outline-color:var(--gold)}
+.crawl-demo h3{margin:4px 0 9px}
+.crawl-demo p{font-size:15px;color:#eeecff}
+.crawl-demo label{margin-top:16px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#extra-count{font:700 19px var(--mono)}
+#extra-pages{display:block;width:100%;accent-color:var(--gold);min-height:33px;cursor:pointer;margin:6px 0 0}
+#crawl-result{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}
+#crawl-result span{font-size:13px;line-height:1.25}
+#crawl-result b{display:block;font-size:clamp(22px,2vw,30px);letter-spacing:-.04em;color:var(--sea)}
+.crawl-demo p.small{font-size:13px}
+#compare-days{border-top:1px solid var(--line);margin-top:22px;padding-top:20px}
+#compare-days>p,#comparison-window{margin-top:8px}
+.comparison-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:15px}
+.comparison-columns>div{padding:16px;background:#efebfb;border-radius:9px}
+.comparison-columns p{font-size:15px;margin-top:6px}
+.comparison-columns b{display:block;font-size:22px;color:var(--deep);letter-spacing:-.03em}
+#comparison-browser{background:#e0f5ed}
+#comparison-browser :is(b,.eyebrow){color:#075b48}
+#comparison-browser .track i{background:var(--green)}
+.comparison-columns .track{background:#fff}
+#comparison-clue,#comparison-jump{margin-top:12px}
+@media(max-width:760px){
+ .crawl-story,.comparison-columns{grid-template-columns:minmax(0,1fr)}
+ .crawl-demo{padding:14px}
+}

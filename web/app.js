@@ -347,6 +347,8 @@ function useData(list,label='',focus=''){
   show('trends',!local&&Boolean(archive));
   show('crawlers',!local&&Boolean(archive));
   show('requests',!local);
+  show('christmas-crawl',!local);
+  document.querySelector('.case-jump').hidden=local;
   text('archive-status',local?label:n(cases.length)+' archived · Updated '+pretty(archive.updated)+' UTC');
   show('load-error',false);
   warn(local?'Local results only. '+(archive?'This view cannot be shared by link.':'The public archive is currently unavailable.'):focus&&current?.id!==focus?'That case is unavailable. Showing the latest archive instead.':'');
@@ -358,7 +360,7 @@ function route(){
     useData(archive.cases,'',id);
     $('archive').scrollIntoView();
   }
-  if(['#sources','#agent-method','#crawl-method'].includes(location.hash))$(location.hash.slice(1)).open=true;
+  if(['#sources','#agent-method','#crawl-method','#coolcode-checks'].includes(location.hash))$(location.hash.slice(1)).open=true;
 }
 window.addEventListener('hashchange',route);
 // These are documented examples. No question depends on an observed case or a visitor.
@@ -670,9 +672,73 @@ function signalList(id,scope,unit,days){
   if(scope.total===null&&!scope.withheld)info.push(category?'No published category for this selection':'No published count');
   root.append(el('p',info.join(' · '),'signal-note'));
 }
+function demoCrawl(){
+  const input=$('extra-pages');
+  function draw(){
+    const extra=Number(input.value);
+    const {requests,visits,opens}=robotWatchRequests.example(extra);
+    text('extra-count',n(extra));
+    const out=$('crawl-result');
+    out.replaceChildren();
+    for(const [amount,unit] of [[requests,'HTTP requests'],[visits,visits===1?'Cloudflare visit':'Cloudflare visits'],[opens,'Filtered open']]){
+      const value=el('span');
+      value.append(el('b',n(amount)),unit);
+      out.append(value);
+    }
+  }
+  input.oninput=draw;
+  draw();show('crawl-demo',true);
+}
+
+function compareDays(http){
+  const first='2026-12-25',when=$('comparison-day'),wait=$('comparison-wait');
+  const rows=robotWatchRequests.comparisons(archive?.coverage||[],http);
+  if(!archive)wait.textContent='The browser archive could not be loaded. Try again later.';
+  else if(!rows.some(r=>r.day===first)&&Date.now()>=Date.parse('2026-12-28T00:00Z'))
+    wait.textContent='No December 25 comparison has been published. A missing day can mean a delayed update, incomplete coverage or a withheld count.';
+  if(!rows.length)return;
+  show('comparison-wait',!rows.some(r=>r.day===first));
+  show('comparison-choice',true);
+  for(const {day} of rows)when.add(new Option(pretty(day),day));
+  if(rows.some(r=>r.day===first))when.value=first;
+  function draw(){
+    const r=rows.find(r=>r.day===when.value),lead=r.lead;
+    const scope=r.day===first?'From 07:09:07 to midnight UTC. The first browser minute starts seven seconds earlier.':'Full UTC day.';
+    text('comparison-window',pretty(r.day)+' · '+scope+(r.sampled?' HTTP requests include estimates.':''));
+    const network=$('comparison-network'),browser=$('comparison-browser');
+    network.replaceChildren(el('span','Cloudflare','eyebrow'),el('b',n(r.requests)+' HTTP requests'),
+      track(r.named,r.requests),el('p',n(r.named)+' ('+pct(r.named,r.requests)+') carried published crawler names or automation signals. The rest can include bots too.'));
+    browser.replaceChildren(el('span','CoolCode counter','eyebrow'),el('b',n(r.views)+' reported pageviews'),
+      track(r.opens,r.views),el('p',n(r.opens)+' ('+pct(r.opens,r.views)+') counted as filtered opens. '+
+        (r.flagged===undefined?'The split for automation is unavailable.':n(r.flagged)+' pageviews showed signs of automation.')+
+        ' Refreshes and unknown navigation types also stay out of opens.'));
+    show('comparison-clue',Boolean(lead));
+    show('comparison-jump',Boolean(lead));
+    if(!lead)return;
+    const clue=$('comparison-clue');
+    clue.replaceChildren(el('b',lead.name+' led the published names. '),
+      n(lead.requests)+' requests carried that name ('+pct(lead.requests,r.requests)+' of all HTTP requests).');
+    if(lead.missing!=null)clue.append(' Of those, '+n(lead.missing)+' returned a 404.');
+    if(r.tool)clue.append(' The busiest published tool for that name was ',link('/'+r.tool.id+'/',r.tool.name),
+      ' with '+n(r.tool.requests)+' requests for its pages and files.');
+    text('comparison-jump','Inspect '+lead.name+' on '+pretty(r.day)+' ↓');
+    $('comparison-jump').onclick=()=>{
+      $('request-name').value=lead.id;
+      $('request-day').value=r.day;
+      $('request-name').dispatchEvent(new Event('change'));
+      setHash('#requests');
+      $('requests').scrollIntoView();
+      $('request-name').focus({preventScroll:true});
+    };
+  }
+  when.onchange=draw;
+  draw();show('comparison-reading',true);
+}
+
 function requestActivity(source){
   const model=robotWatchRequests,data=model.read(source);
   const who=$('request-name'),when=$('request-day'),status=$('request-status');
+  compareDays(data);
   if(!data.last){
     const late=Date.now()-Date.parse(data.release)>=86400000;
     status.replaceChildren(el('strong',late?'The first release is delayed':'Waiting for the first public day'),
@@ -688,8 +754,10 @@ function requestActivity(source){
   for(const label of data.labels)who.add(new Option(label,label));
   for(const {day} of data.days)when.add(new Option(pretty(day),day));
   show('request-filters',true);
-  show('show-shapbot',data.labels.includes('ShapBot'));
-  $('show-shapbot').onclick=()=>{who.value='ShapBot';when.value='all';draw();who.focus();};
+  for(const [button,name] of [['show-shapbot','ShapBot'],['show-checks','CoolCode checks']]){
+    show(button,data.labels.includes(name));
+    $(button).onclick=()=>{who.value=name;when.value='all';draw();who.focus();};
+  }
   who.disabled=!data.labels.length;
   let view;
   const dayCount=x=>n(x)+(x===1?' day':' days');
@@ -951,16 +1019,17 @@ async function start(){
   }catch{
     if(!local){show('archive-ready',false);show('load-error',true);text('archive-status','No archive reading.');}
   }
+  demoCrawl();
   try{requestActivity(await read('./data/requests.json'));}
-  catch{text('request-status','The HTTP archive is unavailable. Browser reports and burst replays load separately.');}
+  catch{compareDays(null);text('request-status','The HTTP archive is unavailable. Browser reports and burst replays load separately.');}
   try{library(await read('./libraries.json'));}
   catch{$('library-list').prepend(el('p','The library studies could not be loaded.'));}
   if(!local){
     if(location.hash.startsWith('#case='))route();
     else if(location.hash){
       const id=location.hash.slice(1);
-      if(['sources','agent-method','crawl-method'].includes(id))$(id).open=true;
-      if(['ledger','trends','crawl-method','libraries','sources','agent-method','method','lab','archive','crawlers','requests','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['sources','agent-method','crawl-method','coolcode-checks'].includes(id))$(id).open=true;
+      if(['ledger','trends','crawl-method','libraries','sources','agent-method','method','lab','archive','christmas-crawl','coolcode-checks','crawlers','requests','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

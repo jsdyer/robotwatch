@@ -61,7 +61,7 @@ class TestRequestHistory(unittest.TestCase):
         empty={k:v for k,v in self.empty.items() if k!='names'}
         self.assertEqual(merge(self.empty,empty,date(2026,12,23),{}),self.empty)
         with self.assertRaises(ValueError):merge(self.empty,self.data,date(2026,12,24),self.names)
-        for family in ('MirendilBot','RiverBot','ShapBot'):
+        for family in ('MirendilBot','RiverBot','ShapBot','CoolCode checks'):
             self.row.update(family=family)
             old=self.ingest()
             self.assertEqual(merge(old,empty,self.latest,{}),old)

@@ -286,3 +286,126 @@ test('protect a small daily outcome, unchecked remainder or difference from a pu
   assert.deepEqual(data.bots[0].network,match===10?{match:100,outside:20}:undefined);
  }
 });
+
+test('only a complete day releases comparable site totals, starting at the proxy launch minute',async()=>{
+ const {gzipSync}=await import('node:zlib');
+ const REPORTS=db(`CREATE TABLE count_minutes(tool,minute,total,type);
+ CREATE TABLE screened_minutes(tool,minute,measured,total);
+ CREATE TABLE open_minutes(tool,minute,total);
+ CREATE TABLE bot_days(day,family,views);
+ CREATE TABLE edge_days(day,until_ms,limited,packed,published)`);
+ const ARCHIVE=db(schema),begin=Date.parse('2026-12-25T00:00Z')/60000,end=begin+1440;
+ const first=begin+7*60+9;
+ function add(minute,n,clear,opens){
+  REPORTS.conn.prepare("INSERT INTO count_minutes VALUES('site',?,?,'pageview')").run(minute,n);
+  REPORTS.conn.prepare("INSERT INTO screened_minutes VALUES('site',?,?,?)").run(minute,n,clear);
+  REPORTS.conn.prepare("INSERT INTO open_minutes VALUES('site',?,?)").run(minute,opens);
+ }
+ add(first-1,300,200,100);add(first,100,50,10);add(end-1,200,100,30);add(end,500,20,10);
+ const day='2026-12-25';
+ const load=(start=begin,until=end)=>snapshot({REPORTS,ARCHIVE},start,until,new Map());
+ const edge={day,from:day+'T07:09:07.000Z',until:'2026-12-26T00:00:00.000Z',sampled:true,requests:800,private:'never'};
+ const save=(record=edge,requests=500)=>{
+  REPORTS.conn.exec('DELETE FROM edge_days');
+  REPORTS.conn.prepare('INSERT INTO edge_days VALUES(?,?,0,?,?)')
+    .run(day,end*60000,gzipSync(JSON.stringify(record)).toString('base64'),
+     JSON.stringify({day,partial:true,sampled:true,bots:[{family:'ShapBot',requests,tools:[],missing:null,large:null}]}));
+ };
+ assert.equal((await load()).comparison,undefined);
+ save();
+ const result=await load();
+ assert.deepEqual(result.comparison,{requests:800,named:500,views:300,flagged:150,opens:40,sampled:true});
+ assert.doesNotMatch(JSON.stringify(result),/private|never|07:09|ShapBot/);
+ assert.equal((await load(begin,end-1)).comparison,undefined);
+ assert.equal((await load(begin+1,end)).comparison,undefined);
+ for(const patch of [{from:day+'T00:00Z'},{day:'2026-12-27'},{until:day+'T23:59Z'},{requests:509},{requests:498}]){
+  save({...edge,...patch});assert.equal((await load()).comparison,undefined);
+ }
+ for(const n of [undefined,null,9,-1,4.2,'500']){
+  save({...edge,requests:n});assert.equal((await load()).comparison,undefined);
+  if(n!==undefined){save(edge,n);assert.equal((await load()).comparison,undefined);}
+ }
+ save();
+ REPORTS.conn.exec("UPDATE edge_days SET published=NULL");
+ assert.equal((await load()).comparison,undefined);
+ save();
+ REPORTS.conn.exec("UPDATE edge_days SET limited=1");
+ assert.equal((await load()).comparison,undefined);
+ save();
+ REPORTS.conn.exec("INSERT INTO bot_days VALUES('2026-12-25','Script',148)");
+ assert.deepEqual((await load()).comparison,{requests:800,named:500,views:300,opens:40,sampled:true});
+ for(const total of ['NULL','4','-10','100']){
+   REPORTS.conn.exec('UPDATE open_minutes SET total='+total);
+   assert.equal((await load()).comparison,undefined);
+ }
+ REPORTS.conn.exec('UPDATE open_minutes SET total=20;UPDATE screened_minutes SET measured=100');
+ assert.equal((await load()).comparison,undefined);
+});
+
+test('a late HTTP day adds only the comparison once, before release and minute expiry',async t=>{
+ const {gzipSync}=await import('node:zlib');
+ const REPORTS=db(`CREATE TABLE count_minutes(tool,minute,total,type);
+ CREATE TABLE screened_minutes(tool,minute,measured,total);
+ CREATE TABLE open_minutes(tool,minute,total);
+ CREATE TABLE bot_days(day,family,views);
+ CREATE TABLE edge_days(day,until_ms,limited,packed,published)`);
+ const ARCHIVE=db(schema+`
+ CREATE TABLE edits(day);
+ CREATE TRIGGER count_edits AFTER UPDATE ON robot_days BEGIN INSERT INTO edits VALUES(NEW.day); END;`);
+ const env={REPORTS,ARCHIVE},day='2026-12-25',end=Date.parse('2026-12-26T00:00Z')/60000;
+ let now=end+60;
+ t.mock.method(Date,'now',()=>now*60000);
+ const tools=Array.from({length:100},(_,i)=>({id:'tool'+i,title:'Tool '+i,access:'browser',url:'https://coolcode.ca/tool'+i+'/'}));
+ const agents=[];
+ t.mock.method(globalThis,'fetch',async (url,options)=>{
+   agents.push(options.headers?.['User-Agent']);
+   return url==='https://coolcode.ca/'?new Response(null):Response.json({schema:'coolcode.catalogue.v1',count:tools.length,tools});
+ });
+ REPORTS.conn.prepare("INSERT INTO count_minutes VALUES('site',?,100,'pageview')").run(end-1);
+ REPORTS.conn.prepare("INSERT INTO screened_minutes VALUES('site',?,100,60)").run(end-1);
+ REPORTS.conn.prepare("INSERT INTO open_minutes VALUES('site',?,30)").run(end-1);
+ const get=()=>ARCHIVE.conn.prepare('SELECT * FROM robot_days WHERE day=?').get(day);
+ const writes=()=>ARCHIVE.conn.prepare('SELECT COUNT(*) AS n FROM edits').get().n;
+ const run=async offset=>{now=end+offset;await collector.scheduled({},env)};
+ const read=async()=> (await (await feed.fetch(new Request('https://example.org/archive.json'),env)).json()).days;
+ await run(60);
+ assert.deepEqual(agents,Array(2).fill('CoolCode-RobotWatch/1.0 (+https://coolcode.ca/robotwatch/)'));
+ const sealed=get(),record=JSON.parse(sealed.record);
+ assert.equal(record.comparison,undefined);
+ await run(120);
+ assert.deepEqual(sealed,get());
+ assert.equal(writes(),0);
+ const edge={day,from:day+'T07:09:07.000Z',until:'2026-12-26T00:00:00.000Z',sampled:false,requests:200};
+ REPORTS.conn.prepare('INSERT INTO edge_days VALUES(?,?,1,?,?)')
+   .run(day,end*60000,gzipSync(JSON.stringify(edge)).toString('base64'),
+    JSON.stringify({day,bots:[{family:'CoolCode checks',requests:100}]}));
+ await run(180);
+ assert.equal(writes(),0);
+ REPORTS.conn.exec('UPDATE edge_days SET limited=0');
+ await run(240);
+ const amended=get();
+ assert.equal(writes(),1);
+ assert.equal(amended.release_at,sealed.release_at);
+ assert.deepEqual(JSON.parse(amended.record),{...record,comparison:{requests:200,named:100,sampled:false,views:100,opens:30,flagged:40}});
+ REPORTS.conn.exec('UPDATE open_minutes SET total=50');
+ await run(300);
+ assert.deepEqual(get(),amended);
+ assert.equal(writes(),1);
+ assert.deepEqual(await read(),[]);
+ await run(1440);
+ assert.deepEqual(await read(),[JSON.parse(amended.record)]);
+ // A different archive recovers a shortened day, then receives a complete
+ // backup too late to safely rescan the oldest minute. Neither is amended.
+ const recovery=db(schema);
+ env.ARCHIVE=recovery;
+ const insert=recovery.conn.prepare('INSERT OR REPLACE INTO robot_days VALUES(?,?,?)');
+ const stored=()=>JSON.parse(recovery.conn.prepare('SELECT record FROM robot_days WHERE day=?').get(day).record);
+ insert.run(day,JSON.stringify({...record,minutes:1100}),end+1440);
+ await run(600);
+ assert.equal(stored().comparison,undefined);
+ insert.run(day,sealed.record,end+1440);
+ await run(1430);
+ assert.deepEqual(stored(),record);
+ await run(1500);
+ assert.deepEqual(stored(),record);
+});

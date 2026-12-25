@@ -155,6 +155,31 @@ def daily_bot(b, shown, outcomes):
             ids.add(tool)
 
 
+def comparison(row, archive):
+    stamp = row['day']
+    require(row['minutes'] == 1440 and day(stamp) >= date(2026, 12, 25))
+    require(day(stamp) + timedelta(days=2) <= day(archive['updated']))
+    c = row['comparison']
+    require(isinstance(c, dict))
+    keys(c, 'requests named sampled views opens' + (' flagged' if 'flagged' in c else ''))
+    require(type(c['sampled']) is bool)
+    for key in ('requests', 'views'):
+        integer(c[key], 10)
+    for key in ('named', 'opens', 'flagged'):
+        if key in c:
+            integer(c[key])
+            require(c[key] == 0 or c[key] >= 10)
+    shown = sum(b['views'] for b in archive['bots'] if b['day'] == stamp)
+    cases = [case for case in archive['cases'] if case['day'] == stamp]
+    gap = c['views'] - c['opens']
+    differences = [c['requests'] - c['named'], gap, abs(gap - shown),
+                   abs(c['views'] - shown), abs(c['views'] - sum(case['views'] for case in cases))]
+    if 'flagged' in c:
+        differences += [gap - c['flagged'], c['flagged'] - shown,
+                        c['flagged'] - sum(case['flags'] or 0 for case in cases)]
+    require(all(n == 0 or n >= 10 for n in differences))
+
+
 def validate(archive):
     keys(archive,'version updated cases bots health coverage')
     require(archive['version']==1 and len(archive['cases'])>=5)
@@ -176,9 +201,11 @@ def validate(archive):
         day(h['day'])
         health({k:v for k,v in h.items() if k!='day'})
     for d in archive['coverage']:
-        keys(d,'day minutes')
+        keys(d,'day minutes' + (' comparison' if 'comparison' in d else ''))
         day(d['day'])
         integer(d['minutes'],0,1440)
+        if 'comparison' in d:
+            comparison(d, archive)
     for field, unique in [('cases',lambda c:c['id']),('bots',lambda b:(b['day'],b['family'])),
                           ('health',lambda h:h['day']),('coverage',lambda d:d['day'])]:
         rows=archive[field]
@@ -194,9 +221,9 @@ def merge(existing,feed,now):
     require(timedelta(minutes=-5) <= now-checked <= timedelta(hours=3,minutes=15))
     seen=set()
     for packet in sorted(feed['days'],key=lambda x:x['day']):
-        keys(packet,'day cases bots health minutes')
+        keys(packet,'day cases bots health minutes' + (' comparison' if 'comparison' in packet else ''))
         stamp=packet['day']
-        require(day(stamp)>=date(2026,12,24) and day(stamp)+timedelta(days=2)<=checked.date() and stamp not in seen)
+        require(day(stamp)>=date(2026,12,24) and day(stamp)+timedelta(days=2)<=min(checked.date(),now.date()) and stamp not in seen)
         seen.add(stamp)
         require(isinstance(packet['cases'],list) and isinstance(packet['bots'],list))
         require(all(isinstance(r,dict) and r.get('day')==stamp for r in packet['cases']+packet['bots']))
@@ -210,6 +237,8 @@ def merge(existing,feed,now):
         health(packet['health'])
         incoming={'cases':packet['cases'],'bots':packet['bots'],'coverage':[dict(day=stamp,minutes=packet['minutes'])],
                   'health':[dict(day=stamp,**packet['health'])] if packet['health'] else []}
+        if 'comparison' in packet:
+            incoming['coverage'][0]['comparison']=packet['comparison']
         for field,rows in incoming.items():
             for row in rows:
                 if row not in result[field]:

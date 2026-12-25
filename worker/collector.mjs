@@ -1,6 +1,7 @@
 // Private scheduled Worker. REPORTS is only read. ARCHIVE is a separate database.
 // UTC minutes and sketches are temporary inputs, never serialized or logged.
 export const settings={threshold:100, block:5, minimum:10, band:25, slow:2000, timeout:10000};
+const agent='CoolCode-RobotWatch/1.0 (+https://coolcode.ca/robotwatch/)';
 const date=m=>new Date(m*60000).toISOString().slice(0,10);
 const start=Date.parse('2026-12-24T00:00Z')/60000;
 const reviewedThrough=Date.parse('2026-12-24T19:43Z')/60000;
@@ -267,6 +268,45 @@ async function addDailyEvidence(db,begin,end,bots,cases,names){
    .sort((a,b)=>a.name.localeCompare(b.name,'en-CA')||a.tool.localeCompare(b.tool,'en-CA'));
  }
 }
+// Join two sitewide totals for a sealed full day only. No timestamps, paths,
+// software names, networks or underlying request rows enter this comparison.
+// The first UTC browser minute begins seven seconds before proxy activation.
+const launched='2026-12-25T07:09:07.000Z';
+export async function comparison(db,begin,end,cases,bots) {
+ const day=date(begin);
+ if(begin%1440||end-begin!==1440||day<launched.slice(0,10))return null;
+ const first=Math.max(Date.parse(launched),begin*60000);
+ const row=await db.prepare('SELECT packed,published FROM edge_days WHERE day=? AND until_ms=? AND limited=0')
+   .bind(day,end*60000).first();
+ if(!row?.published)return null;
+ const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(row.packed):Uint8Array.from(atob(row.packed),c=>c.charCodeAt(0));
+ const edge=await new Response(new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'))).json();
+ const projection=JSON.parse(row.published);
+ if(edge.day!==day||projection.day!==day||Date.parse(edge.from)!==first||Date.parse(edge.until)!==end*60000||
+    typeof edge.sampled!=='boolean'||!Array.isArray(projection.bots)||
+    !projection.bots.every(b=>Number.isSafeInteger(b.requests)&&b.requests>=settings.minimum))return null;
+ const requests=edge.requests,named=projection.bots.reduce((n,b)=>n+b.requests,0);
+ if(!publishable(requests)||!requests||!publishable(named)||!publishable(requests-named))return null;
+
+ const [counts]=await query(db,`SELECT
+   (SELECT SUM(total) FROM count_minutes WHERE minute>=?1 AND minute<?2 AND type='pageview') AS views,
+   (SELECT SUM(total) FROM open_minutes WHERE minute>=?1 AND minute<?2) AS opens,
+   SUM(measured) AS screened,SUM(measured-total) AS flagged FROM screened_minutes
+   WHERE minute>=?1 AND minute<?2`,Math.floor(first/60000),end);
+ const {views,opens,screened,flagged}=counts;
+ if(!views||screened!==views||![views,opens,views-opens].every(publishable)||
+    !Number.isSafeInteger(flagged)||flagged<0||flagged>views-opens)return null;
+ // No private splits by route. Check the available daily and case figures
+ // too, even though these can have different coverage on launch day.
+ const shown=bots.reduce((s,b)=>s+b.views,0);
+ const bursts=cases.reduce((s,c)=>s+c.views,0);
+ if(![views-shown,views-bursts,views-opens-shown].every(n=>publishable(Math.abs(n))))return null;
+ const result={requests,named,sampled:edge.sampled,views,opens};
+ const detected=cases.reduce((s,c)=>s+(c.flags||0),0);
+ if([flagged,views-opens-flagged,flagged-shown,flagged-detected].every(publishable))result.flagged=flagged;
+ return result;
+}
+
 export async function snapshot(env,begin,end,names) {
  const day=date(begin),cases=[],candidates=[],totals=new Map(), groups=new Map();
  const rows=await query(env.REPORTS,`WITH r AS (
@@ -297,13 +337,34 @@ export async function snapshot(env,begin,end,names) {
  const bots=botRows(day,await query(env.REPORTS,'SELECT family,views FROM bot_days WHERE day=? ORDER BY family',day));
  await addAgents(env.REPORTS,candidates,bots);
  await addDailyEvidence(env.REPORTS,begin,end,bots,cases,names);
- return {day,cases,bots,health:health(probes),minutes:end-begin};
+ const record={day,cases,bots,health:health(probes),minutes:end-begin};
+ // An unavailable HTTP archive must not prevent a browser day from sealing.
+ try {
+  const totals=await comparison(env.REPORTS,begin,end,cases,bots);
+  if(totals)record.comparison=totals;
+ }catch{console.warn('Optional daily HTTP comparison unavailable')}
+ return record;
+}
+// Reuse the hourly check while yesterday is private. Stop ten minutes
+// before release, before even the oldest 48-hour minute can expire.
+// Only a successful comparison writes. A concurrent change wins.
+async function retryComparison(env,existing,begin,end){
+ const cutoff=(end+1440-10)*60000;
+ if(existing.release_at!==end+1440||Date.now()>=cutoff||date(begin)<launched.slice(0,10))return;
+ try{
+  const record=JSON.parse(existing.record);
+  if(record.day!==date(begin)||record.minutes!==1440||'comparison' in record)return;
+  const totals=await comparison(env.REPORTS,begin,end,record.cases,record.bots);
+  if(!totals||Date.now()>=cutoff)return;
+  await env.ARCHIVE.prepare('UPDATE robot_days SET record=? WHERE day=? AND release_at=? AND record=?')
+   .bind(JSON.stringify({...record,comparison:totals}),record.day,existing.release_at,existing.record).run();
+ }catch{console.warn('Optional daily HTTP comparison retry unavailable')}
 }
 async function probe(db,minute){
  const t=Date.now();let elapsed;
  let status=0;
  try{
-  const response=await fetch('https://coolcode.ca/',{method:'GET',redirect:'manual',signal:AbortSignal.timeout(settings.timeout)});
+  const response=await fetch('https://coolcode.ca/',{method:'GET',headers:{'User-Agent':agent},redirect:'manual',signal:AbortSignal.timeout(settings.timeout)});
   status=response.status; elapsed=Date.now()-t;
   if(response.body)await response.body.cancel().catch(()=>{});
  }catch{}
@@ -322,7 +383,7 @@ async function collect(env,now,progress){
  progress.step='catalogue';
  let names;
  try{
-   const res=await fetch('https://coolcode.ca/api/v1/tools.json',{headers:{'Accept':'application/json','User-Agent':'CoolCode-RobotWatch/1.0 (+https://coolcode.ca/robotwatch/)'},redirect:'manual',signal:AbortSignal.timeout(12000)});
+   const res=await fetch('https://coolcode.ca/api/v1/tools.json',{headers:{'Accept':'application/json','User-Agent':agent},redirect:'manual',signal:AbortSignal.timeout(12000)});
    progress.step='catalogue-'+res.status;
    if(!res.ok)throw Error('Catalogue unavailable');
    const data=await res.json();
@@ -343,12 +404,12 @@ async function collect(env,now,progress){
  // A late or missed pass never writes a partial report as a full day.
  const yesterday=today-1440;
  if(yesterday>=start && now-today>=30 && now-today<1430){
-  const existing=await db.prepare('SELECT day FROM robot_days WHERE day=?').bind(date(yesterday)).first();
+  const existing=await db.prepare('SELECT record,release_at FROM robot_days WHERE day=?').bind(date(yesterday)).first();
   if(!existing){
    const record=await snapshot(env,yesterday,today,names);
    await db.prepare('INSERT OR IGNORE INTO robot_days(day,record,release_at) VALUES(?,?,?)')
     .bind(record.day,JSON.stringify(record),today+1440).run();
-  }
+  }else await retryComparison(env,existing,yesterday,today);
  }
  // Hourly recovery copy. It stays private until the completed day is sealed.
  // If a whole daily pass is missed, recover the last checkpoint with explicit partial coverage.

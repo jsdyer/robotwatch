@@ -144,6 +144,31 @@ class RobotTests(unittest.TestCase):
         with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
         with self.assertRaises(ValueError):merge(self.seed,self.feed,datetime(2099,1,2,tzinfo=timezone.utc))
 
+    def test_comparisons_are_delayed_optional_protected_and_immutable(self):
+        c = dict(requests=8000,named=7400,sampled=True,views=800,opens=50,flagged=680)
+        self.packet['comparison'] = c
+        a, _ = merge(self.seed,self.feed,self.now)
+        self.assertEqual(a['coverage'][-1]['comparison'], c)
+        self.assertEqual(merge(a,self.feed,self.now)[0],a)
+        self.packet['comparison'] = dict(c, requests=8100)
+        with self.assertRaises(ValueError):
+            merge(a,self.feed,self.now)
+        for patch in [dict(raw='hidden'),dict(requests=True),dict(sampled=1),dict(named=2),
+                      dict(named=7999),dict(named=8001),dict(views=5),dict(opens=7),dict(opens=799),
+                      dict(flagged=744),dict(flagged=760),dict(flagged=304),dict(views=445)]:
+            self.packet['comparison']=dict(c,**patch)
+            with self.subTest(patch=patch),self.assertRaises(ValueError):
+                merge(self.seed,self.feed,self.now)
+        self.packet['comparison'] = {k:v for k,v in c.items() if k != 'flagged'}
+        merge(self.seed,self.feed,self.now)
+        self.packet['minutes'] = 1400
+        with self.assertRaises(ValueError):
+            merge(self.seed,self.feed,self.now)
+        self.packet['minutes'] = 1440
+        self.feed['checked_at']='2099-01-03T00:01:00Z'
+        with self.assertRaises(ValueError):
+            merge(self.seed,self.feed,datetime(2099,1,2,23,59,tzinfo=timezone.utc))
+
     def test_permanent_case_pages_and_metadata(self):
         with tempfile.TemporaryDirectory() as d:
             folder=Path(d)
