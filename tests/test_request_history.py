@@ -20,6 +20,8 @@ class TestRequestHistory(unittest.TestCase):
     def test_rolling_source_and_full_day_corrections(self):
         previous=self.ingest()
         self.assertEqual(previous,self.ingest(previous))
+        self.row['requests']=130
+        self.assertEqual(130,self.ingest(previous)['days'][0]['bots'][0]['requests'])
         self.day['partial']=False
         self.row['requests']=200
         updated=self.ingest(previous)

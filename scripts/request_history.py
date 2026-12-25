@@ -70,8 +70,8 @@ def merge(old, new, latest, names):
     titles = {**old['names'],**names}
     for packet in new['days']:
         stamp = packet['day']
-        if stamp in packets and packet['partial']:
-            continue  # A partial retry cannot replace a record already published.
+        if stamp in packets and packet['partial'] and not packets[stamp]['partial']:
+            continue  # Never downgrade a complete day. The launch day remains partial even after repair.
         bots = []
         for bot in packet['bots']:
             count = bot['requests']
