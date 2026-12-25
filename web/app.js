@@ -347,15 +347,18 @@ function clear(){
 }
 $('clear').onclick=()=>{clear();rebuild();};
 $('filter').onchange=rebuild;$('sort').onchange=rebuild;$('search').oninput=rebuild;
-$('study-print').onclick=$('print').onclick=()=>{stop();window.print();};
-$('study-copy').onclick=$('copy').onclick=async()=>{
+for(const button of document.querySelectorAll('#print, [data-study-print]')){
+  button.onclick=()=>{stop();window.print();};
+}
+async function copyCase(){
   if(!current||local)return;
-  const r=current,feedback=r.kind==='study'?'study-feedback':'copy-msg';
+  const r=current,feedback=r.kind==='study'?$(r.id).querySelector('[data-study-feedback]'):$('copy-msg');
   try{
     await navigator.clipboard.writeText(canonical(r));
-    if(r===current)text(feedback,'Case link copied.');
-  }catch{if(r===current)text(feedback,canonical(r));}
-};
+    if(r===current)feedback.textContent='Case link copied.';
+  }catch{if(r===current)feedback.textContent=canonical(r);}
+}
+for(const button of document.querySelectorAll('#copy, [data-study-copy]'))button.onclick=copyCase;
 function useData(list,label='',focus=''){
   local=Boolean(label);cases=list;
   // Leave the study readable in the static document if loading the archive fails.
@@ -368,7 +371,7 @@ function useData(list,label='',focus=''){
   show('trends',!local&&Boolean(archive));
   show('crawlers',!local&&Boolean(archive));
   show('requests',!local);show('downloads',!local);show('field-guide',!local);
-  text('study-feedback','');
+  for(const feedback of document.querySelectorAll('[data-study-feedback]'))feedback.textContent='';
   document.querySelector('.case-jump').hidden=local;
   text('archive-status',local?label:n(cases.length)+(cases.length===1?' tool burst':' tool bursts')+' · '+
     n(studies.length)+(studies.length===1?' sitewide study':' sitewide studies')+' · Dates in UTC');
@@ -1350,7 +1353,7 @@ async function start(){
     else if(location.hash){
       const id=location.hash.slice(1);
       if(['sources','agent-method','crawl-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['ledger','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive','christmas-crawl','coolcode-checks','crawlers','downloads','check-study','field-guide','requests','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['ledger','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

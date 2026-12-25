@@ -71,6 +71,12 @@ Three optional summaries share the UTC date filter. Coverage, sampling and publi
 
 The second and third groups stay sitewide when the name changes. The name CSV covers the original HTTP summaries. Use the [public JSON](https://coolcode.ca/robotwatch/data/requests.json) for the additional daily breakdowns. Days lacking a summary have no recorded coverage for that measurement. A dash marks a missing or withheld count. A zero means the covered time had a recorded zero. A sum for several days includes only published counts.
 
+### A conditional MirendilBot case
+
+The December 25, 2026 study appears in **Case files → Sitewide studies** only when the delayed [HTTP archive](web/data/requests.json) includes a published MirendilBot row for that UTC date. It will then have the permanent path `cases/2026-12-25-mirendilbot/` and the selection `#mirendilbot`. Read the coverage and sampling labels before comparing the tool bars. Withheld values remain unavailable. This study never counts as a browser burst.
+
+[Mirendil Research](https://crawler.mirendil.dev/bot) describes its crawler and publishes a [network list](https://crawler.mirendil.dev/ips.json). This case uses the reported name only. Neither the build nor the browser fetches those external references. They open on request.
+
 ## The cost of checking ourselves
 
 [The robot we sent ourselves](https://coolcode.ca/robotwatch/#check-study) uses public GitHub Actions reports independently of the delayed HTTP data. The [study data](web/data/monitor-study.json) links the baseline and 19 workflow starts from December 25, 2026, 07:09:07 inclusive to 20:50 UTC exclusive. Compare `visitor_checks.checked_at` and each applicable `verification.delivery` timestamp with the preceding report. There were 17 fresh rounds. The two GitHub schedules reused checks. All 13 watchdog dispatches and four monitoring pushes refreshed them.
@@ -127,6 +133,8 @@ The collector uses the last validated public catalogue for up to 24 hours if a f
 GitHub checks the feed every six hours and on manual dispatch. Validated summaries accumulate in [web/data/archive.json](web/data/archive.json). A conflicting case, stale check or invalid field stops publication and preserves earlier files. The status timestamp is the collector check, independent of the latest incident date. An empty day with coverage differs from a missing day. After a publication gap longer than 90 days, recover earlier sealed summaries from the archive database and validate them against the existing file before committing. Preserve permanent links and document corrections in commit history.
 
 ## Expand or customize
+
+The existing scheduled or manual Pages workflow imports eligible HTTP days. The build validates the archive and its publication delay before passing the selected day to `scripts/mirendil.py`. To revise the case, edit that module, run the checks below and publish through the usual Pages workflow. A push rebuilds the saved archive. It does not import pending days. Keep synthetic counts in the temporary projects in `tests/test_mirendil.py`. Test missing and suppressed records alongside the published case before changing the selection rule.
 
 Edit the share thresholds in `web/casebook.js` with the matching explanation in `web/index.html`. Run the model, build and browser tests below. A change here affects only the field log. Keep the archival detector separate. The HTTP graph uses published names from `web/data/requests.json` automatically. Each time a new archive version is built, the existing graph and the field log update with it.
 

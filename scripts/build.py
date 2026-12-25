@@ -89,6 +89,7 @@ def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime, timezone, timedelta
     from request_history import check
+    import mirendil
     tool=metadata(root)
     output=root/'dist'
     web=root/'web'
@@ -96,7 +97,8 @@ def build(root=ROOT):
         raise ValueError('Do not build through symlinks')
     archive=json.loads((web/'data/archive.json').read_text())
     validate(archive)
-    check(json.loads((web/'data/requests.json').read_text()),datetime.now(timezone.utc).date()-timedelta(days=2),stored=True)
+    requests=json.loads((web/'data/requests.json').read_text())
+    check(requests,datetime.now(timezone.utc).date()-timedelta(days=2),stored=True)
     status=json.loads((web/'data/status.json').read_text())
     keys(status,'version checked_at cases last_released_day')
     if status['cases']!=len(archive['cases']) or not datetime.fromisoformat(status['checked_at'].replace('Z','+00:00')).tzinfo:
@@ -179,13 +181,25 @@ def build(root=ROOT):
 <p><a href="../../#archive">All case files</a> · By Jeffrey Dyer · <a href="/">CoolCode.ca</a></p>
 </main></body></html>""")
         links.insert(0,f'<li><a href="./cases/{slug}/">{title} · Sitewide study</a></li>')
+        study_slugs=[slug]
+        # Only published HTTP evidence may add a study. Leave burst data untouched.
+        case=mirendil.published_case(requests)
+        section=''
+        if case:
+            section,article=mirendil.render(case,requests['names'],origin)
+            dest=stage/'cases'/mirendil.SLUG
+            dest.mkdir(parents=True)
+            (dest/'index.html').write_text(article)
+            study_slugs.append(mirendil.SLUG)
+            links.insert(1,f'<li><a href="./cases/{mirendil.SLUG}/">{mirendil.FAMILY} · {mirendil.DAY} · Sitewide study</a></li>')
+        page=page.replace('<!-- released HTTP study -->',section)
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)
         checked=escape(status['checked_at'][:16].replace('T',' '))
         released='Last automatic release covers '+escape(status['last_released_day'])+' UTC.' if status['last_released_day'] else 'Waiting for the first delayed daily release.'
         page=page.replace('<p id="collector-status"></p>',f'<p id="collector-status">Last archive check · {checked} UTC. {released}</p>')
         path.write_text(page)
-        (stage/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+origin+part+'</loc></url>' for part in ['', 'libraries/', 'cases/'+slug+'/']+['cases/'+c['id']+'/' for c in archive['cases']])+'</urlset>')
+        (stage/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+origin+part+'</loc></url>' for part in ['', 'libraries/']+['cases/'+s+'/' for s in study_slugs]+['cases/'+c['id']+'/' for c in archive['cases']])+'</urlset>')
         finish_navigation(stage)
         (stage/'.nojekyll').touch()
         if output.exists():

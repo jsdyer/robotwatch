@@ -176,7 +176,8 @@ class RobotTests(unittest.TestCase):
             for f in ('README.md','tool.json'):shutil.copy(ROOT/f,folder/f)
             build(folder)
             output=folder/'dist'
-            self.assertEqual(len(list((output/'cases').glob('*/index.html'))),len(self.seed['cases'])+1)
+            studies=(output/'index.html').read_text().count('class="box paper study"')
+            self.assertEqual(len(list((output/'cases').glob('*/index.html'))),len(self.seed['cases'])+studies)
             study='cases/2026-12-25-christmas-crawl/'
             html=(output/study/'index.html').read_text()
             self.assertIn('000120',html)

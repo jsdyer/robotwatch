@@ -435,12 +435,28 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
 .case-guide{border:0;margin:-8px 0 16px;padding:0;font-size:15px;color:var(--quiet)}
 .case-guide summary{color:var(--violet)}
 #collector-status{font-size:14px}
-#christmas-crawl{border-top:5px solid var(--gold);scroll-margin-top:16px}
-#christmas-title,.study-page h1{font-size:clamp(26px,3vw,37px);line-height:1.1;letter-spacing:-.045em;margin:10px 0}
+.study{border-top:5px solid var(--gold);scroll-margin-top:16px}
+.study > h3,.study-page h1{font-size:clamp(26px,3vw,37px);line-height:1.1;letter-spacing:-.045em;margin:10px 0}
 .study .badge{color:#694104;background:#fff1ce;border-color:#ebd593}
 .study .actions{font-size:14px;margin-block:14px}
 .study .actions a{margin-right:auto}
 .study-text{margin-top:8px}
+.trail{overflow-wrap:anywhere}
+.trail p{margin:.8em 0}
+.trail .trail-note{color:var(--green);font:700 14px/1.45 var(--mono)}
+.trail h4{font-size:20px;margin:1.25em 0 .25em}
+.trail-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px;margin:18px 0 8px}
+.trail-stats div{background:#f2eefb;border-radius:10px;padding:12px}
+.trail-stats dt,.trail-chart p{font-size:14px;line-height:1.4;color:var(--quiet)}
+.trail-stats dd{font:700 17px/1.4 var(--mono);margin:5px 0 0}
+.trail-chart{margin:24px 0;padding:18px;background:#eef7f3;border:1px solid #bad8cc;border-radius:12px}
+.trail-chart figcaption{font-weight:750}
+.trail-chart ol{list-style:none;padding:0;margin:16px 0}
+.trail-chart li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin-top:12px;break-inside:avoid}
+.trail-chart strong{font-variant-numeric:tabular-nums}
+.trail-line{grid-column:1/-1;height:10px;border-radius:4px;background:#d6e6df;overflow:hidden}
+.trail-line i{display:block;height:100%;background:var(--green);min-width:1px}
+.trail-chart p{margin-bottom:0}
 .study-entry{border:1px solid #e3bf66;background:#fff6da}
 .study-entry[aria-pressed=true] .stamp{color:var(--gold)}
 .case .stamp{line-height:1.4}
@@ -474,7 +490,7 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
  .profile-controls{gap:8px}
 }
 @media print{
- .case-guide,.crawl-demo,#study-feedback,#comparison-choice,#comparison-jump{display:none!important}
+ .case-guide,.crawl-demo,[data-study-feedback],#comparison-choice,#comparison-jump{display:none!important}
  .study{border:0;box-shadow:none}
 }
 #field-log{margin-bottom:28px;scroll-margin-top:16px;border-top:5px solid var(--violet)}
