@@ -12,6 +12,61 @@ SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 HTTP_ONLY = {'ShapBot','MirendilBot','RiverBot'}
 EDGE_FAMILIES = FAMILIES | HTTP_ONLY
 TOOL_FAMILIES = INDEXING_FAMILIES | HTTP_ONLY | {'Bytespider','Internet Archive'}
+BOT_CATEGORIES = {
+    'Academic Research','Accessibility','Advertising & Marketing','Aggregator','AI Assistant',
+    'AI Crawler','AI Search','Archiver','Feed Fetcher','Monitoring & Analytics','Page Preview',
+    'Search Engine Crawler','Search Engine Optimization','Security','Social Media Marketing',
+    'Webhooks','Other','Other verified','Unclassified',
+}
+SIGNALS = {'verification','firewall','responses'}
+RESPONSE_KINDS = set(('malformed repository config discovery hidden backup cms admin api script '
+                      'asset data page server client other').split())
+SECURITY_SOURCES = {'Browser Integrity Check','Web Application Firewall','Bot protection','Rate limiting',
+                    'Access rules','DDoS protection','Other security service'}
+
+
+def breakdown(items, labels, allowed, metric):
+    require(isinstance(items,list))
+    cells = {}
+    for item in items:
+        keys(item,' '.join([*labels,metric]))
+        cell = tuple(item[name] for name in labels)
+        require(all(isinstance(s,str) and s in values for s,values in zip(cell,allowed)))
+        require(cell not in cells)
+        integer(item[metric],10)
+        cells[cell] = item[metric]
+    return cells
+
+
+def check_signals(packet):
+    for field,allowed in [('firewall',SECURITY_SOURCES),('responses',RESPONSE_KINDS)]:
+        if field not in packet:
+            continue
+        f = packet[field]
+        keys(f,'partial sampled events kinds')
+        require(type(f['partial']) is bool and type(f['sampled']) is bool)
+        require(field!='firewall' or f['sampled'])
+        counts = breakdown(f['kinds'],['kind'],[allowed],'events')
+        if f['events'] is None:
+            require(not counts)
+        else:
+            integer(f['events'])
+            require(f['events']==0 or f['events']>=10)
+            remainder = f['events'] - sum(counts.values())
+            require(remainder==0 or remainder>=10)
+    if 'verification' in packet:
+        v = packet['verification']
+        keys(v,'partial sampled categories byAgent')
+        require(type(v['partial']) is bool and type(v['sampled']) is bool)
+        categories = breakdown(v['categories'],['category'],[BOT_CATEGORIES],'requests')
+        pairs = breakdown(v['byAgent'],['family','category'],
+                          [EDGE_FAMILIES | {'No recognised name'},BOT_CATEGORIES],'requests')
+        require(('No recognised name','Unclassified') not in pairs)
+        # The user-agent totals in bots have separate sampling and coverage.
+        # Only compare against published totals from the same category query.
+        for (category,),total in categories.items():
+            remainder = total - sum(count for (_,name),count in pairs.items() if name==category)
+            require(remainder==0 or remainder>=10)
 
 
 def check(data, latest, *, stored=False):
@@ -22,7 +77,8 @@ def check(data, latest, *, stored=False):
     dates = set()
     used = set()
     for packet in data['days']:
-        keys(packet, 'day sampled partial bots')
+        require(isinstance(packet,dict))
+        keys(packet, 'day sampled partial bots ' + ' '.join(set(packet) & SIGNALS))
         stamp = packet['day']
         require(data['through'] is not None and day(START) <= day(stamp) <= day(data['through']))
         require(stamp not in dates and type(packet['sampled']) is bool and type(packet['partial']) is bool)
@@ -56,6 +112,7 @@ def check(data, latest, *, stored=False):
                 require(bot['requests'] - total not in range(1,10))
                 for key in ('large','missing'):
                     require(bot['requests'] - (bot[key] or 0) not in range(1,10))
+        check_signals(packet)
     if stored:
         require(isinstance(data['names'],dict) and set(data['names']) == used)
         for title in data['names'].values():
@@ -70,8 +127,10 @@ def merge(old, new, latest, names):
     titles = {**old['names'],**names}
     for packet in new['days']:
         stamp = packet['day']
-        if stamp in packets and packet['partial'] and not packets[stamp]['partial']:
-            continue  # Never downgrade a complete day. The launch day remains partial even after repair.
+        previous = packets.get(stamp,{})
+        # Incomplete retries of one series can still supply another series.
+        if previous and packet['partial'] and not previous['partial']:
+            packet = dict(packet,bots=previous['bots'],partial=False,sampled=previous['sampled'])
         bots = []
         for bot in packet['bots']:
             count = bot['requests']
@@ -85,7 +144,12 @@ def merge(old, new, latest, names):
                 if count - (bot[key] or 0) in range(1,10):
                     grouped[key] = None
             bots.append(grouped)
-        packets[stamp] = dict(packet,bots=sorted(bots,key=lambda b:b['family']))
+        updated = dict(packet,bots=sorted(bots,key=lambda b:b['family']))
+        for field in SIGNALS:
+            if field in previous and (field not in updated or
+                                      updated[field]['partial'] and not previous[field]['partial']):
+                updated[field] = previous[field]
+        packets[stamp] = updated
     used = {t['tool'] for p in packets.values() for b in p['bots'] for t in b['tools']}
     through = max(filter(None,[old['through'],new['through']]),default=None)
     result = dict(start=START,through=through,days=[packets[d] for d in sorted(packets)],

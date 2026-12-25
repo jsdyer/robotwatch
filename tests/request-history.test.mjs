@@ -53,3 +53,63 @@ test('Reject unpublishable counts, path injection and unexpected name strings',(
     assert.throws(()=>read(changed));
   }
 });
+function observed(){
+  const copy=structuredClone(source);
+  const events=(events,kinds=[])=>({partial:false,sampled:true,events,kinds});
+  Object.assign(copy.days[1],{
+    firewall:events(0),responses:events(null),
+    verification:{partial:true,sampled:false,byAgent:[],categories:[{category:'AI Crawler',requests:40}]}
+  });
+  Object.assign(copy.days[2],{
+    firewall:events(70,[{kind:'Browser Integrity Check',events:50}]),
+    responses:events(80,[{kind:'server',events:80}]),
+    verification:{partial:false,sampled:true,categories:[
+      {category:'AI Crawler',requests:40},{category:'Search Engine Crawler',requests:100},
+      {category:'Unclassified',requests:1100}],
+    byAgent:[{family:'Googlebot',category:'Search Engine Crawler',requests:80},
+      {family:'No recognised name',category:'Search Engine Crawler',requests:20},
+      {family:'GPTBot',category:'AI Crawler',requests:40},
+      {family:'Googlebot',category:'Unclassified',requests:20}]}
+  });
+  return copy;
+}
+test('Verified categories respect name filters. Site errors and security events follow only dates',()=>{
+  const data=read(observed());
+  const all=select(data);
+  assert.equal(all.total,220);
+  assert.equal(all.verification.total,180);
+  assert.equal(all.verification.unclassified,1100);
+  assert.equal(all.verification.partial,1);
+  assert.equal(all.verification.sampled,true);
+  assert.equal(all.firewall.total,70);
+  assert.equal(all.responses.withheld,1);
+  assert.equal(all.responses.total,80);
+  assert.equal(all.peakCategory.unclassified,20);
+  assert.deepEqual(all.peakCategory.items, [['Search Engine Crawler',80]]);
+  const subset=select(data,['GPTBot']);
+  assert.equal(subset.verification.total,40);
+  assert.equal(subset.verification.unclassified,null);
+  assert.deepEqual(subset.firewall,all.firewall);
+  assert.deepEqual(subset.responses,all.responses);
+  const unnamed=select(data,['No recognised name']);
+  assert.ok(data.labels.includes('No recognised name'));
+  assert.equal(unnamed.total,null);
+  assert.equal(unnamed.verification.total,20);
+  const blank=select(data,[],'2026-12-28');
+  assert.equal(blank.total,null);
+  assert.equal(blank.verification.total,40);
+  assert.equal(blank.firewall.total,0);
+  assert.equal(blank.responses.total,null);
+  assert.equal(blank.responses.days,1);
+  assert.equal(select(data,[],'2026-12-25').responses.days,0);
+});
+test('Reject unsafe categories, event groups and counts',()=>{
+  for(const [section,property,bad] of [
+    ['verification','categories',[{category:'AI Search',requests:9}]],
+    ['verification','byAgent',[{family:'x/y',category:'AI Search',requests:12}]],
+    ['responses','events',85],['firewall','events',1],['responses','kinds',[{kind:'<script>',events:80}]]]){
+    const copy=observed();
+    copy.days[2][section][property]=bad;
+    assert.throws(()=>read(copy));
+  }
+});

@@ -94,6 +94,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.goto(base+'/index.html#crawlers')
         expect(page.locator('#request-status')).to_contain_text('27 Dec 2026')
         expect(page.locator('#request-filters')).to_be_hidden()
+        expect(page.locator('#request-signals')).to_contain_text('Security events')
+        expect(page.locator('#request-signals')).to_contain_text('Verified bot categories')
+        expect(page.locator('#request-signals')).to_contain_text('HTTP errors')
         status=page.locator('#crawl-status')
         expect(status).to_contain_text('Waiting for the first daily figures')
         expect(status).to_contain_text('26 Dec 2026')
@@ -131,13 +134,38 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.route('**/data/archive.json', lambda r:r.fulfill(json=sample))
         http_data={'start':'2026-12-25','through':'2026-12-27','names':{'test':'Test Tool'},'days':[
             dict(day='2026-12-25',sampled=False,partial=True,bots=[
+                dict(family='ShapBot',requests=10,tools=[],large=None,missing=None),
                 dict(family='Googlebot',requests=90,tools=[],large=None,missing=60),
-                dict(family='GPTBot',requests=100,tools=[dict(tool='test',requests=50)],large=10,missing=20)]),
+                dict(family='GPTBot',requests=100,tools=[dict(tool='test',requests=50)],large=10,missing=20)],
+                verification=dict(partial=True,sampled=True,
+                    categories=[dict(category='Search Engine Crawler',requests=90),
+                                dict(category='AI Crawler',requests=80),dict(category='Unclassified',requests=1200)],
+                    byAgent=[dict(family='Googlebot',category='Search Engine Crawler',requests=90),
+                             dict(family='GPTBot',category='AI Crawler',requests=80),
+                             dict(family='ShapBot',category='Unclassified',requests=10)]),
+                firewall=dict(partial=True,sampled=True,events=75,kinds=[
+                    dict(kind='Browser Integrity Check',events=50),dict(kind='Bot protection',events=25)]),
+                responses=dict(partial=True,sampled=False,events=100,kinds=[
+                    dict(kind='config',events=70),dict(kind='server',events=30)])),
             dict(day='2026-12-27',sampled=True,partial=False,bots=[
-                dict(family='OAI-SearchBot',requests=200,tools=[dict(tool='test',requests=80)],large=10,missing=None)])]}
+                dict(family='OAI-SearchBot',requests=200,tools=[dict(tool='test',requests=80)],large=10,missing=None)],
+                firewall=dict(partial=False,sampled=True,events=0,kinds=[]),
+                responses=dict(partial=False,sampled=True,events=None,kinds=[]))]}
         page.route('**/data/requests.json',lambda r:r.fulfill(json=http_data))
         page.goto(base+'/#requests')
-        expect(page.locator('#request-summary')).to_contain_text('390')
+        expect(page.locator('#request-summary')).to_contain_text('400')
+        expect(page.locator('#category-data b').first).to_have_text('170')
+        expect(page.locator('#category-data')).to_contain_text('1,200 without a category')
+        expect(page.locator('#response-data')).to_contain_text('Configuration or credentials')
+        expect(page.locator('#firewall-data')).to_contain_text('Browser Integrity Check')
+        expect(page.locator('#firewall-data')).to_contain_text('May be sampled')
+        expect(page.locator('#http-category')).to_contain_text('Search Engine Crawler')
+        page.click('#shapbot summary')
+        page.click('#show-shapbot')
+        expect(page.locator('#request-name')).to_have_value('ShapBot')
+        expect(page.locator('#category-data')).to_contain_text('10 without a category')
+        page.click('#shapbot summary')
+        page.click('#request-clear')
         expect(page.locator('#http-example')).to_contain_text('60 of 90 requests using the name Googlebot')
         expect(page.locator('#request-status')).to_contain_text('1 day missing')
         expect(page.locator('#request-status')).to_contain_text('sampled traffic')
@@ -145,10 +173,15 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.click('#request-peak')
         expect(page.locator('#request-day')).to_have_value('2026-12-25')
         expect(page.locator('#request-name')).to_have_value('Googlebot')
+        expect(page.locator('#category-data b').first).to_have_text('90')
+        expect(page.locator('#category-data')).not_to_contain_text('AI Crawler')
         expect(page.locator('#request-peak')).to_be_hidden()
         page.click('#request-clear')
         page.select_option('#request-name','OpenAI')
         expect(page.locator('#request-summary')).to_contain_text('300')
+        expect(page.locator('#category-data b').first).to_have_text('80')
+        expect(page.locator('#request-scope')).to_contain_text('OpenAI')
+        expect(page.locator('#firewall-data b').first).to_have_text('75')
         expect(page.locator('#http-example')).to_contain_text('20.0%')
         expect(page.locator('#request-labels')).not_to_contain_text('Googlebot')
         expect(page.locator('#request-tools a')).to_have_attribute('href','https://coolcode.ca/test/')
@@ -159,9 +192,14 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.locator('#request-dates button').first.click()
         expect(page.locator('#request-day')).to_have_value('2026-12-27')
         expect(page.locator('#request-tools')).to_contain_text('80 requests')
+        expect(page.locator('#category-data')).to_contain_text('No coverage')
+        expect(page.locator('#firewall-data b').first).to_have_text('0')
+        expect(page.locator('#response-data b').first).to_have_text('—')
         expect(page.locator('#http-finding')).to_be_hidden()
         page.select_option('#request-name','Googlebot')
         expect(page.locator('#request-status')).to_contain_text('No public figures')
+        expect(page.locator('#request-summary')).to_be_hidden()
+        expect(page.locator('#firewall-data')).to_be_visible()
         expect(page.locator('#request-csv')).to_be_disabled()
         page.click('#request-clear')
         page.locator('#request-labels button').first.click()

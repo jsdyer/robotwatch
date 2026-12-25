@@ -34,6 +34,15 @@ class TestRequestHistory(unittest.TestCase):
         self.day['bots']=[]
         self.assertEqual(self.ingest(updated)['days'],updated['days']+[self.day])
 
+    def test_incomplete_name_retry_can_supply_a_missing_security_day(self):
+        self.day['partial']=False
+        saved=self.ingest()
+        self.day.update(partial=True,bots=[],firewall=dict(partial=False,sampled=True,events=0,kinds=[]))
+        result=self.ingest(saved)['days'][0]
+        self.assertEqual(result['bots'],saved['days'][0]['bots'])
+        self.assertFalse(result['partial'])
+        self.assertEqual(result['firewall'],self.day['firewall'])
+
     def test_no_raw_fields_small_groups_unreleased_duplicates_or_unknown_tools(self):
         for invalid in [dict(ip='x'),dict(family='Arbitrary Name'),dict(requests=True),dict(large=5),dict(missing=8),
                         dict(tools=[dict(tool='missing',requests=30)]),
@@ -73,3 +82,51 @@ class TestRequestHistory(unittest.TestCase):
         self.assertEqual(bot['tools'],[])
         self.row.update(family='ChatGPT-User',tools=[dict(tool='new-tool',requests=40)])
         self.assertEqual(self.ingest()['names'],{})
+
+    def add_signals(self):
+        self.day['verification']=dict(partial=False,sampled=True,
+            categories=[dict(category='AI Crawler',requests=150),dict(category='Unclassified',requests=45)],
+            byAgent=[dict(category='AI Crawler',family='GPTBot',requests=120),
+                     dict(category='AI Crawler',family='No recognised name',requests=20)])
+        self.day['responses']=dict(partial=False,sampled=False,events=100,kinds=[dict(kind='config',events=90)])
+        self.day['firewall']=dict(partial=True,sampled=True,events=10,
+                                  kinds=[dict(kind='Browser Integrity Check',events=10)])
+
+    def test_independent_group_corrections_and_older_imports(self):
+        older=self.ingest()
+        self.add_signals()
+        saved=self.ingest(older)
+        self.assertEqual(saved['days'][0],self.day)
+        self.assertEqual(self.ingest(saved),saved)
+        self.day.pop('verification')
+        self.day['responses']=dict(partial=True,sampled=True,events=None,kinds=[])
+        self.day['firewall']=dict(partial=False,sampled=True,events=0,kinds=[])
+        updated=self.ingest(saved)
+        for key in ['verification','responses']:
+            self.assertEqual(updated['days'][0][key],saved['days'][0][key])
+        self.assertEqual(updated['days'][0]['firewall']['events'],0)
+        self.day['day']=self.data['through']='2027-01-02'
+        self.day['bots']=[]
+        self.assertEqual(self.ingest(updated)['days'],updated['days']+[self.day])
+
+    def test_reject_new_small_counts_tiny_remainders_unknown_fields_and_free_text(self):
+        self.add_signals()
+        for field,invalid in [
+                ('verification',dict(categories=[dict(category='Unknown from request',requests=500)])),
+                ('verification',dict(categories=[dict(category='AI Crawler',requests=148)])),
+                ('verification',dict(categories=[dict(category='AI Crawler',requests=90)])),
+                ('verification',dict(byAgent=[dict(family='Arbitrary',category='AI Crawler',requests=20)])),
+                ('verification',dict(byAgent=[dict(family='GPTBot',category='AI Crawler',requests=9)])),
+                ('verification',dict(byAgent=[dict(family='GPTBot',category='AI Crawler',requests=20)]*2)),
+                ('verification',dict(byAgent=[dict(family='No recognised name',category='Unclassified',requests=30)])),
+                ('responses',dict(kinds=[dict(kind='config',events=96)])),
+                ('responses',dict(kinds=[dict(kind='config',events=40,path='private')])),
+                ('responses',dict(events=8,kinds=[])),('responses',dict(events=True,kinds=[])),
+                ('responses',dict(kinds=[dict(kind='request name',events=20)])),
+                ('firewall',dict(kinds=[dict(kind='config',events=10)])),
+                ('firewall',dict(sampled=False)),('firewall',dict(ip='private')),
+                ('firewall',dict(events=None)),('firewall',dict(kinds=[dict(kind='Rate limiting',events=3)]))]:
+            with self.subTest(field=field,invalid=invalid):
+                copy=deepcopy(self.data)
+                copy['days'][0][field].update(invalid)
+                with self.assertRaises(ValueError):merge(self.empty,copy,self.latest,self.names)

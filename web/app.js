@@ -633,6 +633,43 @@ function crawlerActivity(){
   };
   draw();
 }
+const responseLabels={
+  malformed:'Malformed path',repository:'Code repository',config:'Configuration or credentials',
+  discovery:'Sitemap or discovery file',hidden:'Other hidden file',backup:'Backup or export',
+  cms:'Publishing platform',admin:'Sign-in or admin',api:'API',script:'Server script',
+  asset:'Page asset',data:'Data or document',page:'Other page',
+};
+function signalList(id,scope,unit,days){
+  const root=$(id);
+  root.replaceChildren();
+  if(!scope.days){
+    root.append(el('p','No coverage for these dates.','signal-note'));
+    return;
+  }
+  const security=id==='firewall-data',category=id==='category-data';
+  const headline=el('p',null,'signal-count');
+  headline.append(el('b',n(scope.total)),el('span',unit));
+  root.append(headline);
+  if(scope.unclassified!==null)root.append(el('p',n(scope.unclassified)+' without a category.','quiet'));
+  if(scope.items.length){
+    const list=el('div',null,'crawl-list');
+    for(const [kind,value] of scope.items){
+      const name=id==='response-data'?({server:'5xx · Server errors',client:'Other 4xx',other:'Other errors'}[kind]||
+        '404 · '+responseLabels[kind]):kind;
+      const row=el('div'),line=el('div',null,'flex');
+      line.append(el('span',name),el('b',n(value)));
+      row.append(line,track(value,scope.items[0][1]));
+      list.append(row);
+    }
+    root.append(list);
+  }
+  const info=[n(scope.days)+' of '+n(days)+(days===1?' day':' days')+' covered'];
+  if(scope.partial)info.push(n(scope.partial)+' partial');
+  if(scope.sampled)info.push(security?'May be sampled':'Includes estimates');
+  if(scope.withheld)info.push('Some daily totals withheld');
+  if(scope.total===null&&!scope.withheld)info.push(category?'No published category for this selection':'No published count');
+  root.append(el('p',info.join(' · '),'signal-note'));
+}
 function requestActivity(source){
   const model=robotWatchRequests,data=model.read(source);
   const who=$('request-name'),when=$('request-day'),status=$('request-status');
@@ -641,7 +678,7 @@ function requestActivity(source){
     status.replaceChildren(el('strong',late?'The first release is delayed':'Waiting for the first public day'),
       el('p','Collection began on '+pretty(data.first)+' UTC. The earliest release date is '+pretty(data.release)+
         ' UTC. We wait at least 24 hours after each day closes. Each name needs ten requests in a single day.'),
-      el('p','Look here for requests that returned 404, checks on large datasets and the tools each crawler asked for.'));
+      el('p','The charts below will fill in as days are released. A missing figure does not mean zero.'));
     return;
   }
   const groups=robotWatchCrawlers.groups;
@@ -651,6 +688,8 @@ function requestActivity(source){
   for(const label of data.labels)who.add(new Option(label,label));
   for(const {day} of data.days)when.add(new Option(pretty(day),day));
   show('request-filters',true);
+  show('show-shapbot',data.labels.includes('ShapBot'));
+  $('show-shapbot').onclick=()=>{who.value='ShapBot';when.value='all';draw();who.focus();};
   who.disabled=!data.labels.length;
   let view;
   const dayCount=x=>n(x)+(x===1?' day':' days');
@@ -691,22 +730,28 @@ function requestActivity(source){
     if(view.partial)notes.push(dayCount(view.partial)+' with partial coverage.');
     if(view.gaps)notes.push(dayCount(view.gaps)+' missing from the archive.');
     if(notes.length)status.append(el('p',notes.join(' ')));
+    const span=view.daily.length+view.gaps;
+    text('request-scope',labels.length?who.selectedOptions[0].text:'All site traffic');
+    signalList('category-data',view.verification,'requests with a published category',span);
+    signalList('response-data',view.responses,'published error responses',span);
+    signalList('firewall-data',view.firewall,'published events',span);
     $('request-csv').disabled=!valid;
     show('request-results',valid);
+    show('request-summary',valid);
+    show('http-finding',!!view.peak);
     if(!valid){
-      status.append(el('p','No public figures for this selection. A name needs at least ten requests on one UTC day. Smaller groups stay private.'));
+      status.append(el('p','No public figures in the name chart for this selection. A name needs at least ten requests on one UTC day. The Cloudflare summaries below have separate coverage.'));
       return;
     }
     const summary=$('request-summary');
     summary.replaceChildren();
-    for(const [value,unit] of [[view.total,'Published requests'],[view.active,'Days with a count'],
+    for(const [value,unit] of [[view.total,'Requests under published names'],[view.active,'Days with a count'],
       [view.missing,'Published 404 responses'],[view.large,'Published requests for watched files']]){
       const cell=el('div');
       cell.append(el('b',n(value)),el('span',unit));summary.append(cell);
     }
     status.append(el('p','Each name needs ten requests in a UTC day. A dash means no published count. Watched files include smaller copies of large datasets.'));
     const peak=view.peak;
-    show('http-finding',!!peak);
     if(peak){
       show('request-peak',when.value!==peak.day||who.value!==peak.family);
       $('request-peak').onclick=()=>{who.value=peak.family;when.value=peak.day;draw();who.focus();};
@@ -714,6 +759,15 @@ function requestActivity(source){
       text('http-example','On '+pretty(peak.day)+' UTC, '+n(peak.missing)+' of '+n(peak.requests)+
         ' requests using the name '+peak.family+' returned “404 Not Found”'+(qualifier?' ('+qualifier+')':'')+
         '. That’s '+pct(peak.missing,peak.requests)+' for that name on that day.');
+      const top=view.peakCategory.items[0],untagged=view.peakCategory.unclassified;
+      show('http-category',!!top||!!untagged);
+      if(top||untagged){
+        const tags=top?n(top[1])+' requests carrying that name in “'+top[0]+'”':
+          n(untagged)+' requests carrying that name without a verified category';
+        const limits=[view.peakCategory.sampled?'estimate':'',view.peakCategory.partial?'partial day':''].filter(Boolean);
+        text('http-category','Cloudflare’s separate tally for that day shows '+tags+
+          (limits.length?' ('+limits.join(', ')+')':'')+'. We can’t tell which of those returned 404.');
+      }
     }
     list('request-labels',view.families,who);
     list('request-dates',view.daily,when);

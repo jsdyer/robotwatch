@@ -162,24 +162,50 @@
 <p class="eyebrow">Everyday crawlers · HTTP requests</p>
 <div class="section-head"><h2 id="requests-title">What did the robots ask for?</h2>
 <a href="#crawlers">Compare browser reports ↑</a></div>
-<p class="intro">A crawler can ask for a page, a map and a data file. That makes <b>three requests</b>, even if it never runs the page’s code. Cloudflare can see all three. Names are self-reported. This panel does not verify them against the operators’ network lists.</p>
+<p class="intro">A crawler can ask for a page, a map and a data file. That makes <b>three requests</b>, even if it never runs the page’s code. Cloudflare can see all three. The browser counter might see none.</p>
 <div class="box paper crawl-panel">
+<details id="shapbot"><summary>What is ShapBot? Why so many requests?</summary>
+<p><a href="https://parallel.ai/parallel-web-systems-bots" rel="noreferrer">Parallel describes ShapBot</a> as the crawler that builds and refreshes its search index. One run can follow thousands of links. Each dead end still counts as a request, even when nobody opened a working tool.</p>
+<p>Compare the 404s with the requests under that name. Anyone can send “ShapBot” in a user agent. Parallel publishes addresses and signs requests, but this archive does not check those signatures or addresses. Request volume alone can’t tell us the operator’s intent.</p>
+<button id="show-shapbot" hidden>Explore ShapBot requests</button>
+</details>
 <div id="request-filters" class="crawl-filters" hidden>
-<label>Company or declared name<select id="request-name" aria-controls="request-status request-results"><option value="all">All published names</option></select></label>
-<label>UTC period<select id="request-day" aria-controls="request-status request-results"><option value="all">All published dates</option><option value="7">Latest 7 calendar days</option><option value="30">Latest 30 calendar days</option></select></label>
+<label>Company or declared name<select id="request-name" aria-controls="request-status request-results request-summary request-verification"><option value="all">All published names</option></select></label>
+<label>UTC period<select id="request-day" aria-controls="request-status request-results request-summary request-signals"><option value="all">All published dates</option><option value="7">Latest 7 calendar days</option><option value="30">Latest 30 calendar days</option></select></label>
 <button id="request-clear">Reset</button>
-<button id="request-csv" disabled>Download request CSV</button>
+<button id="request-csv" disabled>CSV by name</button>
 </div>
 <div id="request-status" role="status" aria-atomic="true">Reading published HTTP requests…</div>
-<div id="request-results" hidden>
-<div class="crawl-summary" id="request-summary"></div>
+<div class="crawl-summary" id="request-summary" hidden></div>
 <aside id="http-finding" class="clue" hidden aria-labelledby="http-finding-title">
 <h3 id="http-finding-title">Which name drew the most 404s in one day?</h3>
 <p id="http-example"></p>
+<p id="http-category" hidden></p>
 <p>A crawler can follow hundreds of outdated links without reaching a working tool. A 404 means the server couldn’t find a page or file. It doesn’t tell us why the crawler asked for it.</p>
 <button id="request-peak">Inspect this name and day</button>
 </aside>
-<p id="request-key" class="quiet">Bar length shows total requests in each list. <b>Orange</b> marks published 404s within each bar. Some 404 counts stay private.</p>
+<div id="request-signals">
+<div id="request-verification">
+<p class="eyebrow" id="request-scope">All site traffic</p>
+<h3>Verified bot categories</h3>
+<p class="quiet">The user agent gives a name. <a href="https://developers.cloudflare.com/bots/concepts/bot/verified-bots/" rel="noreferrer">Cloudflare’s category</a> describes what a recognised bot does. It can’t confirm who sent a particular request. Untagged traffic can include both people and bots.</p>
+<div id="category-data"></div>
+</div>
+<div>
+<p class="eyebrow">Whole site · date filter only</p>
+<h3>HTTP errors</h3>
+<p class="quiet">Any 404 counts, even for a path we’ve never seen. We group missing pages and files by the kind of address requested. Other 4xx and server errors appear separately.</p>
+<div id="response-data"></div>
+</div>
+<div>
+<p class="eyebrow">Whole site · date filter only</p>
+<h3>Security events</h3>
+<p class="quiet"><a href="https://developers.cloudflare.com/waf/analytics/security-events/" rel="noreferrer">Cloudflare’s event log</a> can record several events for one request. A match needn’t mean a block or an attack. Reading the log changes no rules.</p>
+<div id="firewall-data"></div>
+</div>
+</div>
+<div id="request-results" hidden>
+<p id="request-key" class="quiet">In the name and date lists below, <b>orange</b> marks published 404s within each request bar. Some 404 counts stay private.</p>
 <div class="crawl-pair">
 <div><h3>Which names appeared?</h3><p class="quiet">Choose a name to explore its requests.</p>
 <div id="request-labels" class="crawl-list"></div></div>
@@ -193,6 +219,7 @@
 <p>A crawler can ask for just the file’s size or modification date with a <code>HEAD</code> request. The reply carries no file contents. A <code>GET</code> can also return only part of a file or an error. We count each request, including checks for <a href="https://github.com/jsdyer/jsdyer.github.io/blob/main/services/cloudflare-edge/generate_inventory.py" rel="noreferrer">selected large datasets and their smaller copies</a>.</p>
 <p>A request for a missing file can appear under watched files, tools and 404 responses. The overall count already includes that request once. One page can make many requests, so subtracting browser views cannot tell us how often JavaScript was skipped.</p>
 <p>We group requests by the crawler name in the user agent and wait at least 24 hours after a UTC day ends before publishing. Sampled days contain estimates. Partial days have incomplete coverage. We publish a breakdown only for zero or at least ten requests per name in a UTC day. We may withhold larger counts too. A dash means no published count.</p>
+<p>With all names selected, categories cover the whole site, including bots whose names we don’t recognise. Choose a name to see only its published categories. The date filter applies to all three Cloudflare summaries. They can have different sampling and coverage, so don’t add them to the declared request counts or use them to calculate a verification rate. The CSV covers the name counts. The daily JSON includes the separate summaries.</p>
 </details>
 <p class="small quiet">Source · <a href="./data/requests.json">CoolCode’s daily Cloudflare summaries</a> · <a href="https://github.com/jsdyer/robotwatch/blob/main/scripts/request_history.py" rel="noreferrer">Archive checks</a></p>
 </div>
