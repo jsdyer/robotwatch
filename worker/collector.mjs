@@ -10,6 +10,9 @@ const allowedFamilies=new Set(['Googlebot','Other Google','Bingbot','Other Bing'
  'Applebot','Bytespider','Meta','Common Crawl','Internet Archive','DuckDuckGo','Other search','SEO crawlers',
  'Link previews','Other crawler','Headless browser','Script','WebDriver','Unnamed verified bot']);
 const browsers=new Set(['Headless','Edge','Opera','Samsung Internet','Firefox','Chrome','Safari','Other','Unknown']);
+// A family can be eligible even if no usable list was available at the time.
+const networkFamilies=new Set(['Googlebot','Other Google','Bingbot','OAI-SearchBot','GPTBot','ChatGPT-User',
+ 'PerplexityBot','Perplexity-User','Common Crawl','Applebot','DuckDuckGo','Amazonbot','ClaudeBot','Claude-SearchBot','Claude-User']);
 export function health(probes) {
  if(!probes.length)return null;
  const ok=probes.filter(p=>p.status>=200&&p.status<300).map(p=>p.ms).sort((a,b)=>a-b);
@@ -110,9 +113,59 @@ function caseAgents(minutes,details) {
  }
  return visible;
 }
+
+// This test is deliberately independent of a verified-bot verdict. Check
+// each minute against the *same* declared family, including verified rows.
+function networkCounts({agent,expected,checks}){
+ const result={match:0,outside:0};
+ const seen=new Set();
+ for(const {t,status,views} of checks){
+  const key=t+'-'+status;
+  if(!expected.has(t)||seen.has(key)||!['match','outside'].includes(status)||
+     !Number.isSafeInteger(views)||views<=0)return null;
+  seen.add(key);
+  expected.set(t,expected.get(t)-views);
+  result[status]+=views;
+ }
+ if([...expected.values()].some(n=>n!==0)||result.match+result.outside!==agent.views)return null;
+ // Publishing only the larger side would still disclose the remainder.
+ if(Object.values(result).some(n=>n>0&&n<settings.minimum))return null;
+ return result;
+}
+async function addNetworkChecks(db,candidates,uncertain){
+ const targets=[],ranges=[];
+ for(const {item,minutes,visible,details} of candidates){
+  for(const agent of visible){
+   if(!networkFamilies.has(agent.family)||uncertain.has(agent.family))continue;
+   const expected=new Map();
+   for(const {t,reason,views} of details){
+    if(reason.replace(/^Verified bot · /,'')===agent.family)expected.set(t,(expected.get(t)||0)+views);
+   }
+   targets.push({agent,expected,checks:[]});
+   ranges.push([item.tool,minutes[0].t,minutes.at(-1).t,agent.family]);
+  }
+ }
+ if(!targets.length)return;
+ let rows;
+ try{
+  rows=await query(db,`SELECT w.key AS idx, c.minute AS t, c.status, c.views
+   FROM json_each(?) AS w CROSS JOIN crawler_minutes AS c
+   WHERE c.minute BETWEEN json_extract(w.value,'$[1]') AND json_extract(w.value,'$[2]')
+    AND c.tool=json_extract(w.value,'$[0]') AND c.family=json_extract(w.value,'$[3]')`,JSON.stringify(ranges));
+ }catch(error){
+  // Older counter deployments have no table. Retry real storage failures.
+  if(/no such table: (?:main\.)?crawler_minutes\b/i.test(error.message))return;
+  throw error;
+ }
+ for(const row of rows)targets[row.idx].checks.push(row);
+ for(const target of targets){
+  const network=networkCounts(target);
+  if(network)target.agent.network=network;
+ }
+}
 async function addAgents(db,candidates,bots){
  if(!candidates.length)return;
- // One indexed range per case. The archive never receives network, browser
+ // One indexed range per case. The archive never receives ASN, browser
  // version, navigation, or individual minute fields from this query.
  const ranges=candidates.map(({item,minutes})=>[item.tool,minutes[0].t,minutes.at(-1).t]);
  const rows=await query(db,`SELECT w.key AS idx, d.minute AS t, d.reason, d.browser, SUM(d.views) AS views
@@ -123,6 +176,7 @@ async function addAgents(db,candidates,bots){
  for(const r of rows)candidates[r.idx].details.push(r);
  for(const c of candidates)c.visible=caseAgents(c.minutes,c.details);
  // Protect small differences against the independent all-tool daily list too.
+ const uncertain=new Set();
  for(const bot of bots){
   let remainder=bot.views, smallest;
   for(const c of candidates){
@@ -133,7 +187,12 @@ async function addAgents(db,candidates,bots){
   }
   if(smallest&&remainder>0&&remainder<settings.minimum)
    smallest.c.visible=smallest.c.visible.filter(r=>r!==smallest.row);
+  // A daily counter can miss loads. Avoid exposing new subdivisions
+  // against a published day smaller than the sum of visible cases.
+  if(remainder<0)uncertain.add(bot.family);
  }
+ // Only families still visible after *all* suppression can carry a check.
+ await addNetworkChecks(db,candidates,uncertain);
  for(const {item,visible} of candidates)if(visible.length)item.agents=visible;
 }
 export async function snapshot(env,begin,end,names) {

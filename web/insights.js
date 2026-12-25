@@ -41,6 +41,8 @@ function robotWatchClue(row, cases) {
   };
 }
 
+const robotWatchNetworkFamilies = new Set(['Googlebot','Other Google','Bingbot','OAI-SearchBot','GPTBot','ChatGPT-User',
+  'PerplexityBot','Perplexity-User','Common Crawl','Applebot','DuckDuckGo','Amazonbot','ClaudeBot','Claude-SearchBot','Claude-User']);
 function robotWatchAgents(row) {
   // The archive validator enforces the full list of recognised names and thresholds.
   if (row.kind!=='direct' || row.checked!==row.views || !Array.isArray(row.agents) || !row.agents.length) return null;
@@ -54,7 +56,14 @@ function robotWatchAgents(row) {
     const signal=!browsers.has(item.family);
     if (signal) flagged-=item.views;
     else unflagged-=item.views;
-    rows.push({family:item.family, views:item.views, signal});
+    const agent={family:item.family, views:item.views, signal};
+    const check=item.network;
+    if (robotWatchNetworkFamilies.has(item.family) && check && Object.keys(check).length===2 &&
+        [check.match,check.outside].every(v=>Number.isSafeInteger(v)&&(v===0||v>=10)) &&
+        check.match+check.outside===item.views) {
+      agent.network={match:check.match, outside:check.outside};
+    }
+    rows.push(agent);
   }
   if (![flagged,unflagged].every(v=>v===0||v>=10)) return null;
   rows.sort((a,b)=>b.views-a.views||a.family.localeCompare(b.family));

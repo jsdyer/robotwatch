@@ -68,8 +68,59 @@ function userAgents(){
  function daily(family,n){
   REPORTS.conn.prepare("INSERT INTO bot_days VALUES('2026-12-27',?,?)").run(family,n);
  }
- return {count,info,daily,read:()=>snapshot({REPORTS,ARCHIVE},start,start+60,new Map([['shown','Shown']]))};
+ function checks(rows){
+  REPORTS.conn.exec('CREATE TABLE crawler_minutes(minute,tool,family,status,views)');
+  const insert=REPORTS.conn.prepare("INSERT INTO crawler_minutes VALUES(?,?,?,?,?)");
+  for(const [t,status,views,family='Googlebot',tool='shown'] of rows)insert.run(start+t,tool,family,status,views);
+ }
+ return {count,info,daily,checks,read:()=>snapshot({REPORTS,ARCHIVE},start,start+60,new Map([['shown','Shown']]))};
 }
+test('network checks reconcile by case, minute and family after privacy suppression',async()=>{
+ const {count,info,checks,daily,read}=userAgents();
+ count(0,70,0);count(2,50,0);count(12,100,0);
+ info(0,'Verified bot · Googlebot','Chrome',20);info(0,'Googlebot','Other',20);
+ info(0,'Bingbot','Other',30);info(2,'Googlebot','Other',20);info(2,'Bingbot','Other',30);
+ info(12,'Googlebot','Other',100);
+ checks([[2,'match',20],[2,'outside',30,'Bingbot'],[0,'outside',10],[0,'match',30],[0,'outside',30,'Bingbot'],
+   [0,'match',999,'Googlebot','hidden'],[8,'match',30],[12,'match',100]]);
+ const before=await read();
+ assert.deepEqual(before.cases.map(c=>c.agents),[
+   [{family:'Bingbot',views:60,network:{match:0,outside:60}},{family:'Googlebot',views:60,network:{match:50,outside:10}}],
+   [{family:'Googlebot',views:100,network:{match:100,outside:0}}]
+ ]);
+ daily('Googlebot',161);
+ const after=await read();
+ assert.deepEqual(after.cases[0].agents,[before.cases[0].agents[0]]);
+ assert.doesNotMatch(JSON.stringify(after),/60001|hidden|999|Verified bot|"minute":|"status":/);
+});
+test('withhold the entire network split on either small side or incomplete or uncertain checks',async()=>{
+ for(const rows of [[],[[0,'match',60]],[[0,'match',59],[2,'match',41]],[[0,'match',60],[1,'match',40]],
+   [[0,'match',60],[2,'match',31],[2,'outside',9]],[[0,'outside',60],[2,'outside',39],[2,'match',1]],
+   [[0,'match',30],[0,'match',30],[2,'match',40]],[[0,'match',60],[2,'outside',40,'Bingbot']],
+   [[0,'match',60],[2,'unknown status',40]],[[0,'match',60],[2,'unsupported',40]],
+   [[0,'match',60],[2,'unavailable',40]],[[0,'match',60],[2,'outside',40],[2,'match',0]]]){
+  const {count,info,checks,read}=userAgents();
+  count(0,60,0);count(2,40,0);
+  info(0,'Googlebot','Other',60);info(2,'Googlebot','Other',40);
+  checks(rows);
+  assert.deepEqual((await read()).cases[0].agents,[{family:'Googlebot',views:100}],JSON.stringify(rows));
+ }
+});
+test('a missing table or unsupported family never creates a network result',async()=>{
+ const {count,info,checks,read}=userAgents();
+ count(0,100,0);info(0,'Script','Other',50);info(0,'Googlebot','Other',50);
+ const before=await read();
+ checks([[0,'match',50,'Script']]);
+ assert.deepEqual((await read()).cases,before.cases);
+ assert.deepEqual(before.cases[0].agents,[{family:'Googlebot',views:50},{family:'Script',views:50}]);
+});
+test('an incomplete daily total blocks new splits without changing published labels',async()=>{
+ const {count,info,checks,daily,read}=userAgents();
+ count(0,100,0);info(0,'Googlebot','Other',100);
+ checks([[0,'match',90],[0,'outside',10]]);
+ daily('Googlebot',99);
+ assert.deepEqual((await read()).cases[0].agents,[{family:'Googlebot',views:100}]);
+});
 test('eligible bursts use only their own tool and minutes, one fixed label per view',async()=>{
  const {count,info,daily,read}=userAgents();
  count(0,75,35);count(2,55,20);count(12,100,0);

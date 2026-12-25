@@ -33,3 +33,13 @@ test('agent shares require complete cases and protect both screening groups',()=
     assert.equal(robotWatchAgents({...r,...update}),null);
   }
 });
+
+test('the replay never infers a network result from a name or incomplete split',()=>{
+  const checked=(network,family='GPTBot')=>robotWatchAgents({kind:'direct', checked:100,views:100,flags:100,
+    agents:[{family,views:100,network}]}).rows[0].network;
+  const valid={match:10,outside:90};
+  assert.deepEqual(checked(valid),valid);
+  assert.equal(checked(valid,'WebDriver'),undefined);
+  for(const check of [undefined,{match:100},{match:11,outside:80},{match:98,outside:2},
+    {...valid,unavailable:0},{match:0,outside:'100'}])assert.equal(checked(check),undefined);
+});

@@ -66,6 +66,25 @@ def software(case):
             ' Software can imitate a browser name, so these labels cannot establish who visited.</p>')
 
 
+def network_checks(case):
+    """Use only complete counts attached to the published software names."""
+    rows = [row for row in case.get('agents', []) if 'network' in row]
+    if not rows:
+        return ('<p>No network check was published for this case. The first five cases predate the check '
+                'and the archive has no addresses to check later. A missing list, incomplete checks or '
+                'small groups can also leave a case without results.</p>')
+    items = []
+    for row in rows:
+        check = row['network']
+        items.append(f'<li><b>{escape(row["family"])}</b> · {check["match"]:,} of {row["views"]:,} views '
+                     f'came from networks on the list ({100*check["match"]/row["views"]:.1f}%). '
+                     f'{check["outside"]:,} came from outside it.</li>')
+    return ('<p>For these names, CoolCode compared the source of each report with the networks '
+            'published for the named crawler.</p><ul>' + ''.join(items) + '</ul>'
+            '<p>A match supports the claim but cannot prove who sent a request or why. A network '
+            'outside the list doesn’t prove a fake name. Lists can change.</p>')
+
+
 def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime
@@ -129,7 +148,8 @@ def build(root=ROOT):
 <p>Blocks can extend outside the case. Counts below ten are omitted. Unavailable blocks are also omitted.</p>
 <h2>Evidence</h2><p>{evidence}</p><p>{reach}</p>
 <h2>User agents in this burst</h2>{software(case)}
-<p><a href="../../#agent-method">How we read software labels</a> · <a href="../../#quiz">Try the bot quiz</a></p>
+<h2>Did the network fit the crawler’s name?</h2>{network_checks(case)}
+<p><a href="../../#agent-method">How we check names and networks</a> · <a href="../../#quiz">Try the bot quiz</a></p>
 <h2>Service impact</h2><p>{impact} A burst alone cannot establish intent or an outage.</p>
 <p>Source · <a href="../../data/archive.json">CoolCode archive</a> · <a href="../../#method">Methods</a> · <a href="/report/?tool=robotwatch">Corrections</a></p>
 <p>By Jeffrey Dyer · <a href="/">CoolCode.ca</a></p></main></body></html>"""

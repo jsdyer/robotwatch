@@ -130,6 +130,35 @@ $('compare').onchange=()=>{
   other=cases.find(r=>r.id===$('compare').value)||null;
   comparison();
 };
+const hasNetwork = r => robotWatchAgents(r)?.rows.some(a=>a.network);
+function networkClues(report){
+  const list=$('network-rows');
+  list.replaceChildren();
+  const checked=report?.rows.filter(a=>a.network)||[];
+  show('network-jump',!local && checked.length>0);
+  show('network-limits',checked.length>0);
+  if(!checked.length){
+    text('network-note',report
+      ? 'No check to show. Older bursts can predate the check. Some names have no supported list. Incomplete checks and small groups also stay out of the archive.'
+      : 'No check to show. The first five cases came before network checks began. We can’t reconstruct them because Robot Watch keeps no addresses.');
+    return;
+  }
+  text('network-note','CoolCode compared the source of each report with the network list published for the named crawler. Each bar covers only views carrying that name.');
+  for(const {family,views,network} of checked){
+    const row=el('div',null,'row');
+    const head=el('div',null,'flex');
+    head.append(el('strong',family),el('span',n(views)+' views'));
+    const key=el('div',null,'flex');
+    key.append(el('span',n(network.match)+' on the list · '+pct(network.match,views),'listed'),
+      el('span',n(network.outside)+' outside the list','outside'));
+    row.append(head,track(network.match,views),key);
+    list.append(row);
+  }
+}
+$('network-jump').onclick=()=>{
+  $('network-check').focus({preventScroll:true});
+  $('network-check').scrollIntoView({block:'center'});
+};
 function caseClues(r){
   const clue=robotWatchClue(r,cases);
   text('clue-title',clue.title);
@@ -148,6 +177,7 @@ function caseClues(r){
   list.replaceChildren();
   show('agent-jump',!local);
   show('software',!local);
+  networkClues(report);
   if(local)return;
   text('agent-jump',report?'User agents · '+report.rows[0].family+' ↓':'What can we tell about the bots? ↓');
   if(!report){
@@ -262,13 +292,18 @@ function choose(r,writeLink=true){
 function rebuild(){
   const term=$('search').value.trim().toLocaleLowerCase('en-CA');
   const filter=$('filter').value,sort=$('sort').value;
-  const found=cases.filter(c=>(filter==='all'||filter===c.kind||(filter==='agents'&&robotWatchAgents(c)))&&c.name.toLocaleLowerCase('en-CA').includes(term))
+  const found=cases.filter(c=>(filter==='all'||filter===c.kind||(filter==='agents'&&robotWatchAgents(c))||
+    (filter==='network'&&hasNetwork(c)))&&c.name.toLocaleLowerCase('en-CA').includes(term))
     .sort(sort==='day'?dates:by(sort));
   text('case-count',n(found.length)+' / '+n(cases.length));
   document.querySelector('.rail .nonempty').hidden=!found.length;
   const list=$('cases');list.replaceChildren();
   show('no-matches',!found.length);
-  text('no-match-note',filter==='agents'&&!cases.some(robotWatchAgents)?(local?'Imported CSV files contain counts only.':'No case has a published user-agent breakdown yet. The original five cases predate these counts.'):'No matching cases.');
+  let empty='No matching cases.';
+  if(filter==='agents'&&!cases.some(robotWatchAgents))empty='No case has a published user-agent breakdown yet. The original five cases predate these counts.';
+  if(filter==='network'&&!cases.some(hasNetwork))empty='No published network checks yet. The original cases predate collection. New cases need a supported crawler name and complete results.';
+  if(local&&['network','agents'].includes(filter))empty='Imported CSV files contain counts only.';
+  text('no-match-note',empty);
   if(!found.includes(current)){
     current=found[0]||null;
     if(!local&&location.hash.startsWith('#case='))setHash(current?idLink(current):'#archive');
@@ -277,8 +312,10 @@ function rebuild(){
   for(const r of found){
     const btn=el('button',null,'case');
     btn.dataset.case=r.id;btn.setAttribute('aria-pressed',String(current===r));
+    const agents=robotWatchAgents(r);
     btn.append(el('span',pretty(r.day)+' UTC','stamp'),el('strong',r.name),track(r.peak,max),
-      el('small',n(r.peak)+' in 5 min · '+n(r.views)+' total'),el('small',labels[r.kind]+(robotWatchAgents(r)?' · User agents':'')));
+      el('small',n(r.peak)+' in 5 min · '+n(r.views)+' total'),el('small',labels[r.kind]+
+        (agents?' · User agents':'')+(agents?.rows.some(a=>a.network)?' · Network check':'')));
     btn.onclick=()=>{choose(r);if(innerWidth<931)$('story').scrollIntoView({block:'nearest'});};
     list.append(btn);
   }

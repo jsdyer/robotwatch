@@ -51,6 +51,27 @@ class RobotTests(unittest.TestCase):
         self.new.update(kind='unknown',checked=None,flags=None)
         with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
 
+    def test_network_results_are_optional_complete_and_protect_both_outcomes(self):
+        n=self.new['views']
+        self.new.update(checked=n,flags=n)
+        self.packet['bots'][0]['views']=n
+        for check in [dict(match=n,outside=0),dict(match=0,outside=n),dict(match=n-10,outside=10)]:
+            self.new['agents']=[dict(family='Googlebot',views=n,network=check)]
+            archive,_=merge(self.seed,self.feed,self.now)
+            self.assertEqual(archive['cases'][-1]['agents'][0]['network'],check)
+            self.assertEqual(archive['cases'][:-1],self.seed['cases'])
+        self.packet['bots'][0]['views']=n-1
+        with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+        self.packet['bots'][0]['views']=n
+        for check in [None,[],dict(match=n),dict(match=n,outside=0,range='hidden'),dict(match=n,outside=False),
+                      dict(match=n-1,outside=1),dict(match=9,outside=n-9),dict(match=n-10,outside=0),
+                      dict(match=n,outside=10),dict(match=0,outside=n,unavailable=0)]:
+            self.new['agents']=[dict(family='Googlebot',views=n,network=check)]
+            with self.subTest(check=check), self.assertRaises(ValueError):
+                merge(self.seed,self.feed,self.now)
+        self.new['agents']=[dict(family='WebDriver',views=n,network=dict(match=n,outside=0))]
+        with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+
     def test_unexpected_fields_undersized_samples_stale_or_early_payload_do_not_pass(self):
         for changes in [{'id':'bad/route'},{'untrusted':'secret'},{'reach':'8–9'},{'peak':80},
                         {'bins':{'1':3,'0':self.new['peak']}},{'flags':3},{'tool':'robotwatch'}]:

@@ -262,6 +262,14 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
 #agent-rows .flagged .track i{background:var(--green)}
 #agent-rows small{color:var(--quiet);font-weight:600}
 #agent-rows .flagged small{color:var(--green)}
+#network-check{margin:15px 0 10px;padding:14px;border-radius:8px;background:#f1eef9}
+#network-rows .row{margin-top:14px;break-inside:avoid;font-size:15px}
+#network-rows .track{background:#ad6215;height:13px}
+#network-rows .track i{background:var(--violet);border-radius:0}
+#network-rows .listed,#network-rows .outside{font-size:14px;font-weight:650}
+#network-rows .listed::before,#network-rows .outside::before{content:"";display:inline-block;width:.75em;height:.75em;border-radius:2px;background:var(--violet);margin-right:.35em}
+#network-rows .outside::before{background:#ad6215}
+#software #network-limits{margin-top:14px}
 #quiz .box{border-top:5px solid var(--violet);background:linear-gradient(115deg,#fffcf4,#eee8ff)}
 #quiz-count{color:#57379a;text-transform:uppercase}
 #quiz-question{margin-block:9px 18px;line-height:1.3}

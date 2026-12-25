@@ -10,6 +10,9 @@ FEED = 'https://coolcode-robotwatch.jeffdyer.workers.dev/archive.json'
 FIELDS = 'name day duration views checked flags peak peak1 reach peakReach all matched bins across tool id kind health'
 FAMILIES = set("Googlebot|Other Google|Bingbot|Other Bing|OAI-SearchBot|GPTBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Amazonbot|Applebot|Bytespider|Meta|Common Crawl|Internet Archive|DuckDuckGo|Other search|SEO crawlers|Link previews|Other crawler|Headless browser|Script|WebDriver|Unnamed verified bot".split('|'))
 BROWSERS = {'Headless','Edge','Opera','Samsung Internet','Firefox','Chrome','Safari','Other','Unknown'}
+NETWORK_FAMILIES = {'Googlebot','Other Google','Bingbot','OAI-SearchBot','GPTBot','ChatGPT-User',
+                    'PerplexityBot','Perplexity-User','Common Crawl','Applebot','DuckDuckGo','Amazonbot',
+                    'ClaudeBot','Claude-SearchBot','Claude-User'}
 
 
 def require(ok):
@@ -52,11 +55,19 @@ def case_agents(c):
     left=[c['views']-c['flags'],c['flags']]
     seen=set()
     for row in rows:
-        keys(row,'family views')
+        keys(row,'family views'+(' network' if isinstance(row,dict) and 'network' in row else ''))
         family=row['family']
         require(isinstance(family,str) and family in FAMILIES|BROWSERS and family not in seen)
         seen.add(family)
         integer(row['views'],10,c['views'])
+        if 'network' in row:
+            require(family in NETWORK_FAMILIES)
+            network=row['network']
+            keys(network,'match outside')
+            for count in network.values():
+                integer(count,0,row['views'])
+                require(count==0 or count>=10)
+            require(network['match']+network['outside']==row['views'])
         left[family in FAMILIES]-=row['views']
     # Both the flagged count and its complement are available to readers.
     require(all(v==0 or v>=10 for v in left))
@@ -105,11 +116,14 @@ def validate(archive):
     require(archive['version']==1 and len(archive['cases'])>=5)
     day(archive['updated'])
     shown={}
+    network_keys=set()
     for c in archive['cases']:
         case(c)
         for row in c.get('agents',[]):
             key=(c['day'],row['family'])
             shown[key]=shown.get(key,0)+row['views']
+            if 'network' in row:
+                network_keys.add(key)
     for b in archive['bots']:
         keys(b,'day family views')
         day(b['day'])
@@ -117,7 +131,10 @@ def validate(archive):
         integer(b['views'],10)
         # Independent sitewide counts can miss loads. Protect a small
         # positive remainder that could be exposed by subtraction.
-        require(not 0 < b['views']-shown.get((b['day'],b['family']),0) < 10)
+        key=(b['day'],b['family'])
+        remainder=b['views']-shown.get(key,0)
+        require(not 0 < remainder < 10)
+        require(key not in network_keys or remainder>=0)
     for h in archive['health']:
         day(h['day'])
         health({k:v for k,v in h.items() if k!='day'})

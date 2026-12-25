@@ -26,6 +26,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.click('#agent-jump')
         expect(page.locator('#software')).to_contain_text('No software breakdown')
         expect(page.locator('#agent-rows .row')).to_have_count(0)
+        expect(page.locator('#network-jump')).to_be_hidden()
+        expect(page.locator('#network-note')).to_contain_text('first five cases')
         page.locator('#choices button').nth(1).click()
         expect(page.locator('#answer')).to_contain_text('Correct')
         expect(page.locator('#answer a')).to_have_attribute('href','https://api.slack.com/robots')
@@ -66,12 +68,16 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.goto(base+'/cases/2026-12-24-datadrawer-1/')
         expect(page.locator('main')).to_contain_text('95.3%')
         expect(page.locator('main')).to_contain_text('No software breakdown')
+        expect(page.locator('main')).to_contain_text('No network check was published')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        if w>1000:
+            page.set_viewport_size({'width':w,'height':930})
         sample=dict(data)
         # Inject an independent browser fixture. Keep historical data unchanged.
         example=dict(next(c for c in data['cases'] if c['id']=='2026-12-24-planetpapers-1'),
                      tool='sample',name='Example',id='2026-12-24-sample-1',flags=242,
-                     agents=[dict(family='WebDriver',views=232),dict(family='Chrome',views=200)])
+                     agents=[dict(family='WebDriver',views=132),dict(family='Chrome',views=200),
+                             dict(family='GPTBot',views=100,network=dict(match=80,outside=20))])
         sample['cases']=[example]+[c for c in data['cases'] if c['id'] in
                         ('2026-12-24-planetpapers-1','2026-12-22-planetpapers-1')]
         sample['coverage']=[{'day':f'2026-12-{d:02d}','minutes':1440} for d in range(11,25)]
@@ -84,8 +90,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#period-report')).to_contain_text('14 of 60')
         page.select_option('#filter','agents')
         expect(page.locator('#cases button')).to_have_count(1)
-        expect(page.locator('#agent-rows .row')).to_have_count(2)
-        expect(page.locator('#agent-rows .flagged')).to_contain_text('WebDriver')
+        expect(page.locator('#agent-rows .row')).to_have_count(3)
+        expect(page.locator('#agent-rows .flagged')).to_have_count(2)
+        expect(page.locator('#agent-rows')).to_contain_text('WebDriver')
         expect(page.locator('#agent-rows')).to_contain_text('Chrome')
         expect(page.locator('#agent-coverage')).to_contain_text('10 views')
         page.check('#hide-flagged')
@@ -93,9 +100,20 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#readings')).to_contain_text('442')
         expect(page.locator('#bots')).to_contain_text('Googlebot')
         expect(page.locator('#software')).not_to_contain_text('Googlebot')
+        page.select_option('#filter','network')
+        expect(page.locator('#cases button')).to_have_count(1)
+        page.click('#network-jump')
+        expect(page.locator('#network-check')).to_be_focused()
+        expect(page.locator('#network-rows')).to_contain_text('GPTBot')
+        expect(page.locator('#network-rows')).to_contain_text('80 on the list · 80.0%')
+        expect(page.locator('#network-rows')).to_contain_text('20 outside the list')
+        expect(page.locator('#network-rows')).not_to_contain_text('WebDriver')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.select_option('#filter','all')
         page.locator('[data-case="2026-12-24-planetpapers-1"]').click()
         expect(page.locator('#agent-rows')).to_be_empty()
+        expect(page.locator('#network-rows')).to_be_empty()
+        expect(page.locator('#network-jump')).to_be_hidden()
         expect(page.locator('#clue-text')).to_contain_text('116 views')
         expect(page.locator('#hide-flagged')).not_to_be_checked()
         page.check('#hide-flagged')

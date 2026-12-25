@@ -38,7 +38,7 @@
 <div class="flex"><h3>Case files</h3><span class="mono" id="case-count"></span></div>
 <div class="filters">
 <label>Evidence<select id="filter">
-<option value="all">All cases</option><option value="direct">Tool screening</option><option value="agents">With user agents</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
+<option value="all">All cases</option><option value="direct">Tool screening</option><option value="agents">With user agents</option><option value="network">Network checks</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
 </select></label>
 <label>Sort by<select id="sort"><option value="day">Most recent</option><option value="peak">Highest peak</option><option value="views">Most views</option><option value="duration">Longest</option></select></label>
 </div>
@@ -56,7 +56,7 @@
 <div class="readings" id="readings"></div>
 <div class="clue">
 <h4 id="clue-title"></h4><p id="clue-text"></p>
-<div class="actions"><button id="compare-clue" hidden>Compare these cases</button><button id="agent-jump">User agents ↓</button></div>
+<div class="actions"><button id="compare-clue" hidden>Compare these cases</button><button id="agent-jump">User agents ↓</button><button id="network-jump" hidden>Inspect crawler networks ↓</button></div>
 </div>
 </div>
 <figure class="scope">
@@ -86,7 +86,13 @@
 <p id="software-note"></p>
 <div id="agent-rows"></div>
 <p class="quiet small" id="agent-coverage"></p>
-<p class="quiet small"><a href="#agent-method">How we read a software label</a></p>
+<div id="network-check" tabindex="-1">
+<h4>Did the network fit the crawler’s name?</h4>
+<p id="network-note"></p>
+<div id="network-rows"></div>
+<p id="network-limits" class="quiet small">A match supports the claim but cannot prove who sent a request or why. A network outside the list doesn’t prove a fake name. Lists can change.</p>
+</div>
+<p class="quiet small"><a href="#agent-method">How we check names and networks</a></p>
 </div>
 <div class="pair">
 <div><h4>How many network addresses?</h4><p id="reach" class="quiet"></p></div>
@@ -160,12 +166,15 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 <details><summary>What do the evidence labels mean?</summary><p><b>Tool screening.</b> A filter examined at least part of the burst for signs of automation, including declared crawlers, link previews, scripts and headless browsers. An unflagged load could still be automated. Any unscreened views remain unknown.</p>
 <p><b>Indirect evidence.</b> In the early Data Drawer case, the separate all-tool count and crawler or preview tally matched in every minute. That supports an inference for the burst. The tool itself had no screening result then.</p>
 <p><b>Unresolved.</b> We have counts without enough evidence to judge automation. No case here establishes malicious intent. Demonstrating service disruption requires independent evidence of impaired access.</p></details>
-<details id="agent-method"><summary>What can a user agent tell us?</summary>
+<details id="agent-method"><summary>What can a user agent and a network check tell us?</summary>
 <p>A <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/User-Agent" rel="noreferrer">user agent</a> describes the software making a request. A crawler can name itself, imitate a browser or leave this blank. Even a verified bot signal cannot confirm which company sent a particular request.</p>
 <p>Each view gets one label. A recognised crawler, script or other automation signal takes priority over the browser family. For example, a Chrome browser reporting automated control can count under <a href="https://developer.mozilla.org/en-US/docs/Web/API/Navigator/webdriver" rel="noreferrer">WebDriver</a>. Otherwise we use a broad browser label. “Other” means an unfamiliar description. “Unknown” means there was no usable description.</p>
-<p>Only cases with matching screening and software totals throughout the burst can show a breakdown. A label needs at least ten views on that tool within the burst. We sometimes hide larger groups too so that subtraction cannot reveal a small count. The five original cases predate this breakdown. Daily crawler totals cover all tools and cannot fill that gap.</p></details>
+<p>Only cases with matching screening and software totals throughout the burst can show a breakdown. A label needs at least ten views on that tool within the burst. We sometimes hide larger groups too so that subtraction cannot reveal a small count. The five original cases predate this breakdown. Daily crawler totals cover all tools and cannot fill that gap.</p>
+<p><b>Can we check the name?</b> Some operators publish lists of networks their crawlers use. For supported names, CoolCode checks the source of each report against the relevant list at collection time. Robot Watch gets grouped counts only. It keeps no addresses or network ranges.</p>
+<p>For example, <a href="https://developers.openai.com/api/docs/bots" rel="noreferrer">OpenAI</a> publishes different lists for its search crawler, training crawler and visits at a user’s request. A visit claiming to be OAI-SearchBot has to match the search list. <a href="https://developers.google.com/crawling/docs/crawlers-fetchers/verify-google-requests" rel="noreferrer">Google</a> also separates its ordinary crawlers from special-purpose crawlers. Some operators share a list across multiple products. See the <a href="https://github.com/jsdyer/jsdyer.github.io/blob/main/services/cloudflare-visitor/crawler-networks.js" rel="noreferrer">full list of sources and name checks</a>.</p>
+<p>Select <b>Network checks</b> under Evidence to find cases with results. We need a result for every view carrying that name in every minute of the burst. If either outcome has just one to nine views, both counts stay private. Missing results say nothing about whether a particular name was genuine.</p></details>
 <details><summary>What gets counted and what stays private?</summary>
-<p>Participating pages report a load when their counter runs. Reloads count again. Scripts that never send a report are invisible. Privacy settings, rate limits or blocked scripts can also leave gaps. See <a href="https://coolcode.ca/about/#counting">how CoolCode counts</a>.</p>
+<p>Participating pages report a load when their counter runs. Robot Watch includes reloads and detected automation. The homepage counter excludes both. Scripts that never send a report are invisible. Privacy settings, rate limits or blocked scripts can also leave gaps. See <a href="https://coolcode.ca/about/#counting">how CoolCode counts</a>.</p>
 <p>Temporary aggregate counters estimate distinct IP addresses within a window. One computer may use several, and many users may share one. Estimates appear in bands of 25 where the counters covered the full period and had enough distinct activity. Never add these estimates across periods. This archive contains no IP addresses, raw browser strings, visitor identifiers or individual browsing histories.</p>
 <p>The public cases are dated summaries. The five-minute chart omits small groups. Adjacent blocks may include traffic outside the detected event. The archive preserves these summaries after short-lived counters expire.</p></details>
 <details><summary>How is service impact measured?</summary>
