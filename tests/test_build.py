@@ -176,7 +176,13 @@ class RobotTests(unittest.TestCase):
             for f in ('README.md','tool.json'):shutil.copy(ROOT/f,folder/f)
             build(folder)
             output=folder/'dist'
-            self.assertEqual(len(list((output/'cases').glob('*/index.html'))),len(self.seed['cases']))
+            self.assertEqual(len(list((output/'cases').glob('*/index.html'))),len(self.seed['cases'])+1)
+            study='cases/2026-12-25-christmas-crawl/'
+            html=(output/study/'index.html').read_text()
+            self.assertIn('000120',html)
+            self.assertIn('../../#christmas-crawl',html)
+            self.assertIn(study,(output/'sitemap.xml').read_text())
+            self.assertIn(study,(output/'index.html').read_text())
             self.assertIn('Data Drawer',(output/'cases/2026-12-24-datadrawer-1/index.html').read_text())
             self.assertIn('application/ld+json',(output/'index.html').read_text())
             self.assertTrue((output/'libraries/index.html').is_file())

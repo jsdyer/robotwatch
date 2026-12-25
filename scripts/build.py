@@ -156,13 +156,36 @@ def build(root=ROOT):
 <p>Source · <a href="../../data/archive.json">CoolCode archive</a> · <a href="../../#method">Methods</a> · <a href="/report/?tool=robotwatch">Corrections</a></p>
 <p>By Jeffrey Dyer · <a href="/">CoolCode.ca</a></p></main></body></html>"""
             (dest/'index.html').write_text(article)
+        # An editorial case has a permanent URL too, but no tool or peak.
+        # Use the same reviewed prose as the interactive reader.
+        slug='2026-12-25-christmas-crawl'
+        dest=stage/'cases'/slug
+        dest.mkdir(parents=True)
+        study=page.split('<div class="study-text">',1)[1].split('</div>',1)[0]
+        study=study.replace('href="#coolcode-checks"','href="../../#coolcode-checks"')
+        title='Christmas Day 2026 · Why only 120 opens?'
+        (dest/'index.html').write_text(f"""<!doctype html><html lang="en-CA"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title} · Robot Watch</title><link rel="canonical" href="{origin}cases/{slug}/">
+<link rel="icon" href="../../favicon.svg"><link rel="stylesheet" href="../../style.css"></head>
+<body><main class="study-page box paper">
+<a href="../../#christmas-crawl">Open the interactive study →</a>
+<p class="eyebrow">Robot Watch · Sitewide study · 25 December 2026 UTC</p>
+<h1>How can a busy site show only 120 opens?</h1>{study}
+<h2>Try it with one reader</h2>
+<p>One page and four supporting files make five requests. Add 1,000 page fetches by a crawler that runs no scripts. That makes 1,005 HTTP requests. Only the reader’s browser reports an open in this example.</p>
+<p><a href="../../#christmas-crawl">Change the example and compare published days</a> · <a href="../../#requests">Inspect HTTP activity</a></p>
+<h2>Sources</h2><p>CoolCode homepage counter and Cloudflare dashboard, December 25, 2026. The example is simulated. The <a href="../../data/archive.json">browser archive</a> and <a href="../../data/requests.json">HTTP archive</a> release comparable figures after the day closes and the publication delay passes.</p>
+<p><a href="../../#archive">All case files</a> · By Jeffrey Dyer · <a href="/">CoolCode.ca</a></p>
+</main></body></html>""")
+        links.insert(0,f'<li><a href="./cases/{slug}/">{title} · Sitewide study</a></li>')
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)
         checked=escape(status['checked_at'][:16].replace('T',' '))
         released='Last automatic release covers '+escape(status['last_released_day'])+' UTC.' if status['last_released_day'] else 'Waiting for the first delayed daily release.'
         page=page.replace('<p id="collector-status"></p>',f'<p id="collector-status">Last archive check · {checked} UTC. {released}</p>')
         path.write_text(page)
-        (stage/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+origin+part+'</loc></url>' for part in ['', 'libraries/']+['cases/'+c['id']+'/' for c in archive['cases']])+'</urlset>')
+        (stage/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+origin+part+'</loc></url>' for part in ['', 'libraries/', 'cases/'+slug+'/']+['cases/'+c['id']+'/' for c in archive['cases']])+'</urlset>')
         finish_navigation(stage)
         (stage/'.nojekyll').touch()
         if output.exists():

@@ -47,7 +47,11 @@ const dates = (a,b) => b.day.localeCompare(a.day);
 const by = field => (a,b) => b[field]-a[field] || dates(a,b);
 let archive=null, cases=[], local=false, current=null, other=null;
 let sameScale=false, timer=null, position=0, page=0;
-const idLink = r => '#case='+encodeURIComponent(r.id);
+const studies=[...document.querySelectorAll('.study[data-day]')].map(section=>({
+  id:section.id,kind:'study',...section.dataset,
+  title:section.querySelector('h3').textContent
+}));
+const idLink = r => r.kind==='study'?'#'+r.id:'#case='+encodeURIComponent(r.id);
 const canonical = r => 'https://coolcode.ca/robotwatch/'+idLink(r);
 const setHash = value => history.replaceState(null,'',location.pathname+location.search+value);
 const warn = message => { text('notice',message);show('notice',Boolean(message)); };
@@ -243,12 +247,14 @@ function evidence(r){
 function story(){
   stop();position=0;text('copy-msg','');
   const r=current;
-  show('story',Boolean(r));if(!r)return;
+  for(const study of studies)show(study.id,r===study);
+  show('story',Boolean(r)&&r.kind!=='study');
+  if(!r||r.kind==='study')return;
   show('copy',!local);
   show('paper-copy',!local);
   if(local)$('paper-copy').removeAttribute('href');
   else $('paper-copy').href='./cases/'+r.id+'/';
-  text('when',pretty(r.day)+' UTC · '+n(r.duration)+' min');
+  text('when',pretty(r.day)+' UTC · Tool burst · '+n(r.duration)+' min');
   text('name',r.name);
   text('lead',n(r.peak)+' of '+n(r.views)+' pageviews arrived in '+(r.duration<5?'under five minutes':'a single five-minute block')+'. That’s '+pct(r.peak,r.views)+' of the burst.');
   const stats=[[n(r.views),'Burst views'],[n(r.peak),'Peak five minutes'],[n(r.peak1),'Peak minute'],[r.reach||'—','Estimated distinct IPs']];
@@ -292,31 +298,40 @@ function choose(r,writeLink=true){
 function rebuild(){
   const term=$('search').value.trim().toLocaleLowerCase('en-CA');
   const filter=$('filter').value,sort=$('sort').value;
-  const found=cases.filter(c=>(filter==='all'||filter===c.kind||(filter==='agents'&&robotWatchAgents(c))||
-    (filter==='network'&&hasNetwork(c)))&&c.name.toLocaleLowerCase('en-CA').includes(term))
-    .sort(sort==='day'?dates:by(sort));
-  text('case-count',n(found.length)+' / '+n(cases.length));
-  document.querySelector('.rail .nonempty').hidden=!found.length;
+  const extras=local?[]:studies;
+  const found=robotCasebook.directory(cases,extras,term,filter,sort);
+  text('case-count',n(found.length)+' / '+n(cases.length+extras.length));
+  document.querySelector('.rail .nonempty').hidden=!found.some(r=>r.kind!=='study');
   const list=$('cases');list.replaceChildren();
   show('no-matches',!found.length);
-  let empty='No matching cases.';
+  let empty='No matching files.';
   if(filter==='agents'&&!cases.some(robotWatchAgents))empty='No case has a published user-agent breakdown yet. The original five cases predate these counts.';
   if(filter==='network'&&!cases.some(hasNetwork))empty='No published network checks yet. The original cases predate collection. New cases need a supported crawler name and complete results.';
   if(local&&['network','agents'].includes(filter))empty='Imported CSV files contain counts only.';
   text('no-match-note',empty);
   if(!found.includes(current)){
     current=found[0]||null;
-    if(!local&&location.hash.startsWith('#case='))setHash(current?idLink(current):'#archive');
+    if(!local&&(location.hash.startsWith('#case=')||studies.some(s=>idLink(s)===location.hash)))setHash(current?idLink(current):'#archive');
   }
   const max=Math.max(1,...cases.map(r=>r.peak));
   for(const r of found){
     const btn=el('button',null,'case');
     btn.dataset.case=r.id;btn.setAttribute('aria-pressed',String(current===r));
-    const agents=robotWatchAgents(r);
-    btn.append(el('span',pretty(r.day)+' UTC','stamp'),el('strong',r.name),track(r.peak,max),
-      el('small',n(r.peak)+' in 5 min · '+n(r.views)+' total'),el('small',labels[r.kind]+
+    const study=r.kind==='study';
+    btn.append(el('span',pretty(r.day)+' · '+(study?'Sitewide study':'Tool burst'),'stamp'),el('strong',r.name));
+    if(study){
+      btn.classList.add('study-entry');
+      btn.append(el('small',r.title));
+    }else{
+      const agents=robotWatchAgents(r);
+      btn.append(track(r.peak,max),el('small',n(r.peak)+' in 5 min · '+n(r.views)+' total'),el('small',labels[r.kind]+
         (agents?' · User agents':'')+(agents?.rows.some(a=>a.network)?' · Network check':'')));
-    btn.onclick=()=>{choose(r);if(innerWidth<931)$('story').scrollIntoView({block:'nearest'});};
+    }
+    btn.onclick=()=>{
+      choose(r);
+      const panel=$(study?r.id:'story');
+      if(innerWidth<931||panel.getBoundingClientRect().top<0)panel.scrollIntoView({block:'start'});
+    };
     list.append(btn);
   }
   if(current){
@@ -332,33 +347,41 @@ function clear(){
 }
 $('clear').onclick=()=>{clear();rebuild();};
 $('filter').onchange=rebuild;$('sort').onchange=rebuild;$('search').oninput=rebuild;
-$('print').onclick=()=>{stop();window.print();};
-$('copy').onclick=async()=>{
+$('study-print').onclick=$('print').onclick=()=>{stop();window.print();};
+$('study-copy').onclick=$('copy').onclick=async()=>{
   if(!current||local)return;
-  const r=current;
+  const r=current,feedback=r.kind==='study'?'study-feedback':'copy-msg';
   try{
     await navigator.clipboard.writeText(canonical(r));
-    if(r===current)text('copy-msg','Case link copied.');
-  }catch{if(r===current)text('copy-msg',canonical(r));}
+    if(r===current)text(feedback,'Case link copied.');
+  }catch{if(r===current)text(feedback,canonical(r));}
 };
 function useData(list,label='',focus=''){
-  local=Boolean(label);cases=list;current=cases.find(r=>r.id===focus)||[...cases].sort(dates)[0];
+  local=Boolean(label);cases=list;
+  // Leave the study readable in the static document if loading the archive fails.
+  for(const study of studies)$('story').parentNode.append($(study.id));
+  current=(local?cases:[...cases,...studies]).find(r=>r.id===focus)||null;
+  show('case-guide',!local);
+  const studyOption=$('filter').querySelector('[value="study"]');
+  studyOption.hidden=studyOption.disabled=local;
   other=null;clear();show('archive-ready',true);show('reset',local);show('go-back',local&&Boolean(archive));
   show('trends',!local&&Boolean(archive));
   show('crawlers',!local&&Boolean(archive));
   show('requests',!local);
-  show('christmas-crawl',!local);
+  text('study-feedback','');
   document.querySelector('.case-jump').hidden=local;
-  text('archive-status',local?label:n(cases.length)+' archived · Updated '+pretty(archive.updated)+' UTC');
+  text('archive-status',local?label:n(cases.length)+(cases.length===1?' tool burst':' tool bursts')+' · '+
+    n(studies.length)+(studies.length===1?' sitewide study':' sitewide studies')+' · Dates in UTC');
   show('load-error',false);
   warn(local?'Local results only. '+(archive?'This view cannot be shared by link.':'The public archive is currently unavailable.'):focus&&current?.id!==focus?'That case is unavailable. Showing the latest archive instead.':'');
   rebuild();
 }
 function route(){
   const id=location.hash.startsWith('#case=')?location.hash.slice(6):'';
-  if(id&&archive){
-    useData(archive.cases,'',id);
-    $('archive').scrollIntoView();
+  const study=studies.find(s=>location.hash===idLink(s));
+  if((id||study)&&archive){
+    useData(archive.cases,'',study?.id||id);
+    $(study?study.id:'archive').scrollIntoView();
   }
   if(['#sources','#agent-method','#crawl-method','#coolcode-checks'].includes(location.hash))$(location.hash.slice(1)).open=true;
 }
@@ -788,6 +811,9 @@ function requestActivity(source){
   function draw(){
     const labels=who.value==='all'?[]:groups.get(who.value)||[who.value];
     view=model.select(data,labels,when.value);
+    robotWatchPatterns.renderPatterns($('patterns'),view,(family,day)=>{
+      who.value=family;when.value=day;draw();who.focus();
+    });
     const range=(view.first===view.last?'':pretty(view.first)+' – ')+pretty(view.last)+' UTC';
     const valid=!!view.rows.length;
     status.replaceChildren(el('strong',who.selectedOptions[0].text+' · '+range));
@@ -850,6 +876,97 @@ function requestActivity(source){
     try{a.click();}finally{setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
   };
   draw();
+  if(archive)fieldNotes(data);
+}
+function fieldNotes(http){
+  const all=robotCasebook.log(archive.cases,http?.rows);
+  const select=$('field-kind'),entries=$('field-entries');
+  const titles={again:'Repeat tool',minute:'One-minute rush',flag:'All flagged',missing:'404s',large:'Watched files'};
+  let offset=0;
+  function draw(){
+    const rows=all.filter(r=>select.value==='all'||r.kind===select.value);
+    entries.replaceChildren();
+    for(const r of rows.slice(offset,offset+4)){
+      const target=link(r.id?idLink(r):'#requests','');
+      const stamp=el('span',pretty(r.day),'stamp');
+      stamp.append(el('small',titles[r.kind]));
+      const body=el('span');
+      body.append(el('b',r.name+' '));
+      const amount=n(r.part)+' of '+n(r.total);
+      if(r.kind==='again')body.append('had another burst. The previous one was on '+pretty(r.last)+'.');
+      if(r.kind==='flag')body.append('showed automation signals on all '+n(r.total)+' reported views in this burst.');
+      if(r.kind==='minute')body.append('got '+amount+' views in one minute ('+pct(r.part,r.total)+').');
+      if(!r.id){
+        body.append('· '+amount+' requests '+(r.kind==='missing'?'returned a 404':'were for watched files')+
+          ' ('+pct(r.part,r.total)+').'+(r.partial?' Partial day.':'')+(r.sampled?' Sampled estimate.':''));
+        target.onclick=()=>{
+          $('request-name').value=r.name;$('request-day').value=r.day;
+          $('request-name').dispatchEvent(new Event('change'));
+        };
+      }
+      target.append(stamp,body,el('b','→'));entries.append(target);
+    }
+    if(!rows.length)entries.append(el('p',['large','missing'].includes(select.value)&&!http?.rows.length?
+      'No published HTTP names yet. See HTTP requests for coverage.':'No published observations match this selection.','quiet'));
+    show('field-pages',rows.length>4);
+    text('field-page',n(offset+1)+'–'+n(Math.min(rows.length,offset+4))+' of '+n(rows.length));
+    $('field-older').disabled=offset+4>=rows.length;
+    $('field-newer').disabled=!offset;
+  }
+  select.onchange=()=>{offset=0;draw();};
+  $('field-older').onclick=()=>{offset+=4;draw();};
+  $('field-newer').onclick=()=>{offset=Math.max(0,offset-4);draw();};
+  draw();
+}
+function profiles(){
+  const picker=$('profile-tool'),metric=$('profile-metric'),graph=$('profile-graph');
+  const tools=new Map(archive.cases.map(r=>[r.tool,r.name]));
+  for(const [id,name] of [...tools].sort((a,b)=>a[1].localeCompare(b[1])))picker.add(new Option(name,id));
+  const limit=10;
+  let offset=0;
+  const keys={
+    minute:'Busiest minute ÷ burst views',five:'Busiest five minutes ÷ burst views',
+    flag:'Flagged views ÷ burst views. A dash means screening was incomplete or unavailable.',
+    time:'Minutes from first through last view',pace:'Burst views ÷ minutes'
+  };
+  function drawRows(){
+    const key=metric.value;
+    const {shown,scale,count,pair}=robotCasebook.profiles(archive.cases,picker.value,key,offset,limit);
+    const label=s=>!s?'—':key==='time'?n(s.value)+' min':key==='pace'?s.value.toFixed(1)+' / min':pct(s.part,s.total);
+    const note=$('profile-note');
+    note.replaceChildren();
+    const single=shown.find(r=>r.score);
+    if(pair){
+      const [latest,earlier]=pair;
+      note.append(el('b',latest.name+' appeared again. '),
+        metric.selectedOptions[0].text+' went from ',
+        link(idLink(earlier),label(earlier.score)+' on '+pretty(earlier.day)),' to ',
+        link(idLink(latest),label(latest.score)+' on '+pretty(latest.day)),'.');
+      if(key==='minute')note.append(' That’s '+n(earlier.peak1)+' of '+n(earlier.views)+' views in the first burst and '+n(latest.peak1)+' of '+n(latest.views)+' in the second.');
+    }else if(single){
+      note.append(link(idLink(single),single.name+' · '+pretty(single.day)), ' — '+n(single.views)+' views in '+n(single.duration)+' min. '+metric.selectedOptions[0].text+' · '+label(single.score)+'.');
+    }else note.append(count?'No complete readings for this selection.':'No bursts have been published yet.');
+    text('profile-key','Newest first · UTC · '+keys[key]);
+    graph.replaceChildren();
+    for(const r of shown){
+      const row=link(idLink(r),'');
+      const heading=el('span',null);
+      heading.append(el('strong',r.name),el('small',pretty(r.day)+' · '+n(r.views)+' views'));
+      row.append(heading,track(r.score?.value,scale),el('b',label(r.score)));
+      if(pair?.includes(r))row.className='recurring';
+      if(!r.score)row.classList.add('no-score');
+      else if(!['pace','time'].includes(key))row.append(el('small',n(r.score.part)+' of '+n(r.score.total),'fraction'));
+      graph.append(row);
+    }
+    show('profile-pager',count>limit);
+    $('profile-earlier').disabled=offset+limit>=count;
+    $('profile-later').disabled=!offset;
+    text('profile-count',n(offset+1)+'–'+n(offset+shown.length)+' of '+n(count));
+  }
+  picker.onchange=metric.onchange=()=>{offset=0;drawRows();};
+  $('profile-earlier').onclick=()=>{offset+=limit;drawRows();};
+  $('profile-later').onclick=()=>{offset=Math.max(0,offset-limit);drawRows();};
+  drawRows();
 }
 function showArchive(){
   const daily=grouped(archive.cases,'day');
@@ -887,8 +1004,8 @@ function showArchive(){
     const tab=makeTable('Daily homepage checks',['UTC day','Samples','Failed','Slow','Median (ms)'],rows);
     tab.tabIndex=0;checks.append(tab);
   }else checks.append(el('p','No independent homepage samples have been published yet. Earlier bursts have no service reading.','quiet'));
-  text('updated','Archive updated '+pretty(archive.updated)+' UTC. '+n(archive.cases.length)+' published cases.');
-  ledger();trend();targetRank();crawlerActivity();
+  text('updated','Archive updated '+pretty(archive.updated)+' UTC. '+n(archive.cases.length)+' published tool bursts.');
+  profiles();fieldNotes(null);ledger();trend();targetRank();crawlerActivity();
 }
 function library(entries){
   if(!Array.isArray(entries)||!entries.length)return;
@@ -1014,7 +1131,7 @@ async function start(){
         !data.cases.every(r=>/^[a-z0-9-]+$/.test(r.id)&&/^[a-z0-9-]+$/.test(r.tool)&&
         Object.hasOwn(labels,r.kind)&&r.views>=r.peak&&r.bins?.[0]===r.peak&&r.peak>=100))throw Error('Invalid archive');
     archive=data;showArchive();
-    if(!local)useData(archive.cases);
+    if(!local)useData(archive.cases,'',location.hash.startsWith('#case=')?location.hash.slice(6):studies.find(s=>location.hash===idLink(s))?.id);
     else show('go-back',true);
   }catch{
     if(!local){show('archive-ready',false);show('load-error',true);text('archive-status','No archive reading.');}
@@ -1025,11 +1142,11 @@ async function start(){
   try{library(await read('./libraries.json'));}
   catch{$('library-list').prepend(el('p','The library studies could not be loaded.'));}
   if(!local){
-    if(location.hash.startsWith('#case='))route();
+    if(location.hash.startsWith('#case='))$('archive').scrollIntoView();
     else if(location.hash){
       const id=location.hash.slice(1);
       if(['sources','agent-method','crawl-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['ledger','trends','crawl-method','libraries','sources','agent-method','method','lab','archive','christmas-crawl','coolcode-checks','crawlers','requests','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['ledger','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive','christmas-crawl','coolcode-checks','crawlers','requests','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

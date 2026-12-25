@@ -1,0 +1,45 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import model from '../web/casebook.js';
+const study={id:'christmas-crawl',name:'Christmas Day',day:'2026-12-25',keywords:'ShapBot',kind:'study'};
+const a={id:'a-1',tool:'a',name:'A',day:'2026-12-22',kind:'unknown',peak:116,peak1:31,views:167,duration:8};
+const b={...a,id:'a-2',day:'2026-12-24',kind:'direct',peak:355,peak1:146,views:442,checked:442,flags:0};
+test('the study is searchable and selectable but never ranked by views',()=>{
+  const find=(q='',filter='all',sort='day')=>model.directory([a,b],[study],q,filter,sort);
+  assert.deepEqual(find(),[study,b,a]);
+  assert.deepEqual(find('shap'),[study]);
+  assert.deepEqual(find('','study'),[study]);
+  assert.deepEqual(find('','bursts'),[b,a]);
+  assert.deepEqual(find('','direct'),[b]);
+  assert.deepEqual(find('','all','peak'),[b,a,study]);
+  assert.deepEqual(model.directory([a,b,{...a,id:'x',day:'2027-04-06'}],[study],'','all','day').map(r=>r.id),['x',study.id,b.id,a.id]);
+});
+test('coverage, daily ties and paging never create a false comparison',()=>{
+  const rows=[a,b];
+  const {shown,pair,scale}=model.profiles(rows,'all','minute');
+  assert.equal(scale,100);
+  assert.deepEqual(pair,shown);
+  assert.equal(shown[1].score.value.toFixed(1),'18.6');
+  assert.equal(shown[0].score.value.toFixed(1),'33.0');
+  assert.equal(model.profiles(rows,'a','five').shown[0].score.value.toFixed(1),'80.3');
+  assert.equal(model.profiles(rows,'a','pace').shown[0].score.value,55.25);
+  assert.equal(model.profiles(rows,'a','time').scale,8);
+  assert.equal(model.profiles(rows,'a','flag').shown[1].score,null);
+  assert.equal(model.profiles(rows,'a','flag').shown[0].score.value,0);
+  assert.equal(model.profiles([a,{...b,checked:400}],'a','flag').pair,null);
+  assert.equal(model.profiles([...rows,{...b,id:'a-3'}],'a','time').pair,null);
+  assert.equal(model.profiles(rows,'a','minute',1,1).shown[0].id,a.id);
+  assert.equal(model.profiles(rows,'b','pace').count,0);
+});
+test('field log uses only attributable measurements and separates repeats from automation',()=>{
+  const repeat={...b,flags:442}, spike={...b,id:'a-3',peak1:221,checked:440,flags:440};
+  const logs=model.log([repeat,a,spike]);
+  assert.deepEqual(logs.map(r=>r.kind),['again','flag','minute']);
+  assert.equal(logs[0].last,a.day);
+  const entry={day:a.day,family:'Example',requests:100,missing:25,large:null,partial:true,sampled:true};
+  const selected=model.log([], [entry,{...entry,family:'Another',requests:200,missing:49,large:51}]);
+  assert.equal(selected.length,2);
+  assert.equal(selected.find(r=>r.kind==='missing').name,'Example');
+  assert.equal(selected.find(r=>r.kind==='large').part,51);
+  assert.ok(selected.every(r=>r.partial&&r.sampled));
+});

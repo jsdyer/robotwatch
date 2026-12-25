@@ -9,46 +9,54 @@
 <link rel="canonical" href="https://coolcode.ca/robotwatch/">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./patterns.css">
 <script defer src="/assets/tool-metrics.js" data-tool="robotwatch" referrerpolicy="no-referrer"></script>
 <script defer src="./trends.js"></script>
 <script defer src="./insights.js"></script>
 <script defer src="./crawlers.js"></script>
 <script defer src="./requests.js"></script>
+<script defer src="./patterns.js"></script>
+<script defer src="./casebook.js"></script>
 <script defer src="./app.js"></script>
 </head>
 <body data-tool-id="robotwatch">
 <a class="skip" href="#archive">Skip to the cases</a>
 <header class="masthead" id="top"><div class="wrap">
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
-<nav aria-label="Robot Watch"><a href="#archive">Cases</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#quiz">Bot quiz</a><a href="#trends">Trends</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
-<p class="deck">One crawler can look like a crowd. Replay a traffic spike or <a href="#crawlers">follow everyday crawlers</a> to see which tools they open on quieter days.</p>
+<p class="deck">One crawler can look like a crowd. Open a case, <a href="#trends">compare spikes over time</a> or follow the files that <a href="#requests">crawlers request</a> on quieter days.</p>
 <a class="case-jump" href="#christmas-crawl">Christmas case · Why only 120 opens? ↓</a></div>
 <img src="./mast.svg" width="348" height="148" alt="" class="mascot">
 </div></div></header>
 <main id="main" class="wrap" data-no-coolcode-discovery>
 <noscript><p class="box">Turn on JavaScript for interactive charts, or read the <a href="./data/archive.json">aggregate case archive</a> and the <a href="#method">methods</a>.</p></noscript>
 <section id="archive" aria-labelledby="archiveHeading">
-<div class="section-head"><h2 id="archiveHeading">Replay a burst</h2><p id="archive-status" role="status">Reading the public archive…</p></div>
+<div class="section-head"><h2 id="archiveHeading">Case files</h2><p id="archive-status" role="status">Reading the public archive…</p></div>
+<details class="case-guide" id="case-guide"><summary>Which events become case files?</summary>
+<p><b>Tool bursts</b> appear automatically when one eligible tool reports at least 100 pageviews in five rolling minutes. The count includes automation and refreshes. It can also catch a popular link. <a href="#method">What the detector sees</a></p>
+<p><b>Sitewide studies</b> explain unusual patterns across tools. We write these separately and keep them out of the burst graphs. A robot can request thousands of files without running the page counter. <a href="#requests">Follow HTTP requests</a></p>
+<p>Automated records wait at least 24 hours after the UTC day closes. The archive checks for releases every six hours. <a href="#sources">Sources and downloads</a></p>
+<p id="collector-status"></p></details>
 <div id="load-error" class="box" hidden><h3>Archive unavailable</h3><p>Check the <a href="./data/archive.json">data file</a> or try again later. You can still <a href="#lab">use a local CSV</a>.</p></div>
 <div id="archive-ready" hidden>
 <button id="go-back" hidden>Restore public archive</button>
 <p class="notice" id="notice" role="status" hidden></p>
 <div class="split">
 <aside class="rail box">
-<div class="flex"><h3>Case files</h3><span class="mono" id="case-count"></span></div>
+<div class="flex"><h3>Browse files</h3><span class="mono" id="case-count"></span></div>
 <div class="filters">
-<label>Evidence<select id="filter">
-<option value="all">All cases</option><option value="direct">Tool screening</option><option value="agents">With user agents</option><option value="network">Network checks</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
+<label>Show<select id="filter">
+<option value="all">All files</option><option value="bursts">Tool bursts</option><option value="study">Sitewide studies</option><option value="direct">Tool screening</option><option value="agents">With user agents</option><option value="network">Network checks</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
 </select></label>
 <label>Sort by<select id="sort"><option value="day">Most recent</option><option value="peak">Highest peak</option><option value="views">Most views</option><option value="duration">Longest</option></select></label>
 </div>
-<label class="search-field">Find a tool<input type="search" id="search" placeholder="Search the cases" maxlength="80" autocomplete="off" spellcheck="false"></label>
+<label class="search-field">Find a tool or study<input type="search" id="search" placeholder="Search the cases" maxlength="80" autocomplete="off" spellcheck="false"></label>
 <div id="cases" class="cases" aria-label="Available cases"></div>
-<div id="no-matches" hidden><p class="quiet" id="no-match-note">No matching cases.</p><button id="clear">Clear filters</button></div>
-<p class="quiet small nonempty">Bars compare the busiest five minutes in each case. <span class="touch-hint">Scroll sideways for more cases.</span></p>
+<div id="no-matches" hidden><p class="quiet" id="no-match-note">No matching files.</p><button id="clear">Clear filters</button></div>
+<p class="quiet small nonempty">Bars compare the busiest five minutes of each tool burst. <span class="touch-hint">Scroll sideways for more cases.</span></p>
 </aside>
 <article class="story box" id="story" aria-labelledby="name">
 <div class="paper">
@@ -112,12 +120,13 @@
 </div>
 </div>
 </section>
-<section id="christmas-crawl" class="chapter" aria-labelledby="christmas-title">
-<p class="eyebrow">Case study &nbsp; / &nbsp; Christmas Day 2026</p>
-<h2 id="christmas-title">How can a busy site show only 120 opens?</h2>
-<div class="box paper">
+<section id="christmas-crawl" class="box paper study" aria-labelledby="christmas-title" data-day="2026-12-25" data-name="Christmas Day 2026" data-keywords="ShapBot Cloudflare HTTP requests 120 opens">
+<div class="flex"><p class="eyebrow">25 Dec 2026 UTC</p><span class="badge">Sitewide study</span></div>
+<h3 id="christmas-title" tabindex="-1">How can a busy site show only 120 opens?</h3>
+<div class="actions"><a href="./cases/2026-12-25-christmas-crawl/">Permanent page</a><button id="study-copy">Copy link</button><button id="study-print">Print study</button></div>
+<p class="quiet small" id="study-feedback" role="status"></p>
 <div class="crawl-story">
-<div>
+<div class="study-text">
 <p>At 14:46 UTC on December 25, CoolCode’s homepage counter read <b>000120</b>. Meanwhile, Cloudflare had already seen <b>hundreds of thousands of requests</b>.</p>
 <p>The homepage was counting <a href="/about/#counting">filtered opens</a> since December 24. Cloudflare only started seeing traffic here on December 25. A single visit can request a page, scripts, maps and dozens of data files. The gap alone can’t tell us how much traffic came from bots.</p>
 <p>One clue was <a href="https://parallel.ai/parallel-web-systems-bots" rel="noreferrer">ShapBot</a>, a name used by Parallel’s search crawler. That name appeared on requests across the catalogue. Even a redirect or a missing document counted. The pattern fits indexing. A name alone can’t prove who sent a request or establish an attack.</p>
@@ -153,7 +162,60 @@
 <p>For the comparison, find the date in <a href="./data/archive.json">coverage → comparison</a>. Divide requests under published automation names by all HTTP requests for the named share. Each published name needs at least ten requests. The names include scripts and automated browsers. The rest may also include bots. Find the day’s software names, tools, 404s and separate bot categories in <a href="./data/requests.json">the HTTP archive</a>.</p>
 <p>The browser totals cover all site and tool pageviews that reached the counter. JavaScript can be disabled or blocked. A crawler can run it too. We can’t pair an HTTP request with a pageview. The two counts overlap and have different units. Small groups and incomplete comparisons stay unpublished.</p>
 </details>
+<p class="print-link">https://coolcode.ca/robotwatch/#christmas-crawl</p>
+</section>
+<section class="chapter" id="trends" hidden aria-labelledby="history-title">
+<div class="box paper" id="field-log">
+<div class="flex"><div><p class="eyebrow">Time capsule · UTC</p><h2>Robot field log</h2></div>
+<label class="inline">Look for<select id="field-kind">
+<option value="all">All observations</option><option value="again">A tool appears again</option><option value="minute">Half in one minute</option><option value="flag">Every view flagged</option><option value="missing">404s</option><option value="large">Watched files</option>
+</select></label></div>
+<p class="quiet">These notes come from published counts. Open a date to check the evidence. A burst can have more than one entry.</p>
+<div id="field-entries" aria-live="polite"></div>
+<div id="field-pages" class="flex" hidden><button id="field-older">← Older</button><span class="quiet small" id="field-page"></span><button id="field-newer">Newer →</button></div>
+<details><summary>What makes the log?</summary>
+<p>A tool can appear again on a later date, get at least half its burst in one minute, or have every view screened and flagged. A popular link can also cause a burst.</p>
+<p>For HTTP requests we look for names where at least one in four requests returned a 404 or went to a watched data file. Each category gets one entry per UTC day, for the qualifying name with the largest count in that category. The categories can overlap. A file request may fail. <a href="#requests">See all HTTP counts</a></p>
+<p>Notes update with the public archives. Missing and withheld measurements stay out. A name on a request can be imitated.</p>
+</details></div>
+<p class="eyebrow">Time capsule · Tool bursts</p>
+<div class="section-head"><h2 id="history-title">When did traffic surge?</h2><span class="quiet" id="trend-range"></span></div>
+<div class="box paper" id="profiles">
+<div class="flex"><h3>One big minute or a steady rush?</h3><a href="#archive">Browse the files ↑</a></div>
+<p class="quiet">Two bursts can send the same number of views in very different ways. Compare a single tool across dates or open any bar to replay that case.</p>
+<div class="profile-controls">
+<label>Tool<select id="profile-tool"><option value="all">All tools</option></select></label>
+<label>Compare bursts by<select id="profile-metric">
+<option value="minute">Share in the busiest minute</option><option value="five">Share in the busiest five minutes</option>
+<option value="pace">Average views per minute</option><option value="time">Duration in minutes</option>
+<option value="flag">Share flagged as automation</option>
+</select></label>
 </div>
+<div id="profile-note" class="profile-note" aria-live="polite"></div>
+<p class="quiet small" id="profile-key"></p>
+<div id="profile-graph" role="group" aria-labelledby="profile-key"></div>
+<div class="flex" id="profile-pager" hidden><button id="profile-earlier">← Earlier</button><span class="quiet small" id="profile-count"></span><button id="profile-later">Later →</button></div>
+<p class="quiet small">Only published bursts appear here. Days without cases can include missing coverage. A pattern alone cannot identify a robot. <a href="./data/archive.json">See source counts</a></p>
+</div>
+<div class="box paper" id="ledger">
+<div class="flex"><h3>Are bursts getting worse?</h3>
+<label class="inline">Compare<select id="period"><option value="1">Day over day</option><option value="7" selected>Week over week</option><option value="30">30 days at a time</option></select></label></div>
+<div id="period-report" aria-live="polite"></div>
+<p class="quiet small">The comparison uses adjacent periods with 1,440 scanned minutes per UTC day. It includes unresolved bursts. Tool coverage and audience size can change. A rise in traffic alone cannot establish an increase in attacks.</p>
+</div>
+<div class="box paper">
+<div class="flex"><h3>Bursts over time</h3><label class="inline">Show<select id="history-metric"><option value="cases">Bursts per day</option><option value="views">Burst views per day</option><option value="peak">Largest five-minute peak</option><option value="minutes">Minutes scanned</option><option value="flagged">Flagged burst views</option><option value="medianMs">Homepage response (ms)</option><option value="slow">Slow samples</option><option value="failures">Failed samples</option></select></label></div>
+<p id="history-note" class="quiet"></p><div class="history" id="history"></div>
+<div class="flex controls" id="navigation"><button id="earlier">← Earlier</button><p id="history-page" class="mono"></p><button id="later">Later →</button></div>
+<p class="quiet small">UTC dates. A dash means no coverage figure was published. Partial days can miss cases. Automated scans restart at midnight UTC. A burst crossing midnight may be split or missed.</p>
+</div>
+<div class="duo">
+<div class="box paper"><h3>Which tools saw the biggest bursts?</h3><label class="inline">Rank by<select id="target-metric"><option value="views">Burst views</option><option value="cases">Number of bursts</option><option value="peak">Five-minute peak</option></select></label>
+<div id="targets"></div><p class="quiet small">Includes every evidence level. Automated case rankings exclude Robot Watch itself. Popular links can also trigger a case. Select a name to find its cases.</p>
+</div>
+<div class="box paper health"><div class="flex"><h3>How was the site responding?</h3><a href="#method">How we check</a></div>
+<div id="health"></div>
+<p class="quiet small">A separate check samples the CoolCode homepage. A response can be slow for many reasons. A successful sample can miss a brief outage or a problem on another page.</p></div></div>
 </section>
 <section class="chapter" id="crawlers" hidden aria-labelledby="crawl-title">
 <p class="eyebrow">Everyday crawlers · Browser reports</p>
@@ -225,6 +287,7 @@
 </div>
 <div id="request-status" role="status" aria-atomic="true">Reading published HTTP requests…</div>
 <div class="crawl-summary" id="request-summary" hidden></div>
+<div id="patterns" hidden></div>
 <aside id="http-finding" class="clue" hidden aria-labelledby="http-finding-title">
 <h3 id="http-finding-title">Which name drew the most 404s in one day?</h3>
 <p id="http-example"></p>
@@ -283,29 +346,6 @@
 <button id="next-quiz" hidden>Next question →</button>
 </div>
 </section>
-<section class="chapter" id="trends" hidden aria-labelledby="history-title">
-<p class="eyebrow">Archive index</p>
-<div class="section-head"><h2 id="history-title">When did traffic surge?</h2><span class="quiet" id="trend-range"></span></div>
-<div class="box paper" id="ledger">
-<div class="flex"><h3>Are bursts getting worse?</h3>
-<label class="inline">Compare<select id="period"><option value="1">Day over day</option><option value="7" selected>Week over week</option><option value="30">30 days at a time</option></select></label></div>
-<div id="period-report" aria-live="polite"></div>
-<p class="quiet small">The comparison uses adjacent periods with 1,440 scanned minutes per UTC day. It includes unresolved bursts. Tool coverage and audience size can change. A rise in traffic alone cannot establish an increase in attacks.</p>
-</div>
-<div class="box paper">
-<div class="flex"><h3>Cases over time</h3><label class="inline">Show<select id="history-metric"><option value="cases">Bursts per day</option><option value="views">Burst views per day</option><option value="peak">Largest five-minute peak</option><option value="minutes">Minutes scanned</option><option value="flagged">Flagged burst views</option><option value="medianMs">Homepage response (ms)</option><option value="slow">Slow samples</option><option value="failures">Failed samples</option></select></label></div>
-<p id="history-note" class="quiet"></p><div class="history" id="history"></div>
-<div class="flex controls" id="navigation"><button id="earlier">← Earlier</button><p id="history-page" class="mono"></p><button id="later">Later →</button></div>
-<p class="quiet small">UTC dates. A dash means no coverage figure was published. Partial days can miss cases. Automated scans restart at midnight UTC. A burst crossing midnight may be split or missed.</p>
-</div>
-<div class="duo">
-<div class="box paper"><h3>Which tools saw the biggest bursts?</h3><label class="inline">Rank by<select id="target-metric"><option value="views">Burst views</option><option value="cases">Number of bursts</option><option value="peak">Five-minute peak</option></select></label>
-<div id="targets"></div><p class="quiet small">Includes every evidence level. Automated case rankings exclude Robot Watch itself. Popular links can also trigger a case. Select a name to find its cases.</p>
-</div>
-<div class="box paper health"><div class="flex"><h3>How was the site responding?</h3><a href="#method">How we check</a></div>
-<div id="health"></div>
-<p class="quiet small">A separate check samples the CoolCode homepage. A response can be slow for many reasons. A successful sample can miss a brief outage or a problem on another page.</p></div></div>
-</section>
 <section id="libraries" class="chapter" aria-labelledby="library-title">
 <p class="eyebrow">Across the web</p>
 <div class="section-head"><h2 id="library-title">What libraries saw</h2><a class="button" href="./libraries/">Contribute a study ↗</a></div>
@@ -346,7 +386,7 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 </details>
 <details id="sources"><summary>Download and cite the archive</summary>
 <p>CoolCode compiles the burst archive from its own counters and homepage checks. Automated releases wait at least 24 hours after the UTC day ends. The first five cases were reviewed separately at launch. Dates describe the observations in UTC. Coverage may be partial. The numbers only describe the activity CoolCode can measure. Automated scans include eligible public browser tools. They exclude Robot Watch itself, site pages, Notice Guide and Password Exposure Check.</p>
-<p id="updated"></p><p id="collector-status"></p>
+<p id="updated"></p>
 <p><a href="./data/archive.json">Download archive JSON</a> · <a href="./libraries.json">Library references</a> · <a href="https://github.com/jsdyer/robotwatch">Source and documentation</a> · <a href="https://github.com/jsdyer/robotwatch/commits/main/">Revision history</a></p>
 <p>When citing a case, include CoolCode, the tool name, the UTC date and the case link. Refer to the original publishers for the terms governing library material.</p></details>
 </div></section>

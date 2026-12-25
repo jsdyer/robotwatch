@@ -5,10 +5,18 @@ By Jeffrey Dyer
 [Explore the case archive](https://coolcode.ca/robotwatch/) · [Library contributions](https://coolcode.ca/robotwatch/libraries/) · [Download JSON](https://coolcode.ca/robotwatch/data/archive.json)
 
 <!-- coolcode:guide -->
-Compare the minute when Planet Papers drew 146 views with its earlier five-minute peak of 116. Try the bot quiz and look for software names on newer cases.
+Open the Christmas study and compare Planet Papers across two bursts. Its busiest minute grew from 31 to 146 views and accounted for 18.6% of the first burst and 33.0% of the second.
 <!-- /coolcode:guide -->
 
 ## Reading the time capsule
+
+[Case files](https://coolcode.ca/robotwatch/#archive) combines automatically detected tool bursts with manually written sitewide studies. Search for a tool, date or study keyword such as ShapBot. The Christmas entry has a [permanent page](https://coolcode.ca/robotwatch/cases/2026-12-25-christmas-crawl/) and the original interactive link. Studies have no single-tool peak, so sorting by a burst measurement lists studies last. The burst detector, downloads, coverage record, tool comparisons and trend counts still include only measured bursts. A local CSV opens a separate set of replays.
+
+The [field log](https://coolcode.ca/robotwatch/#field-log) automatically finds tools with another burst on a later date, bursts with at least half the views in one minute, and fully screened bursts with every view flagged. For each UTC day it also selects a name for 404s and a name for watched files when at least 25% of that name’s requests match. The largest matching count wins within each category, with ties broken by label. These editorial thresholds describe observations only. Each note opens the relevant record. Notes are computed from the dated archive, so corrected releases can change them.
+
+The [burst graphs](https://coolcode.ca/robotwatch/#trends) use the published case ID and UTC date. For the busiest minute or five minutes divide the peak by all views in that burst. For pace divide views by duration. Automation share requires every view to have been screened. A dash leaves missing values out of comparisons. For example, Planet Papers had 31 of 167 views in one minute on December 22 and 146 of 442 on December 24. The graph highlights a repeat tool when its consecutive observations fall on distinct dates with one case each. This can describe a change in timing without identifying its cause.
+
+The HTTP graph updates with each released day. Select a reported software name to see how often it appears, which tool keeps showing up and what share of its requests returned a 404 or asked for a watched file. Counts for the same name and UTC date provide each denominator. Changes in share require consecutive complete dates with published figures. Partial days, estimates and missing values remain labelled. The graphs read the existing permanent public summaries and make no new measurement requests.
 
 Open [Data Drawer on December 24](https://coolcode.ca/robotwatch/cases/2026-12-24-datadrawer-1/) for a printable record. Replay the peak in the explorer, put two cases on a shared scale, or compare tools, days and crawler families. The JSON download, stable case links and Git history preserve what was measurable at the time. A case ID combines the UTC day, tool identifier and sequence within that day.
 
@@ -99,6 +107,8 @@ The collector uses the last validated public catalogue for up to 24 hours if a f
 GitHub checks the feed every six hours and on manual dispatch. Validated summaries accumulate in [web/data/archive.json](web/data/archive.json). A conflicting case, stale check or invalid field stops publication and preserves earlier files. The status timestamp is the collector check, independent of the latest incident date. An empty day with coverage differs from a missing day. After a publication gap longer than 90 days, recover earlier sealed summaries from the archive database and validate them against the existing file before committing. Preserve permanent links and document corrections in commit history.
 
 ## Expand or customize
+
+Edit the share thresholds in `web/casebook.js` with the matching explanation in `web/index.html`. Run the model, build and browser tests below. A change here affects only the field log. Keep the archival detector separate. The HTTP graph uses published names from `web/data/requests.json` automatically. Each time a new archive version is built, the existing graph and the field log update with it.
 
 * Add public references to [web/libraries.json](web/libraries.json) with the publication year, institution, region, source link, summary and limitations. Follow the [contribution guide](https://coolcode.ca/robotwatch/libraries/). Obtain approval before publishing contributed material. The local aggregate CSV exercise runs in the browser and never adds files to the archive.
 * Eligible tool names come from the public CoolCode catalogue. Review exclusions and thresholds in [worker/collector.mjs](worker/collector.mjs), the matching display and local detector in web/app.js, and checks in scripts/refresh.py together. Version any method change and retain older observations. For additional crawler network checks, confirm that the CoolCode counter supports the exact label and update the lists in worker/collector.mjs, scripts/refresh.py and web/insights.js together. Run the synthetic collector and import tests before deploying the collector and refreshing the archive.
