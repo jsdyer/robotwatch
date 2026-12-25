@@ -41,6 +41,15 @@ For supported names, the CoolCode counter compares the source of a report with a
 
 The optional `agents[].network` object contains exactly two counts, `match` and `outside`. They must sum to that family’s views. If either count is between one and nine, both stay private so that subtraction cannot expose the smaller group. A published daily family total below the sum of its visible cases also blocks the network breakdown. Zero means a complete check found no views on that side. An absent object means there is no publishable result. The first five cases predate these checks. Robot Watch keeps no addresses or network ranges to reconstruct them later.
 
+### Why the quiz asks about shared networks
+
+On December 25, 2026 UTC we compared the unique IPv4 prefixes in the official [OAI-SearchBot list](https://openai.com/searchbot.json) and [GPTBot list](https://openai.com/gptbot.json). The January 2 search edition contained 39 prefixes. The September 22 GPTBot edition contained 18. Their intersection contained six identical prefixes. This dated example describes public lists independently of any CoolCode traffic. See [OpenAI’s crawler guide](https://developers.openai.com/api/docs/bots) for how the two crawlers differ.
+
+To review a later pair, compare the sets of exact IPv4 networks in each file’s prefixes array after checking both creation times. Count unique entries and their intersection. Do not treat different prefix lengths as identical. Retain dates and file digests when adding a new example. Update the explanation, question and browser test together. The current example uses these SHA-256 digests in search and GPTBot order.
+
+- `81806b1665e9bbbc5e0f307b847ad34f7027abc19e0d2d5d3eca1864bf361be6`
+- `a24d1fa34f094d303400bdf13c45c5e9726e0b553780d16a52f9ba1b790acc72`
+
 ## Privacy and preservation
 
 The scheduled collector reads existing minute counters and rotating aggregate sketches. It writes only summaries to a separate archive. It keeps no visitor records, addresses, fingerprints, raw browser strings, referrers, exact incident times or browsing sequences. Estimated distinct network addresses appear in bands of 25 only with sufficient coverage. Addresses can change or be shared. Do not interpret them as people. Small chart blocks and daily sitewide crawler families below ten loads are omitted. The sitewide family rankings cannot establish which software appeared in a specific case. Case labels use the separate tool-specific checks above. Robot Watch itself, site pages, Notice Guide and Password Exposure Check are excluded from the automatic burst detector.

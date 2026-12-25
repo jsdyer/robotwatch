@@ -374,6 +374,12 @@ const questions=[
     source:'OpenAI’s crawler guide',url:'https://developers.openai.com/api/docs/bots'
   },
   {
+    prompt:'A request comes from an address on OpenAI’s search crawler list. Can we tell from that alone whether it was gathering training data?',
+    choices:['Yes, it must be for search','Yes, it must be for training','No, the lists overlap'],correct:2,
+    clue:'Six of the 39 ranges on the OAI-SearchBot list also appeared on the GPTBot list when we compared them on December 25, 2026 UTC. A shared address can fit either name. The user agent adds a clue about the purpose.',
+    source:'Compare OpenAI’s crawler descriptions and lists',url:'https://developers.openai.com/api/docs/bots'
+  },
+  {
     prompt:'Which kind of page can Googlebot visit?',
     choices:['Both mobile and desktop','Desktop only','Mobile only'],correct:0,
     clue:'Google uses two Googlebot crawlers. One simulates a phone, the other a desktop. Seeing a mobile browser description alone is a poor way to count people holding phones.',

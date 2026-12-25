@@ -91,6 +91,11 @@
 <p id="network-note"></p>
 <div id="network-rows"></div>
 <p id="network-limits" class="quiet small">A match supports the claim but cannot prove who sent a request or why. A network outside the list doesn’t prove a fake name. Lists can change.</p>
+<details id="shared-ranges">
+<summary>Could two bots use the same address?</summary>
+<p>Yes. We compared two of OpenAI’s public lists on December 25, 2026 UTC. <b>Six ranges appeared on both lists.</b> A request from one of those ranges could fit either name.</p>
+<p>The <a href="https://openai.com/searchbot.json" rel="noreferrer">OAI-SearchBot list</a> had 39 ranges and the <a href="https://openai.com/gptbot.json" rel="noreferrer">GPTBot list</a> had 18. Each range is a block of network addresses. These figures describe the lists themselves, independently of any CoolCode visits. The files can change.</p>
+</details>
 </div>
 <p class="quiet small"><a href="#agent-method">How we check names and networks</a></p>
 </div>
