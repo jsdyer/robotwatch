@@ -147,7 +147,6 @@ thead{background:#eeedf4}
 .row .flex>*{overflow-wrap:anywhere}
 .row .track{margin:6px 0 2px}
 .row a{font-weight:680}
-#bots .track i{background:var(--green)}
 #history-note{margin-top:9px}
 #navigation{margin-bottom:14px}
 #navigation button{font-size:13px}
@@ -287,4 +286,68 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
  .clue,#software,.scope{break-inside:avoid}
  .clue p,#software p,#software .small,#agent-rows .row{font-size:12px}
  #software a{display:none}
+}
+
+/* Published daily labels have independent coverage from the burst replay. */
+.masthead .deck a{color:var(--sea);text-decoration:underline}
+.masthead nav a[href="#crawlers"]{color:var(--gold)}
+#crawlers{scroll-margin-top:18px}
+#crawlers .crawl-panel{border-top:5px solid var(--green)}
+.crawl-filters{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto auto;gap:14px;align-items:end}
+.crawl-filters select{width:100%}
+#crawl-csv{background:var(--deep);color:white}
+#crawl-csv:not(:disabled):hover{background:var(--violet)}
+#crawl-status{margin:15px 0;font-size:14px;color:var(--quiet)}
+.crawl-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;background:var(--navy);color:white;border-radius:10px;padding:18px 21px}
+.crawl-summary b{display:block;font-size:clamp(25px,3vw,37px);line-height:1.22;letter-spacing:-.05em;color:var(--sea);overflow-wrap:anywhere}
+.crawl-summary div:last-child b{color:var(--gold)}
+.crawl-summary span{display:block;font-size:14px;margin-top:5px}
+.crawl-pair,.crawl-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin:23px 0 18px}
+.crawl-roles{grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0}
+.crawl-roles div{border-left:3px solid var(--violet);padding-left:12px}
+.crawl-roles div:nth-child(2){border-color:#ad6215}
+.crawl-roles div:last-child{border-color:var(--green)}
+.crawl-pair h3,.crawl-tools-heading{margin-bottom:8px}
+.crawl-list{max-height:384px;overflow:auto;overflow-wrap:anywhere;margin:12px 0;padding-right:5px;font-size:15px;scrollbar-color:#a4a0b3 #ece9ee}
+.crawl-list:empty{display:none}
+.crawl-list small{display:block;color:var(--quiet);font-size:13px;font-weight:500}
+#bots button{width:100%;text-align:left;margin-bottom:7px;padding:10px 12px;font-size:15px;border-color:var(--line)}
+#bots button:hover{border-color:var(--violet)}
+#bots button:focus-visible{outline-offset:-4px}
+#bots button strong{color:var(--violet)}
+#bots .track,.crawl-stack{height:9px;margin:7px 0}
+#bots .track i{background:var(--violet)}
+.crawl-stack{display:flex;overflow:hidden;border-radius:3px}
+.crawl-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;font-weight:630}
+.crawl-key span::before{display:inline-block;content:"";width:.76em;height:.76em;border-radius:2px;margin-right:5px}
+.crawl-key span:first-child::before,.crawl-stack i:first-child{background:var(--green)}
+.crawl-key span:nth-child(2)::before,.crawl-stack i:nth-child(2){background:#ad6215}
+.crawl-key span:last-child::before,.crawl-stack i:last-child{background:#868099}
+#crawl-days button{min-height:28px;padding:0;background:none;border:0;text-decoration:underline;text-underline-offset:3px;color:var(--violet);font-size:15px}
+#crawl-days button:hover{text-decoration-thickness:2px}
+#crawl-days button:focus-visible{outline-offset:0}
+#crawl-days>div,#crawl-tools>div{padding:10px 0 12px;border-bottom:1px solid var(--line)}
+.crawl-tools-heading{border-top:1px solid var(--line);padding-top:20px}
+#crawl-find{max-width:100%}
+#crawl-search{width:15em}
+#crawl-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+#crawl-tools p{grid-column:1/-1}
+#crawl-tools a{font-weight:670}
+#crawl-tools small{margin-top:3px}
+#crawl-guide{background:#eeebfa;padding:18px;border-radius:9px;margin-top:20px}
+#crawl-guide p{font-size:15px}
+#crawl-guide .small{font-size:14px}
+.duo .health{margin-top:0}
+@media(max-width:910px){
+ .crawl-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .crawl-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+}
+@media(max-width:700px){
+ .crawl-pair,.crawl-roles,#crawl-tools{grid-template-columns:minmax(0,1fr);gap:14px}
+ #crawl-tools{gap:0}
+ .crawl-summary,#crawl-guide{padding:14px}
+ .crawl-filters{grid-template-columns:auto 1fr;gap:10px}
+ .crawl-filters label{grid-column:1/-1}
+ .crawl-filters button{padding-inline:7px}
+ .crawl-summary span{font-size:13px}
 }

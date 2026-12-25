@@ -41,7 +41,7 @@ function robotWatchClue(row, cases) {
   };
 }
 
-const robotWatchNetworkFamilies = new Set(['Googlebot','Other Google','Bingbot','OAI-SearchBot','GPTBot','ChatGPT-User',
+const robotWatchNetworkFamilies = new Set(['Googlebot','Other Google','Bingbot','OAI-SearchBot','OAI-AdsBot','Amzn-SearchBot','Amzn-User','GPTBot','ChatGPT-User',
   'PerplexityBot','Perplexity-User','Common Crawl','Applebot','DuckDuckGo','Amazonbot','ClaudeBot','Claude-SearchBot','Claude-User']);
 function robotWatchAgents(row) {
   // The archive validator enforces the full list of recognised names and thresholds.

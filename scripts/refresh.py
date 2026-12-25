@@ -8,11 +8,14 @@ from urllib.request import urlopen, Request
 ROOT = Path(__file__).resolve().parents[1]
 FEED = 'https://coolcode-robotwatch.jeffdyer.workers.dev/archive.json'
 FIELDS = 'name day duration views checked flags peak peak1 reach peakReach all matched bins across tool id kind health'
-FAMILIES = set("Googlebot|Other Google|Bingbot|Other Bing|OAI-SearchBot|GPTBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Amazonbot|Applebot|Bytespider|Meta|Common Crawl|Internet Archive|DuckDuckGo|Other search|SEO crawlers|Link previews|Other crawler|Headless browser|Script|WebDriver|Unnamed verified bot".split('|'))
+FAMILIES = set("Googlebot|Other Google|Bingbot|Other Bing|OAI-SearchBot|GPTBot|OAI-AdsBot|Amzn-SearchBot|Amzn-User|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Amazonbot|Applebot|Bytespider|Meta|Common Crawl|Internet Archive|DuckDuckGo|Other search|SEO crawlers|Link previews|Other crawler|Headless browser|Script|WebDriver|Unnamed verified bot".split('|'))
 BROWSERS = {'Headless','Edge','Opera','Samsung Internet','Firefox','Chrome','Safari','Other','Unknown'}
-NETWORK_FAMILIES = {'Googlebot','Other Google','Bingbot','OAI-SearchBot','GPTBot','ChatGPT-User',
+NETWORK_FAMILIES = {'Googlebot','Other Google','Bingbot','OAI-SearchBot','GPTBot','OAI-AdsBot','Amzn-SearchBot','Amzn-User','ChatGPT-User',
                     'PerplexityBot','Perplexity-User','Common Crawl','Applebot','DuckDuckGo','Amazonbot',
                     'ClaudeBot','Claude-SearchBot','Claude-User'}
+INDEXING_FAMILIES = {'Googlebot','Bingbot','OAI-SearchBot','GPTBot','PerplexityBot','Common Crawl',
+                     'Applebot','DuckDuckGo','Amazonbot','Amzn-SearchBot','ClaudeBot','Claude-SearchBot'}
+EXCLUDED_TOOLS = {'site','robotwatch','noticeguide','pwncheck-kanon'}
 
 
 def require(ok):
@@ -76,7 +79,7 @@ def case_agents(c):
 def case(c):
     keys(c,FIELDS + (' agents' if isinstance(c,dict) and 'agents' in c else ''))
     day(c['day'])
-    require(re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', c['tool']) and c['tool'] not in {'site','robotwatch','noticeguide','pwncheck-kanon'})
+    require(re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', c['tool']) and c['tool'] not in EXCLUDED_TOOLS)
     require(re.fullmatch(re.escape(c['day']+'-'+c['tool']+'-')+'[1-9][0-9]*', c['id']))
     require(1<=len(c['name'])<=200 and c['name'].isprintable())
     integer(c['duration'],1,1440)
@@ -111,30 +114,64 @@ def case(c):
     health(c['health'])
 
 
+def daily_bot(b, shown, outcomes):
+    require(isinstance(b,dict))
+    keys(b,'day family views'+(' network' if 'network' in b else '')+(' tools' if 'tools' in b else ''))
+    day(b['day'])
+    family,views=b['family'],b['views']
+    require(isinstance(family,str) and family in FAMILIES)
+    integer(views,10)
+    key=(b['day'],family)
+    # Preserve legacy rows with independent coverage. New evidence needs
+    # the daily total to cover every published case carrying the same label.
+    remainder=views-shown.get(key,0)
+    require(not 0 < remainder < 10)
+    if key in outcomes or 'network' in b or 'tools' in b:
+        require(remainder>=0)
+    if 'network' in b:
+        require(family in NETWORK_FAMILIES)
+        network=b['network']
+        keys(network,'match outside')
+        for field in ('match','outside'):
+            n=network[field]
+            integer(n,0,views)
+            left=n-outcomes.get(key,{}).get(field,0)
+            require((n==0 or n>=10) and (left==0 or left>=10))
+        checked=network['match']+network['outside']
+        require(checked>=10 and (views==checked or views-checked>=10))
+    if 'tools' in b:
+        require(family in INDEXING_FAMILIES)
+        # No per-tool views are present. The collector enforces the eligible
+        # match floor even on days when the split must remain private.
+        limit=b['network']['match'] if 'network' in b else views
+        require(limit>=10 and isinstance(b['tools'],list) and 0<len(b['tools'])<=limit)
+        ids=set()
+        for entry in b['tools']:
+            keys(entry,'tool name')
+            tool,name=entry['tool'],entry['name']
+            require(isinstance(tool,str) and len(tool)<=100 and re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*',tool))
+            require(tool not in EXCLUDED_TOOLS and tool not in ids)
+            require(isinstance(name,str) and name.strip() and len(name)<=200 and name.isprintable())
+            ids.add(tool)
+
+
 def validate(archive):
     keys(archive,'version updated cases bots health coverage')
     require(archive['version']==1 and len(archive['cases'])>=5)
     day(archive['updated'])
     shown={}
-    network_keys=set()
+    outcomes={}
     for c in archive['cases']:
         case(c)
         for row in c.get('agents',[]):
             key=(c['day'],row['family'])
             shown[key]=shown.get(key,0)+row['views']
             if 'network' in row:
-                network_keys.add(key)
+                totals=outcomes.setdefault(key,{'match':0,'outside':0})
+                for field in totals:
+                    totals[field]+=row['network'][field]
     for b in archive['bots']:
-        keys(b,'day family views')
-        day(b['day'])
-        require(isinstance(b['family'],str) and b['family'] in FAMILIES)
-        integer(b['views'],10)
-        # Independent sitewide counts can miss loads. Protect a small
-        # positive remainder that could be exposed by subtraction.
-        key=(b['day'],b['family'])
-        remainder=b['views']-shown.get(key,0)
-        require(not 0 < remainder < 10)
-        require(key not in network_keys or remainder>=0)
+        daily_bot(b,shown,outcomes)
     for h in archive['health']:
         day(h['day'])
         health({k:v for k,v in h.items() if k!='day'})
@@ -161,8 +198,15 @@ def merge(existing,feed,now):
         stamp=packet['day']
         require(day(stamp)>=date(2026,12,24) and day(stamp)+timedelta(days=2)<=checked.date() and stamp not in seen)
         seen.add(stamp)
-        require(all(r['day']==stamp for r in packet['cases']+packet['bots']))
+        require(isinstance(packet['cases'],list) and isinstance(packet['bots'],list))
+        require(all(isinstance(r,dict) and r.get('day')==stamp for r in packet['cases']+packet['bots']))
+        require(all(isinstance(b.get('family'),str) for b in packet['bots']))
         require(all(r['kind']!='context' and r['all'] is None for r in packet['cases']))
+        require(len(packet['bots'])==len({b['family'] for b in packet['bots']}))
+        if any(d['day']==stamp for d in existing['coverage']):
+            # A sealed day cannot acquire, lose or revise a family on replay.
+            old=[b for b in existing['bots'] if b['day']==stamp]
+            require(len(old)==len(packet['bots']) and all(b in old for b in packet['bots']))
         health(packet['health'])
         incoming={'cases':packet['cases'],'bots':packet['bots'],'coverage':[dict(day=stamp,minutes=packet['minutes'])],
                   'health':[dict(day=stamp,**packet['health'])] if packet['health'] else []}

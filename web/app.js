@@ -345,6 +345,7 @@ function useData(list,label='',focus=''){
   local=Boolean(label);cases=list;current=cases.find(r=>r.id===focus)||[...cases].sort(dates)[0];
   other=null;clear();show('archive-ready',true);show('reset',local);show('go-back',local&&Boolean(archive));
   show('trends',!local&&Boolean(archive));
+  show('crawlers',!local&&Boolean(archive));
   text('archive-status',local?label:n(cases.length)+' archived · Updated '+pretty(archive.updated)+' UTC');
   show('load-error',false);
   warn(local?'Local results only. '+(archive?'This view cannot be shared by link.':'The public archive is currently unavailable.'):focus&&current?.id!==focus?'That case is unavailable. Showing the latest archive instead.':'');
@@ -356,7 +357,7 @@ function route(){
     useData(archive.cases,'',id);
     $('archive').scrollIntoView();
   }
-  if(['#sources','#agent-method'].includes(location.hash))$(location.hash.slice(1)).open=true;
+  if(['#sources','#agent-method','#crawl-method'].includes(location.hash))$(location.hash.slice(1)).open=true;
 }
 window.addEventListener('hashchange',route);
 // These are documented examples. No question depends on an observed case or a visitor.
@@ -511,13 +512,110 @@ function rank(id,list,metric,empty){
 function targetRank(){
   rank('targets',[...grouped(archive.cases,'name').values()],$('target-metric').value,'No cases have been archived yet.');
 }
-function botRank(){
-  const day=$('bot-day').value;
-  const rows=archive.bots.filter(b=>day==='all'||b.day===day);
-  rank('bots',[...grouped(rows,'family').values()],'views','No daily labels to show. The archive delays publication and withholds small groups.');
-}
 $('target-metric').onchange=targetRank;
-$('bot-day').onchange=botRank;
+function crawlerActivity(){
+  const model=robotWatchCrawlers,data=model.read(archive);
+  const who=$('bot-name'),when=$('bot-day'),search=$('crawl-search');
+  function options(field,group,values){
+    if(!values.length)return;
+    const part=el('optgroup');
+    part.label=group;
+    for(const [id,name] of values)part.append(new Option(name,id));
+    field.append(part);
+  }
+  options(who,'Companies',[...model.groups.keys()].sort().map(v=>[v,v+' · all names']));
+  options(who,'Reported names and signals',[...new Set(data.rows.map(r=>r.family))].sort().map(v=>[v,v]));
+  options(when,'Single day',data.dates.map(v=>[v,pretty(v)]));
+  const count=(x,word)=>n(x)+' '+word+(x===1?'':'s');
+  const result=r=>r.checked?n(r.match)+' of '+n(r.checked)+' checks matched · '+pct(r.match,r.checked):'No public checks';
+  let view;
+  function showTools(){
+    const root=$('crawl-tools'),term=search.value.toLocaleLowerCase('en-CA').trim();
+    const tools=view.tools.filter(r=>(r.name+' '+r.tool).toLocaleLowerCase('en-CA').includes(term));
+    show('crawl-find',view.tools.length>0);
+    root.replaceChildren();
+    root.scrollTop=0;
+    if(!tools.length){
+      root.append(el('p',view.tools.length?'No matching tool. Try a shorter name.':
+        'No public tool list for this selection. Some types of request never name tools here, including fetches on behalf of a user.','quiet'));
+      return;
+    }
+    for(const r of tools){
+      const row=el('div'),line=el('div',null,'flex');
+      line.append(link('https://coolcode.ca/'+r.tool+'/',r.name),el('b',count(r.days,'day')));
+      row.append(line,el('small',r.families.join(' · ')+' · Last shown '+pretty(r.latest)));
+      root.append(row);
+    }
+  }
+  function draw(){
+    view=model.select(data,who.value,when.value);
+    const {total,first,last}=view,valid=view.rows.length>0;
+    show('crawl-index',valid);
+    $('crawl-csv').disabled=!valid;
+    const span=first&&last?(first===last?pretty(last):pretty(first)+' – '+pretty(last))+' UTC':'';
+    if(!valid){
+      text('crawl-status',data.rows.length?'No published counts for this selection. '+span+
+        '. Small groups or missing reports can leave a gap. Try all names or a longer period.':
+        'Waiting for the first daily figures. Names need ten tool views in a UTC day. Results appear at least 24 hours after that day ends, even if there was no burst.');
+      return;
+    }
+    text('crawl-status',span+' · Only names with ten or more tool views in a day appear here. A missing day can still have visits.');
+    const summary=$('crawl-summary');
+    summary.replaceChildren();
+    for(const [number,unit] of [[n(total.views),'Published tool views'],[n(total.days),'Days with a report'],
+      [total.checked?pct(total.match,total.checked):'—',total.checked?n(total.match)+' of '+n(total.checked)+' checks matched':'No published checks'],
+      [n(total.missing),'Views without a public check']]){
+      const cell=el('div');
+      cell.append(el('b',number),el('span',unit));
+      summary.append(cell);
+    }
+    const board=$('bots'),daily=$('crawl-days');
+    board.replaceChildren();daily.replaceChildren();
+    board.scrollTop=daily.scrollTop=0;
+    for(const r of view.labels){
+      const button=el('button'),line=el('span',null,'flex');
+      button.type='button';
+      line.append(el('strong',r.name),el('b',count(r.views,'view')));
+      button.append(line,track(r.views,view.labels[0].views),el('small',count(r.days,'day')+' · '+result(r)));
+      button.onclick=()=>{who.value=r.name;draw();who.focus();};
+      board.append(button);
+    }
+    const peak=view.daily.reduce((max,r)=>Math.max(max,r.views),0);
+    for(const r of view.daily){
+      const day=el('div'),line=el('div',null,'flex'),bar=el('div',null,'crawl-stack');
+      const date=el(view.daily.length>1?'button':'b',pretty(r.name));
+      if(view.daily.length>1){
+        date.type='button';
+        date.setAttribute('aria-label','Show only '+pretty(r.name)+' UTC');
+        date.onclick=()=>{when.value=r.name;draw();when.focus();};
+      }
+      line.append(date,el('b',count(r.views,'view')));
+      bar.setAttribute('aria-hidden','true');
+      for(const v of [r.match,r.outside,r.missing]){
+        const part=el('i');
+        part.style.width=(100*v/peak)+'%';
+        bar.append(part);
+      }
+      day.append(line,bar,el('small',r.checked?result(r)+' · '+n(r.outside)+' outside'+
+        (r.missing?' · '+n(r.missing)+' without a public check':''):'No public checks for this day'));
+      daily.append(day);
+    }
+    search.value='';
+    showTools();
+  }
+  search.oninput=showTools;
+  who.onchange=when.onchange=draw;
+  $('crawl-clear').onclick=()=>{when.value=who.value='all';draw();};
+  $('crawl-csv').onclick=()=>{
+    if(!view.rows.length)return;
+    const csv=new Blob([model.csv(view)],{type:'text/csv;charset=utf-8'});
+    const a=el('a');
+    a.href=URL.createObjectURL(csv);
+    a.download='robot-watch-'+view.first+'-to-'+view.last+'.csv';
+    try{a.click();}finally{setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+  };
+  draw();
+}
 function showArchive(){
   const daily=grouped(archive.cases,'day');
   for(const d of archive.coverage){
@@ -547,7 +645,6 @@ function showArchive(){
   }
   days=[...daily.values()].map(r=>({...r,day:r.name})).sort((a,b)=>dates(b,a));
   if(days.length)text('trend-range',pretty(days[0].day)+' – '+pretty(days.at(-1).day)+' UTC');
-  for(const date of [...new Set(archive.bots.map(b=>b.day))].sort().reverse())$('bot-day').add(new Option(pretty(date),date));
   const checks=$('health');
   if(archive.health.length){
     const totals=archive.health.slice().sort(dates);
@@ -556,7 +653,7 @@ function showArchive(){
     tab.tabIndex=0;checks.append(tab);
   }else checks.append(el('p','No independent homepage samples have been published yet. Earlier bursts have no service reading.','quiet'));
   text('updated','Archive updated '+pretty(archive.updated)+' UTC. '+n(archive.cases.length)+' published cases.');
-  ledger();trend();targetRank();botRank();
+  ledger();trend();targetRank();crawlerActivity();
 }
 function library(entries){
   if(!Array.isArray(entries)||!entries.length)return;
@@ -693,8 +790,8 @@ async function start(){
     if(location.hash.startsWith('#case='))route();
     else if(location.hash){
       const id=location.hash.slice(1);
-      if(['sources','agent-method'].includes(id))$(id).open=true;
-      if(['ledger','trends','libraries','sources','agent-method','method','lab','archive','crawlers','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['sources','agent-method','crawl-method'].includes(id))$(id).open=true;
+      if(['ledger','trends','crawl-method','libraries','sources','agent-method','method','lab','archive','crawlers','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

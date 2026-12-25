@@ -5,14 +5,18 @@ const date=m=>new Date(m*60000).toISOString().slice(0,10);
 const start=Date.parse('2026-12-24T00:00Z')/60000;
 const reviewedThrough=Date.parse('2026-12-24T19:43Z')/60000;
 const exclude=new Set(['noticeguide','pwncheck-kanon','site','robotwatch']);
-const allowedFamilies=new Set(['Googlebot','Other Google','Bingbot','Other Bing','OAI-SearchBot','GPTBot',
+const allowedFamilies=new Set(['Googlebot','Other Google','Bingbot','Other Bing','OAI-SearchBot','GPTBot','OAI-AdsBot','Amzn-SearchBot','Amzn-User',
  'ChatGPT-User','ClaudeBot','Claude-SearchBot','Claude-User','PerplexityBot','Perplexity-User','Amazonbot',
  'Applebot','Bytespider','Meta','Common Crawl','Internet Archive','DuckDuckGo','Other search','SEO crawlers',
  'Link previews','Other crawler','Headless browser','Script','WebDriver','Unnamed verified bot']);
 const browsers=new Set(['Headless','Edge','Opera','Samsung Internet','Firefox','Chrome','Safari','Other','Unknown']);
 // A family can be eligible even if no usable list was available at the time.
-const networkFamilies=new Set(['Googlebot','Other Google','Bingbot','OAI-SearchBot','GPTBot','ChatGPT-User',
+const networkFamilies=new Set(['Googlebot','Other Google','Bingbot','OAI-SearchBot','GPTBot','OAI-AdsBot','Amzn-SearchBot','Amzn-User','ChatGPT-User',
  'PerplexityBot','Perplexity-User','Common Crawl','Applebot','DuckDuckGo','Amazonbot','ClaudeBot','Claude-SearchBot','Claude-User']);
+// Report only automatic crawlers here. A user-triggered fetch or a family
+// that mixes manual and automatic products must never reveal tool names.
+const indexingFamilies=new Set(['Googlebot','Bingbot','OAI-SearchBot','GPTBot','PerplexityBot',
+ 'Common Crawl','Applebot','DuckDuckGo','Amazonbot','Amzn-SearchBot','ClaudeBot','Claude-SearchBot']);
 export function health(probes) {
  if(!probes.length)return null;
  const ok=probes.filter(p=>p.status>=200&&p.status<300).map(p=>p.ms).sort((a,b)=>a-b);
@@ -195,6 +199,74 @@ async function addAgents(db,candidates,bots){
  await addNetworkChecks(db,candidates,uncertain);
  for(const {item,visible} of candidates)if(visible.length)item.agents=visible;
 }
+// Compare the independent daily family counter to per-tool evidence, even
+// when no tool ever reached the burst threshold. Every measured minute must
+// balance before it can contribute any evidence. An older minute with no
+// checks contributes to the unknown remainder, never to the outside count.
+async function dailyEvidence(db,begin,end){
+ try{
+  return await query(db,`WITH observations AS (
+    SELECT minute,tool,replace(reason,'Verified bot · ','') AS family,
+      0 AS tested,'' AS status,views FROM detail_minutes
+    WHERE minute>=?1 AND minute<?2 AND reason!='clear'
+    UNION ALL
+    SELECT minute,tool,family,1,status,views FROM crawler_minutes
+    WHERE minute>=?1 AND minute<?2
+   ), slots AS (
+    SELECT minute,tool,family,
+      SUM(CASE WHEN tested=0 THEN views ELSE 0 END) AS claims,
+      SUM(CASE WHEN tested=1 THEN views ELSE 0 END) AS checked,
+      SUM(CASE WHEN status='match' THEN views ELSE 0 END) AS matched,
+      SUM(CASE WHEN status='outside' THEN views ELSE 0 END) AS outside,
+      SUM(tested)-COUNT(DISTINCT CASE WHEN tested=1 THEN status END) AS duplicates,
+      MAX(CASE WHEN typeof(views) NOT IN ('integer','real') OR views!=CAST(views AS INTEGER) OR views<=0 OR
+       (tested=1 AND status NOT IN ('match','outside','unavailable','unsupported')) THEN 1 ELSE 0 END) AS bad
+    FROM observations WHERE tool NOT IN ('site','noticeguide','pwncheck-kanon')
+    GROUP BY minute,tool,family
+   )
+   SELECT tool,family,SUM(claims) AS views,SUM(matched) AS matched,SUM(outside) AS outside,
+     MAX(CASE WHEN bad OR duplicates OR (checked>0 AND checked!=claims) THEN 1 ELSE 0 END) AS invalid
+   FROM slots GROUP BY tool,family`,begin,end);
+ }catch(error){
+  if(/no such table: (?:main\.)?(?:crawler_minutes|detail_minutes)\b/i.test(error.message))return [];
+  throw error;
+ }
+}
+const publishable=n=>Number.isSafeInteger(n)&&(n===0||n>=settings.minimum);
+async function addDailyEvidence(db,begin,end,bots,cases,names){
+ const eligible=bots.filter(row=>networkFamilies.has(row.family));
+ if(!eligible.length)return;
+ const rows=await dailyEvidence(db,begin,end);
+ const sum=(entries,key)=>entries.reduce((n,r)=>n+r[key],0);
+ for(const bot of eligible){
+  const family=rows.filter(r=>r.family===bot.family);
+  if(family.some(r=>r.invalid))continue;
+  if(sum(family,'views')!==bot.views)continue;
+  const match=sum(family,'matched'),outside=sum(family,'outside');
+  // Daily totals and the sum of published burst outcomes must not allow
+  // subtraction to recover a suppressed outcome of one to nine reports.
+  const shown=cases.flatMap(c=>c.agents||[]).filter(a=>a.family===bot.family);
+  const splits=shown.filter(a=>a.network).map(a=>a.network);
+  if(match+outside>=settings.minimum &&
+     [match,outside,bot.views-match-outside,match-sum(splits,'match'),
+      outside-sum(splits,'outside')].every(publishable))bot.network={match,outside};
+
+  if(!indexingFamilies.has(bot.family))continue;
+  const tools=family.filter(r=>r.matched>0&&!exclude.has(r.tool)&&names.has(r.tool));
+  // Skip a malformed catalogue row before it can become permanent. Use
+  // the same slug and display-name restrictions as the archive importer.
+  if(tools.some(({tool})=>{
+   const title=names.get(tool);
+   return !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tool)||tool.length>100||typeof title!=='string'||
+    !title.trim()||title.length>200||/[\p{C}\p{Z}]/u.test(title.replaceAll(' ',''));
+  }))continue;
+  if(sum(tools,'matched')<settings.minimum)continue;
+  // Presence only. Ordering by catalogue title avoids leaking ranks or the
+  // order of visits. Titles always come from the public browser catalogue.
+  bot.tools=tools.map(({tool})=>({tool,name:names.get(tool)}))
+   .sort((a,b)=>a.name.localeCompare(b.name,'en-CA')||a.tool.localeCompare(b.tool,'en-CA'));
+ }
+}
 export async function snapshot(env,begin,end,names) {
  const day=date(begin),cases=[],candidates=[],totals=new Map(), groups=new Map();
  const rows=await query(env.REPORTS,`WITH r AS (
@@ -224,6 +296,7 @@ export async function snapshot(env,begin,end,names) {
  }
  const bots=botRows(day,await query(env.REPORTS,'SELECT family,views FROM bot_days WHERE day=? ORDER BY family',day));
  await addAgents(env.REPORTS,candidates,bots);
+ await addDailyEvidence(env.REPORTS,begin,end,bots,cases,names);
  return {day,cases,bots,health:health(probes),minutes:end-begin};
 }
 async function probe(db,minute){

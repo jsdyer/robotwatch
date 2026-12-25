@@ -23,6 +23,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#name')).to_have_text('Data Drawer')
         expect(page.locator('#readings')).to_contain_text('316')
         expect(page.locator('#clue-text')).to_contain_text('20 times')
+        expect(page.locator('#crawlers')).to_be_visible()
+        if not data['bots']:
+            expect(page.locator('#crawl-status')).to_contain_text('Waiting for the first daily figures')
+            expect(page.locator('#crawl-csv')).to_be_disabled()
         page.click('#agent-jump')
         expect(page.locator('#software')).to_contain_text('No software breakdown')
         expect(page.locator('#agent-rows .row')).to_have_count(0)
@@ -69,8 +73,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#name')).to_have_text('localtest')
         expect(page.locator('#paper-copy')).to_be_hidden()
         expect(page.locator('#software')).to_be_hidden()
+        expect(page.locator('#crawlers')).to_be_hidden()
         assert not requests and 'localtest' not in page.url
         page.click('#reset')
+        expect(page.locator('#crawlers')).to_be_visible()
         page.goto(base+'/libraries/')
         expect(page.locator('h1')).to_be_visible()
         page.set_viewport_size({'width':320,'height':800})
@@ -90,7 +96,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         sample['cases']=[example]+[c for c in data['cases'] if c['id'] in
                         ('2026-12-24-planetpapers-1','2026-12-22-planetpapers-1')]
         sample['coverage']=[{'day':f'2026-12-{d:02d}','minutes':1440} for d in range(11,25)]
-        sample['bots']=[dict(day='2026-12-24',family='Googlebot',views=500)]
+        tool=dict(tool='datadrawer',name='Data Drawer')
+        sample['bots']=[
+            dict(day='2026-12-24',family='Googlebot',views=500),
+            dict(day='2026-12-20',family='OAI-SearchBot',views=120,network=dict(match=80,outside=20),tools=[tool]),
+            dict(day='2026-12-20',family='GPTBot',views=20,tools=[tool]),
+            dict(day='2026-12-12',family='GPTBot',views=40,network=dict(match=40,outside=0),tools=[tool])]
         page.route('**/data/archive.json', lambda r:r.fulfill(json=sample))
         page.goto(base+'/#ledger')
         expect(page.locator('#period-report')).to_contain_text('previously')
@@ -109,6 +120,35 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#readings')).to_contain_text('442')
         expect(page.locator('#bots')).to_contain_text('Googlebot')
         expect(page.locator('#software')).not_to_contain_text('Googlebot')
+        page.select_option('#bot-name','OpenAI')
+        expect(page.locator('#crawl-summary')).to_contain_text('85.7%')
+        expect(page.locator('#crawl-days')).to_contain_text('80 of 100 checks matched')
+        expect(page.locator('#crawl-tools a')).to_have_attribute('href','https://coolcode.ca/datadrawer/')
+        expect(page.locator('#crawl-tools')).to_contain_text('2 days')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('#crawl-days button').first.click()
+        expect(page.locator('#bot-day')).to_have_value('2026-12-20')
+        expect(page.locator('#crawl-summary')).to_contain_text('80.0%')
+        page.select_option('#bot-day','7')
+        expect(page.locator('#crawl-tools')).to_contain_text('1 day')
+        expect(page.locator('#crawl-days')).not_to_contain_text('12 Dec 2026')
+        page.locator('#bots button').first.click()
+        expect(page.locator('#bot-name')).to_have_value('OAI-SearchBot')
+        page.fill('#crawl-search','zzzzzz')
+        expect(page.locator('#crawl-tools')).to_contain_text('No matching tool')
+        page.fill('#crawl-search','data')
+        with page.expect_download() as saved:
+            page.click('#crawl-csv')
+        contents=saved.value.path().read_text()
+        assert 'OAI-SearchBot,120,80,20,20,datadrawer' in contents and 'GPTBot' not in contents
+        page.select_option('#bot-day','2026-12-24')
+        expect(page.locator('#crawl-status')).to_contain_text('No published counts')
+        expect(page.locator('#crawl-csv')).to_be_disabled()
+        page.click('#crawl-clear')
+        expect(page.locator('#bot-day')).to_have_value('all')
+        page.locator('#crawlers').screenshot(path=str(out/('daily-'+str(w)+'.png')))
+        page.click('a[href="#crawl-method"]')
+        expect(page.locator('#crawl-method p').first).to_be_visible()
         page.select_option('#filter','network')
         expect(page.locator('#cases button')).to_have_count(1)
         page.click('#network-jump')

@@ -72,6 +72,67 @@ class RobotTests(unittest.TestCase):
         self.new['agents']=[dict(family='WebDriver',views=n,network=dict(match=n,outside=0))]
         with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
 
+    def test_daily_activity_and_tools_without_a_case(self):
+        self.packet['cases']=[]
+        bot=self.packet['bots'][0]
+        bot.update(network=dict(match=230,outside=50),tools=[dict(tool='other',name='Other')])
+        a,_=merge(self.seed,self.feed,self.now)
+        self.assertEqual(a['cases'],self.seed['cases'])
+        self.assertEqual(a['bots'][-1],bot)
+        self.assertEqual(a,merge(a,self.feed,self.now)[0])
+        # Old approved rows may have neither field. Presence is independent
+        # of whether network numbers cleared the publication threshold.
+        del bot['network']
+        bot['views']=12
+        b,_=merge(self.seed,self.feed,self.now)
+        self.assertNotIn('network',b['bots'][-1])
+        self.assertEqual(b['bots'][-1]['tools'],bot['tools'])
+        with self.assertRaises(ValueError):merge(a,self.feed,self.now)
+        self.packet['bots'].append(bot.copy())
+        with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+        self.packet['bots']=[]
+        with self.assertRaises(ValueError):merge(a,self.feed,self.now)
+
+    def test_daily_status_privacy_and_tool_allowlist(self):
+        self.packet['cases']=[]
+        bot=self.packet['bots'][0]
+        target=dict(tool='public-tool',name='Public Tool')
+        bot.update(views=30,network=dict(match=10,outside=20),tools=[target])
+        for family in ['Amzn-SearchBot','Amzn-User','OAI-AdsBot','ChatGPT-User','Claude-User','Other Google','Perplexity-User']:
+            row={**bot,'family':family}
+            self.packet['bots']=[row]
+            if family=='Amzn-SearchBot':
+                merge(self.seed,self.feed,self.now)
+            else:
+                with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+            del row['tools']
+            merge(self.seed,self.feed,self.now)
+        for net in [dict(match=9,outside=10),dict(match=10,outside=9),dict(match=10,outside=11),
+                    dict(match=20,outside=20),dict(match=0,outside=0),dict(match=10,outside=True),
+                    dict(match=10,outside=10,raw='hidden'),None,{}]:
+            self.packet['bots']=[dict(bot,network=net)]
+            with self.subTest(net=net),self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+        for tools in [[],[target,target],None,[{**target,'views':10}],[dict(target,name='bad\nname')],
+                      [dict(target,tool='site')],[dict(target,tool='robotwatch')],[dict(target,tool='noticeguide')],
+                      [dict(target,tool='pwncheck-kanon')],[dict(target,tool='../private')],
+                      [dict(tool=f't{i}',name='Title') for i in range(11)]]:
+            self.packet['bots']=[dict(bot,tools=tools)]
+            with self.subTest(tools=tools),self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+        self.packet['bots']=[dict(bot,network=dict(match=0,outside=30))]
+        with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+        self.packet['bots']=[dict(bot,family='Script')]
+        with self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+
+    def test_daily_checks_protect_residuals_against_case_results(self):
+        n=self.new['views']
+        self.new.update(checked=n,flags=n,agents=[dict(family='Googlebot',views=n,network=dict(match=n-20,outside=20))])
+        bot=self.packet['bots'][0]
+        bot.update(views=n+20,network=dict(match=n-10,outside=30))
+        merge(self.seed,self.feed,self.now)
+        for net in [dict(match=n-15,outside=35),dict(match=n-5,outside=25),dict(match=n+10,outside=10)]:
+            bot['network']=net
+            with self.subTest(net=net),self.assertRaises(ValueError):merge(self.seed,self.feed,self.now)
+
     def test_unexpected_fields_undersized_samples_stale_or_early_payload_do_not_pass(self):
         for changes in [{'id':'bad/route'},{'untrusted':'secret'},{'reach':'8–9'},{'peak':80},
                         {'bins':{'1':3,'0':self.new['peak']}},{'flags':3},{'tool':'robotwatch'}]:

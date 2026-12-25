@@ -5,24 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#211f38">
 <title>Robot Watch · When robots attack? | CoolCode</title>
-<meta name="description" content="Replay bursts of automated traffic on CoolCode. Compare pageviews, estimated network addresses and signs of service trouble. Explore library case studies or try your own counts.">
+<meta name="description" content="Explore daily crawlers and replay bursts on CoolCode. See which tools they opened and how often their networks matched their names. Explore library case studies or try your own counts.">
 <link rel="canonical" href="https://coolcode.ca/robotwatch/">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <script defer src="/assets/tool-metrics.js" data-tool="robotwatch" referrerpolicy="no-referrer"></script>
 <script defer src="./trends.js"></script>
 <script defer src="./insights.js"></script>
+<script defer src="./crawlers.js"></script>
 <script defer src="./app.js"></script>
 </head>
 <body data-tool-id="robotwatch">
 <a class="skip" href="#archive">Skip to the cases</a>
 <header class="masthead" id="top"><div class="wrap">
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
-<nav aria-label="Robot Watch"><a href="#archive">Cases</a><a href="#quiz">Bot quiz</a><a href="#trends">Trends</a><a href="#crawlers">Crawlers</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<nav aria-label="Robot Watch"><a href="#archive">Cases</a><a href="#crawlers">Everyday crawlers</a><a href="#quiz">Bot quiz</a><a href="#trends">Trends</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
-<p class="deck">One crawler can look like a crowd. Replay a traffic spike, look for clues in the software names and see how bots can change a popularity chart.</p></div>
+<p class="deck">One crawler can look like a crowd. Replay a traffic spike or <a href="#crawlers">follow everyday crawlers</a> to see which tools they open on quieter days.</p></div>
 <img src="./mast.svg" width="348" height="148" alt="" class="mascot">
 </div></div></header>
 <main id="main" class="wrap" data-no-coolcode-discovery>
@@ -109,6 +110,52 @@
 </div>
 </div>
 </section>
+<section class="chapter" id="crawlers" hidden aria-labelledby="crawl-title">
+<p class="eyebrow">Everyday crawlers</p>
+<div class="section-head"><h2 id="crawl-title">Who keeps coming back?</h2>
+<a href="#crawl-method">How to read these counts</a></div>
+<p class="intro">A crawler can visit a different tool every day without causing a traffic spike. Follow a name across quiet days and bursts. We count only tool pages that run the counter. Crawlers that fetch a page without running its code can go unseen.</p>
+<div class="box paper crawl-panel">
+<div class="crawl-filters">
+<label>Company or reported name<select id="bot-name"><option value="all">All names and signals</option></select></label>
+<label>UTC period<select id="bot-day"><option value="all">All published dates</option><option value="7">Latest 7 calendar days</option><option value="30">Latest 30 calendar days</option></select></label>
+<button id="crawl-clear">Reset</button>
+<button id="crawl-csv" disabled>Download daily CSV</button>
+</div>
+<div id="crawl-status" role="status"></div>
+<div id="crawl-index" hidden>
+<div class="crawl-summary" id="crawl-summary"></div>
+<div class="crawl-pair">
+<div><h3>Which names and signals appeared?</h3>
+<p class="quiet">Choose a name or date to see its tools.</p>
+<div id="bots" class="crawl-list"></div></div>
+<div><h3>Did the network match?</h3>
+<div class="crawl-key"><span>On list</span><span>Outside list</span><span>No public check</span></div>
+<div id="crawl-days" class="crawl-list"></div>
+<p class="quiet small">Bars compare daily views. Percentages use only published network checks. Missing dates can mean small counts or gaps in coverage.</p>
+</div></div>
+<div class="flex crawl-tools-heading"><h3>Which tools did the crawlers reach?</h3>
+<label class="inline" id="crawl-find">Find a tool<input id="crawl-search" type="search" maxlength="100" autocomplete="off"></label></div>
+<p class="quiet">A tool appears once per published day when an automatic crawler used a listed network. Repeated loads on the same day count once here. The names below each tool show which crawlers appeared during the selection.</p>
+<div id="crawl-tools" class="crawl-list"></div>
+</div>
+<aside id="crawl-guide" aria-labelledby="name-guide">
+<h3 id="name-guide">Three reasons a bot might visit</h3>
+<div class="crawl-roles">
+<div><b>OAI-SearchBot</b><p>A search engine is looking for pages it can show in answers.</p></div>
+<div><b>GPTBot</b><p>A crawler is gathering material that may be used to train models.</p></div>
+<div><b>ChatGPT-User</b><p>Someone may have asked ChatGPT to open a page.</p></div>
+</div>
+<p class="quiet small">These names describe different jobs, but a name can be imitated. Read <a href="https://developers.openai.com/api/docs/bots" rel="noreferrer">OpenAI’s guide</a> or compare <a href="https://developers.google.com/crawling/docs/crawlers-fetchers/verify-google-requests" rel="noreferrer">Google’s crawler types</a>.</p>
+</aside>
+<details id="crawl-method"><summary>How to read these counts</summary>
+<p>We show a name or automation signal after at least ten reported tool views in one UTC day. A published day counts once regardless of how many names appeared. Periods end on the most recent archive date unless you select a specific day. Small groups can be hidden. Missing figures do not mean no visits.</p>
+<p>“On list” means the report came from a network the named crawler’s operator publishes. “Outside list” can mean the list has changed. A match supports the name but cannot prove who sent the request or why. Unavailable, unsupported and withheld results appear under “No public check”.</p>
+<p>The tool list covers selected automatic crawlers with at least ten matching loads on eligible public tools that day. It excludes user-requested fetches and shows only the presence of a tool. A daily network breakdown can stay private even when tool names qualify. The search field narrows only the tool list. The CSV includes all published tool names as URL slugs for each selected date and software label.</p>
+<p>Figures wait at least 24 hours after each UTC day ends. A case is never required. The <a href="./data/archive.json">public archive</a> contains no visitor addresses. <a href="#agent-method">How we check a burst</a></p>
+</details>
+</div>
+</section>
 <section class="chapter" id="quiz" hidden aria-labelledby="quiz-title">
 <p class="eyebrow">Bot quiz</p>
 <h2 id="quiz-title">Why would a robot open a page?</h2>
@@ -139,13 +186,9 @@
 <div class="box paper"><h3>Which tools saw the biggest bursts?</h3><label class="inline">Rank by<select id="target-metric"><option value="views">Burst views</option><option value="cases">Number of bursts</option><option value="peak">Five-minute peak</option></select></label>
 <div id="targets"></div><p class="quiet small">Includes every evidence level. Automated case rankings exclude Robot Watch itself. Popular links can also trigger a case. Select a name to find its cases.</p>
 </div>
-<div class="box paper" id="crawlers"><h3>Which automation signals appeared across tools?</h3>
-<label class="inline">Report<select id="bot-day"><option value="all">All published dates</option></select></label>
-<div id="bots"></div><p class="quiet small">These daily counts include views outside bursts. A name needs ten views in a UTC day to appear. A software label can be imitated. For evidence specific to a burst, check its user agents in the replay.</p>
-</div></div>
 <div class="box paper health"><div class="flex"><h3>How was the site responding?</h3><a href="#method">How we check</a></div>
 <div id="health"></div>
-<p class="quiet small">A separate check samples the CoolCode homepage. A response can be slow for many reasons. A successful sample can miss a brief outage or a problem on another page.</p></div>
+<p class="quiet small">A separate check samples the CoolCode homepage. A response can be slow for many reasons. A successful sample can miss a brief outage or a problem on another page.</p></div></div>
 </section>
 <section id="libraries" class="chapter" aria-labelledby="library-title">
 <p class="eyebrow">Across the web</p>

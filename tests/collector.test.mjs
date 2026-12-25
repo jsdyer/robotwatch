@@ -73,7 +73,7 @@ function userAgents(){
   const insert=REPORTS.conn.prepare("INSERT INTO crawler_minutes VALUES(?,?,?,?,?)");
   for(const [t,status,views,family='Googlebot',tool='shown'] of rows)insert.run(start+t,tool,family,status,views);
  }
- return {count,info,daily,checks,read:()=>snapshot({REPORTS,ARCHIVE},start,start+60,new Map([['shown','Shown']]))};
+ return {count,info,daily,checks,read:(names=new Map([['shown','Shown']]))=>snapshot({REPORTS,ARCHIVE},start,start+60,names)};
 }
 test('network checks reconcile by case, minute and family after privacy suppression',async()=>{
  const {count,info,checks,daily,read}=userAgents();
@@ -203,4 +203,86 @@ test('scheduled archive seals one day, delays publication and retries after a mi
  assert.equal(released.days.length,1);
  assert.equal(released.days[0].cases[0].id,'2026-12-24-tool2-1');
  assert.equal(released.days[0].cases[0].views,122);
+});
+
+test('ordinary days list confirmed automatic tools once, without exposure of per-tool counts',async()=>{
+ const {info,daily,checks,read}=userAgents(),family='OAI-SearchBot';
+ daily(family,46);
+ const rows=[];
+ function add(t,tool,status,n){
+  info(t,t===1?'Verified bot · '+family:family,'Other',n,tool);
+  if(status)rows.push([t,status,n,family,tool]);
+ }
+ add(0,'shown','match',6);
+ add(1,'shown','match',4);
+ add(2,'alpha','match',1);
+ add(2,'beta','outside',12);
+ add(3,'hidden','match',8);
+ add(4,'robotwatch','match',5);
+ add(5,'shown','unavailable',4);
+ add(6,'shown',null,6); // before this series had network checks
+ add(7,'site','match',10);
+ add(8,'noticeguide','match',10);
+ add(9,'pwncheck-kanon','match',10);
+ checks(rows);
+ const names=new Map([['shown','Shown'],['alpha','A tool'],['beta','B tool'],
+  ['robotwatch','Robot Watch'],['noticeguide','Private'],['site','Site'],['pwncheck-kanon','Private']]);
+ const data=await read(names);
+ assert.deepEqual(data.cases,[]);
+ assert.deepEqual(data.bots,[{day:'2026-12-27',family,views:46,
+  network:{match:24,outside:12},tools:[{tool:'alpha',name:'A tool'},{tool:'shown',name:'Shown'}]}]);
+ assert.doesNotMatch(JSON.stringify(data),/hidden|Private|Site|60001|reload|Verified bot|"minute":|"status":/);
+});
+test('a claim is insufficient for tool presence, including for user-triggered or mixed families',async()=>{
+ for(const family of ['OAI-AdsBot','Other Google','Amzn-User','ChatGPT-User','Claude-User','Perplexity-User','Amzn-SearchBot']){
+  const {info,daily,checks,read}=userAgents();
+  info(0,family,'Other',10);
+  daily(family,10);
+  checks([[0,'match',10,family]]);
+  const [bot]=(await read()).bots;
+  assert.deepEqual(bot.network,{match:10,outside:0});
+  assert.deepEqual(bot.tools,family==='Amzn-SearchBot'?[{tool:'shown',name:'Shown'}]:undefined,family);
+ }
+ const {info,daily,checks,read}=userAgents();
+ info(0,'Googlebot','Other',9);
+ info(0,'Googlebot','Other',20,'hidden');
+ daily('Googlebot',29);
+ checks([[0,'match',9],[0,'match',20,'Googlebot','hidden']]);
+ assert.deepEqual((await read()).bots,[{day:'2026-12-27',family:'Googlebot',views:29,network:{match:29,outside:0}}]);
+});
+test('daily evidence fails closed on duplicate, shifted, oversized, unknown or missing source rows',async()=>{
+ for(const rows of [null,[],[[0,'match',8],[0,'match',12]],[[1,'match',20]],[[0,'match',25]],
+   [[0,'match',20],[0,'outside',0]],[[0,'other',10],[0,'match',10]],[[0,'match',19]],
+   [[0,'match',20,'Bingbot']],[[0,'match',20,'Googlebot','elsewhere']]]){
+  const {info,daily,checks,read}=userAgents();
+  info(0,'Googlebot','Other',20);
+  daily('Googlebot',20);
+  if(rows)checks(rows);
+  assert.deepEqual((await read()).bots,[{day:'2026-12-27',family:'Googlebot',views:20}],JSON.stringify(rows));
+ }
+ const {info,daily,checks,read}=userAgents();
+ info(0,'Googlebot','Other',20);
+ daily('Googlebot',19);
+ checks([[0,'match',20]]);
+ assert.deepEqual((await read()).bots,[{day:'2026-12-27',family:'Googlebot',views:19}]);
+});
+test('protect a small daily outcome, unchecked remainder or difference from a public burst',async()=>{
+ for(const status of ['unavailable','outside']){
+  const {info,daily,checks,read}=userAgents();
+  info(0,'Googlebot','Other',13);daily('Googlebot',13);
+  checks([[0,'match',11],[0,status,2]]);
+  const [row]=(await read()).bots;
+  assert.equal(row.network,undefined);
+  assert.deepEqual(row.tools,[{tool:'shown',name:'Shown'}]);
+ }
+ for(const [match,outside] of [[5,15],[15,5],[10,10]]){
+  const {count,info,daily,checks,read}=userAgents();
+  count(0,100,0);
+  info(0,'Googlebot','Other',100);
+  info(8,'Googlebot','Other',20);daily('Googlebot',120);
+  checks([[0,'match',90],[0,'outside',10],[8,'match',match],[8,'outside',outside]]);
+  const data=await read();
+  assert.deepEqual(data.cases[0].agents[0].network,{match:90,outside:10});
+  assert.deepEqual(data.bots[0].network,match===10?{match:100,outside:20}:undefined);
+ }
 });
