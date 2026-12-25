@@ -19,6 +19,8 @@ BOT_CATEGORIES = {
     'Webhooks','Other','Other verified','Unclassified',
 }
 SIGNALS = {'verification','firewall','responses'}
+JOBS = {'Browser tasks','Render checks','Catalogue dates','Delivery checks','Link audit','Other checks'}
+MAX_BYTES = 2**53-1
 RESPONSE_KINDS = set(('malformed repository config discovery hidden backup cms admin api script '
                       'asset data page server client other').split())
 SECURITY_SOURCES = {'Browser Integrity Check','Web Application Firewall','Bot protection','Rate limiting',
@@ -69,6 +71,32 @@ def check_signals(packet):
             require(remainder==0 or remainder>=10)
 
 
+def check_jobs(packet):
+    if 'checksPartial' in packet:
+        require(type(packet['checksPartial']) is bool)
+    if 'checks' not in packet:
+        return
+    jobs = packet['checks']
+    require(isinstance(jobs,list))
+    if not jobs:
+        return
+    own = next((r for r in packet['bots'] if r['family']=='CoolCode checks'),None)
+    require(own is not None and 'bytes' in own)
+    seen = set()
+    requests, size = own['requests'], own['bytes']
+    for row in jobs:
+        keys(row,'job requests bytes')
+        label = row['job']
+        require(isinstance(label,str) and label in JOBS and label not in seen)
+        seen.add(label)
+        integer(row['requests'],10,requests)
+        integer(row['bytes'],0,size)
+        requests -= row['requests']
+        size -= row['bytes']
+    # A small omitted job must not be recoverable by subtraction.
+    require(requests>=10 or requests==size==0)
+
+
 def check(data, latest, *, stored=False):
     keys(data, 'start through days' + (' names' if stored else ''))
     require(data['start'] == START and isinstance(data['days'], list))
@@ -78,7 +106,7 @@ def check(data, latest, *, stored=False):
     used = set()
     for packet in data['days']:
         require(isinstance(packet,dict))
-        keys(packet, 'day sampled partial bots ' + ' '.join(set(packet) & SIGNALS))
+        keys(packet, 'day sampled partial bots ' + ' '.join(set(packet) & (SIGNALS | {'checks','checksPartial'})))
         stamp = packet['day']
         require(data['through'] is not None and day(START) <= day(stamp) <= day(data['through']))
         require(stamp not in dates and type(packet['sampled']) is bool and type(packet['partial']) is bool)
@@ -86,7 +114,9 @@ def check(data, latest, *, stored=False):
         require(isinstance(packet['bots'], list))
         labels = set()
         for bot in packet['bots']:
-            keys(bot, 'family requests tools large missing')
+            keys(bot, 'family requests tools large missing' + (' bytes' if 'bytes' in bot else ''))
+            if 'bytes' in bot:
+                integer(bot['bytes'],0,MAX_BYTES)
             label = bot['family']
             require(isinstance(label,str) and label in EDGE_FAMILIES and label not in labels)
             labels.add(label)
@@ -113,6 +143,7 @@ def check(data, latest, *, stored=False):
                 for key in ('large','missing'):
                     require(bot['requests'] - (bot[key] or 0) not in range(1,10))
         check_signals(packet)
+        check_jobs(packet)
     if stored:
         require(isinstance(data['names'],dict) and set(data['names']) == used)
         for title in data['names'].values():
@@ -130,7 +161,7 @@ def merge(old, new, latest, names):
         previous = packets.get(stamp,{})
         # Incomplete retries of one series can still supply another series.
         if previous and packet['partial'] and not previous['partial']:
-            packet = dict(packet,bots=previous['bots'],partial=False,sampled=previous['sampled'])
+            packet = dict(previous, **{k:v for k,v in packet.items() if k in SIGNALS})
         bots = []
         for bot in packet['bots']:
             count = bot['requests']

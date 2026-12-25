@@ -35,12 +35,24 @@ const robotWatchRequests=(()=>{
     if(!Array.isArray(source.days)||!source.names)throw Error('Missing HTTP days');
     const rows=[],labels=new Set(),days=new Map();
     for(const packet of source.days){
-      const {day,partial,sampled,bots,verification,firewall,responses}=packet;
+      const {day,partial,sampled,bots,verification,firewall,responses,checks=[],checksPartial=false}=packet;
       if(iso(Date.parse(day))!==day||day<source.start||day>source.through||days.has(day))throw Error('Invalid day');
       checkSignals(packet,labels);
-      days.set(day,{day,partial,sampled,verification,firewall,responses});
+      const checkLabels=new Set();
+      let left=bots.find(b=>b.family==='CoolCode checks');
+      let volume=left?.requests||0,size=left?.bytes??0;
+      if(!Array.isArray(checks)||typeof checksPartial!=='boolean')throw Error('Invalid checks');
+      for(const job of checks){
+        if(!named(job.job)||checkLabels.has(job.job)||!count(job.requests)||left?.bytes==null||
+           !Number.isSafeInteger(job.bytes)||job.bytes<0)throw Error('Invalid job');
+        checkLabels.add(job.job);
+        volume-=job.requests;size-=job.bytes;
+      }
+      if(size<0||!(count(volume)||volume===0&&size===0))throw Error('Invalid job remainder');
+      days.set(day,{day,partial,sampled,verification,firewall,responses,checks,checksPartial});
       const seen=new Set();
-      for(const {family,requests,tools,large,missing} of bots){
+      for(const {family,requests,tools,large,missing,bytes} of bots){
+        if(bytes!==undefined&&(!Number.isSafeInteger(bytes)||bytes<0))throw Error('Invalid response size');
         if(!named(family)||seen.has(family)||!count(requests)||
            ![large,missing].every(v=>v===null||v===0||count(v)&&v<=requests))throw Error('Invalid public label');
         labels.add(family);seen.add(family);
@@ -49,7 +61,7 @@ const robotWatchRequests=(()=>{
              !count(t.requests))throw Error('Invalid tool');
           return {name:source.names[t.tool],tool:t.tool,requests:t.requests};
         });
-        rows.push({day,partial,sampled,family,requests,large,missing,tools:clean});
+        rows.push({day,partial,sampled,family,requests,large,missing,bytes:bytes??null,tools:clean});
       }
     }
     return {rows,days:[...days.values()].sort((a,b)=>b.day.localeCompare(a.day)),labels:[...labels].sort(),
@@ -116,9 +128,9 @@ const robotWatchRequests=(()=>{
       active:byDay.size,daily:days.map(d=>({...d,...byDay.get(d.day)}))};
   }
   function csv(view){
-    const rows=[['UTC day','Declared name','Published requests','Published watched file requests','Published 404 responses','Partial day','Sampled','Published tool requests']];
+    const rows=[['UTC day','Declared name','Published requests','Published watched file requests','Published 404 responses','Partial day','Sampled','Published tool requests','Response bytes']];
     for(const r of view.rows)rows.push([r.day,r.family,r.requests,r.large,r.missing,r.partial,r.sampled,
-      r.tools.map(t=>t.tool+' '+t.requests).join(' | ')]);
+      r.tools.map(t=>t.tool+' '+t.requests).join(' | '),r.bytes]);
     return rows.map(r=>r.join(',')).join('\r\n')+'\r\n';
   }
   // Model one direct page with four supporting files and one counter report.

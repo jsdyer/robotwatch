@@ -162,7 +162,7 @@ def build(root=ROOT):
         dest=stage/'cases'/slug
         dest.mkdir(parents=True)
         study=page.split('<div class="study-text">',1)[1].split('</div>',1)[0]
-        study=study.replace('href="#coolcode-checks"','href="../../#coolcode-checks"')
+        study=study.replace('href="#coolcode-checks"','href="../../#coolcode-checks"').replace('href="#downloads"','href="../../#downloads"')
         title='Christmas Day 2026 · Why only 120 opens?'
         (dest/'index.html').write_text(f"""<!doctype html><html lang="en-CA"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

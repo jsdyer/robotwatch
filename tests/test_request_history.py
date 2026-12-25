@@ -130,3 +130,27 @@ class TestRequestHistory(unittest.TestCase):
                 copy=deepcopy(self.data)
                 copy['days'][0][field].update(invalid)
                 with self.assertRaises(ValueError):merge(self.empty,copy,self.latest,self.names)
+
+    def test_job_sums_and_new_response_bytes(self):
+        self.row.update(family='CoolCode checks',bytes=2000,tools=[])
+        self.day.update(checks=[dict(job='Link audit',requests=80,bytes=1200)],checksPartial=True)
+        saved=self.ingest()
+        self.assertEqual(saved['days'][0],self.day)
+        self.assertEqual(self.ingest(saved),saved)
+        for invalid in [dict(requests=91),dict(requests=0),dict(requests=100),dict(requests=101),dict(requests=True),
+                        dict(bytes=2001),dict(bytes=0.1),dict(job='Unpublished name'),dict(ip='ignored')]:
+            copy=deepcopy(self.data)
+            copy['days'][0]['checks'][0].update(invalid)
+            with self.assertRaises(ValueError):merge(self.empty,copy,self.latest,self.names)
+        for patch in [dict(bytes=-1),dict(bytes=True),dict(bytes=2**53),dict(family='Googlebot')]:
+            copy=deepcopy(self.data)
+            copy['days'][0]['bots'][0].update(patch)
+            with self.assertRaises(ValueError):merge(self.empty,copy,self.latest,self.names)
+        self.day['checks'].append(dict(job='Link audit',requests=20,bytes=800))
+        with self.assertRaises(ValueError):self.ingest()
+        self.day['checks'][1]['job']='Render checks'
+        self.day.update(partial=False,checksPartial=False)
+        full=self.ingest()
+        self.day.update(partial=True,checks=[],checksPartial=True)
+        self.row.update(bytes=1100)
+        self.assertEqual(self.ingest(full),full)

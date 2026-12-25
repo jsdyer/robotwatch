@@ -15,6 +15,7 @@
 <script defer src="./insights.js"></script>
 <script defer src="./crawlers.js"></script>
 <script defer src="./requests.js"></script>
+<script defer src="./field-guide.js"></script>
 <script defer src="./patterns.js"></script>
 <script defer src="./casebook.js"></script>
 <script defer src="./app.js"></script>
@@ -23,7 +24,7 @@
 <a class="skip" href="#archive">Skip to the cases</a>
 <header class="masthead" id="top"><div class="wrap">
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
-<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
@@ -120,7 +121,7 @@
 </div>
 </div>
 </section>
-<section id="christmas-crawl" class="box paper study" aria-labelledby="christmas-title" data-day="2026-12-25" data-name="Christmas Day 2026" data-keywords="ShapBot Cloudflare HTTP requests 120 opens">
+<section id="christmas-crawl" class="box paper study" aria-labelledby="christmas-title" data-day="2026-12-25" data-name="Christmas Day 2026" data-keywords="ShapBot Cloudflare HTTP requests 120 opens check monitoring watchdog scheduler GitHub">
 <div class="flex"><p class="eyebrow">25 Dec 2026 UTC</p><span class="badge">Sitewide study</span></div>
 <h3 id="christmas-title" tabindex="-1">How can a busy site show only 120 opens?</h3>
 <div class="actions"><a href="./cases/2026-12-25-christmas-crawl/">Permanent page</a><button id="study-copy">Copy link</button><button id="study-print">Print study</button></div>
@@ -130,7 +131,7 @@
 <p>At 14:46 UTC on December 25, CoolCode’s homepage counter read <b>000120</b>. Meanwhile, Cloudflare had already seen <b>hundreds of thousands of requests</b>.</p>
 <p>The homepage was counting <a href="/about/#counting">filtered opens</a> since December 24. Cloudflare only started seeing traffic here on December 25. A single visit can request a page, scripts, maps and dozens of data files. The gap alone can’t tell us how much traffic came from bots.</p>
 <p>One clue was <a href="https://parallel.ai/parallel-web-systems-bots" rel="noreferrer">ShapBot</a>, a name used by Parallel’s search crawler. That name appeared on requests across the catalogue. Even a redirect or a missing document counted. The pattern fits indexing. A name alone can’t prove who sent a request or establish an attack.</p>
-<p><b>We visit ourselves, too.</b> CoolCode checks catalogue links and tests whether pages load. A test browser can run JavaScript without anyone at the keyboard. Our tests that render pages and replay visits opt out of pageview reporting. A direct page request can still register as a Cloudflare visit. <a href="#coolcode-checks">How can you spot our checks?</a></p>
+<p><b>We visit ourselves, too.</b> CoolCode checks catalogue links and tests whether pages load. A test browser can run JavaScript without anyone at the keyboard. Our tests that render pages and replay visits opt out of pageview reporting. A direct page request can still register as a Cloudflare visit. <a href="#coolcode-checks">How can you spot our checks?</a> <a href="#downloads">Compare the data they transfer.</a></p>
 </div>
 <div class="crawl-demo" id="crawl-demo" hidden>
 <p class="eyebrow">Try an example · Simulated</p>
@@ -264,6 +265,94 @@
 </details>
 </div>
 </section>
+<section class="chapter" id="downloads" aria-labelledby="download-title">
+<p class="eyebrow">Time capsule · HTTP traffic</p>
+<div class="section-head"><h2 id="download-title">Do our checks move more data than a crawler?</h2><a href="#field-guide">Look up a robot ↓</a></div>
+<p class="intro">Our automated checks open tools, follow links and load datasets. A hundred large files can outweigh a thousand small pages. Compare the number of requests with the size of the replies.</p>
+<article class="box paper" id="check-study" aria-labelledby="check-heading">
+<p class="eyebrow">Christmas case · GitHub Actions · 25 Dec 2026</p>
+<h3 id="check-heading">The robot we sent ourselves</h3>
+<p>Our backup scheduler asked GitHub to run the site monitor. GitHub treated each of those 13 starts like a person pressing “check everything now”. Each time, we fetched 527 tool pages and ran 93 browser tasks at two screen widths.</p>
+<div class="transfer-grid">
+<div>
+<label>Compare work done<select id="study-metric"><option value="1">Full rounds of testing</option><option value="527">Tool pages checked</option><option value="186">Browser tasks across both widths</option></select></label>
+<div id="study-bars" aria-live="polite"></div>
+</div>
+<div>
+<h4>What if we reused recent results?</h4>
+<p>Of 19 starts, two already reused results. Four monitoring code changes still need fresh checks. Replaying the schedule with recent results leaves <b>4 full rounds instead of 17</b>.</p>
+<p class="small quiet">This projection applies to two tests only. It excludes retries, supporting files and other monitoring. It cannot predict the share of network traffic saved.</p>
+</div>
+</div>
+<details><summary>See the 19 runs and replay rules</summary>
+<p>We selected starts from 07:09:07 to 20:50 UTC. We compared the timestamps in each public GitHub report with the previous one to see whether the page and browser checks ran again. Even a failed workflow can produce these results.</p>
+<p>In the replay, each scheduled run reuses eligible results for up to 24 hours after a pass or four hours after a failure. A monitoring code change still forces both tests. Each round includes 527 page checks and 186 browser tasks, counting the 360 and 1,280 pixel widths separately.</p>
+<p><a href="./data/monitor-study.json">All 19 run and report links</a> · <a href="https://github.com/jsdyer/jsdyer.github.io/blob/35eca7eddca6a2b7dce3d31c157dd52784dfdc38/.github/workflows/service-monitor.yml#L94" rel="noreferrer">Original rule</a> · <a href="https://github.com/jsdyer/jsdyer.github.io/actions/runs/51745407915" rel="noreferrer">First run</a></p>
+</details>
+</article>
+<div class="box paper">
+<h3>Daily HTTP activity</h3>
+<p class="quiet" id="transfer-status" role="status">Reading the public HTTP archive…</p>
+<div id="transfer-live" hidden>
+<div class="flex">
+<label>Compare CoolCode checks with<select id="transfer-name"></select></label>
+<label>Show on graph<select id="transfer-metric"><option value="bytes">Data transferred</option><option value="requests">Requests</option></select></label>
+</div>
+<div class="transfer-grid">
+<figure class="transfer-figure">
+<figcaption id="transfer-range"></figcaption>
+<div id="transfer-key"><b>CoolCode checks</b><b id="transfer-label"></b></div>
+<div id="transfer-bars" role="group" aria-label="Select a UTC day"></div>
+<div class="flex small"><span id="transfer-first"></span><span id="transfer-last"></span></div>
+<div class="flex transfer-pager"><button id="transfer-older">← Earlier</button><button id="transfer-newer">Later →</button></div>
+</figure>
+<div>
+<div id="transfer-detail" aria-live="polite"></div>
+<div id="transfer-drill" class="actions"></div>
+</div>
+</div>
+<div id="transfer-jobs"></div>
+<p class="quiet small">Select a date on the graph or use the arrow keys. Both bars share a scale. Stripes mark partial days. A dash means the figure is unavailable. Each name and each job needs ten requests in a UTC day. Some checks can have other labels, especially on December 25. Anyone can reuse a label.</p>
+<p class="quiet small">Cloudflare counts response bytes, including headers and cached replies. GitHub Pages may have sent much less. “All other published names” includes scripts and automated browsers. It excludes requests without a public automation label. <a href="./data/requests.json">Download daily figures</a></p>
+</div>
+<details id="transfer-demo">
+<summary>Try it yourself · Simulated file checks</summary>
+<div class="transfer-grid">
+<div>
+<p>Imagine our tests check 100 datasets at 1 MB each. A crawler fetches 1,000 pages at 20 kB each. Which transfers more?</p>
+<p>Each unchanged dataset can reuse a saved copy after a 1 kB reply. Slide to change how many copies we reuse.</p>
+<label for="transfer-reuse">Unchanged datasets <b id="transfer-value"></b></label>
+<input type="range" id="transfer-reuse" min="0" max="100" value="0">
+</div>
+<div class="transfer-model">
+<p class="eyebrow">Example only · Decimal units</p>
+<div id="transfer-example"></div>
+<output for="transfer-reuse" id="transfer-answer"></output>
+</div></div>
+</details>
+</div>
+</section>
+<section class="chapter" id="field-guide" aria-labelledby="guide-title">
+<p class="eyebrow">Robot field guide</p>
+<div class="section-head"><h2 id="guide-title">Who’s behind that name?</h2><a href="#requests">Explore HTTP requests ↓</a></div>
+<p class="intro">Search Cloudflare Radar’s directory by software name, company or purpose. A directory entry describes software. Only the CoolCode counts show when we saw that exact name in a published daily report.</p>
+<div class="box paper">
+<p class="quiet" id="guide-status" role="status">Loading the directory…</p>
+<div id="guide-controls" hidden>
+<div class="guide-filters">
+<label>Find a bot or company<input id="guide-query" type="search" maxlength="100" placeholder="Try OpenAI or Google" autocomplete="off"></label>
+<label>Include<select id="guide-filter"><option value="all">All directory entries</option><option value="published">Published on CoolCode</option><option value="changed">Changed since first listing</option></select></label>
+<button id="guide-reset">Clear</button>
+</div>
+<div class="actions" id="guide-chips"></div>
+<div id="guide-page" role="status"></div>
+<div id="guide-entries"></div>
+<div class="flex" id="guide-nav"><button id="guide-prev">← Previous</button><button id="guide-next">Next →</button></div>
+</div>
+<p class="small quiet">Directory dates refer to the copies we’ve collected. CoolCode dates show first and latest published HTTP counts of at least ten requests per UTC day. The same name can be copied or grouped under a different label. Missing figures can also mean withheld data or a gap in coverage.</p>
+<p class="small quiet">Directory adapted from <a href="https://radar.cloudflare.com/bots" rel="noreferrer">Cloudflare Radar</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noreferrer">CC BY-NC 4.0</a> · <a href="/radarscope/data/directory.json">Directory snapshot</a> · <a href="./data/requests.json">CoolCode HTTP archive</a></p>
+</div>
+</section>
 <section class="chapter" id="requests" aria-labelledby="requests-title">
 <p class="eyebrow">Everyday crawlers · HTTP requests</p>
 <div class="section-head"><h2 id="requests-title">What did the robots ask for?</h2>
@@ -271,12 +360,14 @@
 <p class="intro">A crawler can ask for a page, a map and a data file. That makes <b>three requests</b>, even if it never runs the page’s code. Cloudflare can see all three. The browser counter might see none. <a href="#christmas-crawl">Read the Christmas case study</a>.</p>
 <div class="box paper crawl-panel">
 <details id="shapbot"><summary>What is ShapBot? Why so many requests?</summary>
+<p><a href="#field-guide">Look up bot names in the field guide</a></p>
 <p><a href="https://parallel.ai/parallel-web-systems-bots" rel="noreferrer">Parallel describes ShapBot</a> as the crawler that builds and refreshes its search index. One run can follow thousands of links. Each dead end still counts as a request, even when nobody opened a working tool.</p>
 <p>Compare the 404s with the requests under that name. Anyone can send “ShapBot” in a user agent. Parallel publishes addresses and signs requests, but this archive does not check those signatures or addresses. Request volume alone can’t tell us the operator’s intent.</p>
 <button id="show-shapbot" hidden>Explore ShapBot requests</button>
 </details>
 <details id="coolcode-checks"><summary>How can you spot CoolCode’s own tests?</summary>
 <p>Starting December 25, 2026, our automated checks can identify themselves as <b>CoolCode checks</b>. Look for that label in the HTTP requests below after it reaches ten requests in a day and the day is published. Earlier tests may look like ordinary browsers or scripts. Even now, a reported name can be copied, and some checks may still use another name.</p>
+<p><a href="#downloads">Compare our checks with a crawler by request count and data transferred</a></p>
 <button id="show-checks" hidden>Explore CoolCode checks</button>
 </details>
 <div id="request-filters" class="crawl-filters" hidden>

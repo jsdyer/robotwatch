@@ -16,6 +16,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
     for w in (360,1350):
         page=b.new_page(viewport={'width':w,'height':930})
         page.route('**/assets/**',lambda r:r.fulfill(content_type='application/javascript',body=''))
+        day='2026-12-25'
+        item=dict(name='ShapBot',category='SEARCH_ENGINE_CRAWLER',operator='Parallel',first=day,changed=day)
+        guide=dict(asOf=day,total=7,entries=[item,dict(item,name='GPTBot',operator='OpenAI',category='AI_CRAWLER'),
+              *[dict(item,name='Extra'+str(i)) for i in range(5)]],removed=[])
+        page.route('**/radarscope/data/directory.json',lambda r:r.fulfill(json=guide))
         errors=[];requests=[]
         page.on('pageerror',lambda e:errors.append(e))
         page.on('request',lambda r:requests.append(r.url))
@@ -151,6 +156,27 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.clock.set_fixed_time('2026-12-30T15:00:00Z')
         expect(page.locator('#request-status')).to_contain_text('27 Dec 2026')
         expect(page.locator('#request-filters')).to_be_hidden()
+        expect(page.locator('#transfer-live')).to_be_hidden()
+        page.select_option('#study-metric','527')
+        expect(page.locator('#study-bars')).to_contain_text('6,851 fewer')
+        page.select_option('#study-metric','186')
+        expect(page.locator('#study-bars')).to_contain_text('2,418 fewer')
+        expect(page.locator('#transfer-answer')).to_contain_text('Checks transfer more')
+        page.locator('#transfer-reuse').press('End')
+        expect(page.locator('#transfer-answer')).to_contain_text('crawler transfers more')
+        expect(page.locator('#transfer-example')).to_contain_text('100 kB')
+        page.locator('#downloads').screenshot(path=str(out/('demo-'+str(w)+'.png')))
+        page.locator('#field-guide').scroll_into_view_if_needed()
+        expect(page.locator('#guide-entries')).to_contain_text('Parallel')
+        expect(page.locator('#guide-entries')).to_contain_text('No HTTP history')
+        page.click('#guide-reset')
+        page.click('#guide-next')
+        expect(page.locator('#guide-entries article')).to_have_count(2)
+        page.fill('#guide-query','openai')
+        expect(page.locator('#guide-entries')).to_contain_text('GPTBot')
+        page.select_option('#guide-filter','published')
+        expect(page.locator('#guide-page')).to_contain_text('No matches')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         expect(page.locator('#patterns')).to_be_hidden()
         expect(page.locator('#request-signals')).to_contain_text('Security events')
         expect(page.locator('#request-signals')).to_contain_text('Verified bot categories')
@@ -198,9 +224,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         comparison_sample=dict(sample,coverage=sample['coverage']+comparison_days)
         page.route('**/data/archive.json', lambda r:r.fulfill(json=comparison_sample),times=1)
         http_data={'start':'2026-12-25','through':'2026-12-27','names':{'test':'Test Tool'},'days':[
-            dict(day='2026-12-25',sampled=False,partial=True,bots=[
-                dict(family='ShapBot',requests=10,tools=[],large=None,missing=None),
-                dict(family='CoolCode checks',requests=20,tools=[],large=None,missing=None),
+            dict(day='2026-12-25',sampled=False,partial=True,
+                checks=[dict(job='Link audit',requests=10,bytes=840000)],checksPartial=True,bots=[
+                dict(family='ShapBot',requests=10,bytes=1000000,tools=[],large=None,missing=None),
+                dict(family='CoolCode checks',requests=20,bytes=950000,tools=[],large=None,missing=None),
                 dict(family='Googlebot',requests=90,tools=[],large=None,missing=60),
                 dict(family='GPTBot',requests=100,tools=[dict(tool='test',requests=50)],large=10,missing=20)],
                 verification=dict(partial=True,sampled=True,
@@ -234,6 +261,26 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#request-name')).to_have_value('OAI-SearchBot')
         page.click('#request-clear')
         expect(page.locator('#request-summary')).to_contain_text('420')
+        expect(page.locator('#transfer-detail')).to_contain_text('ShapBot')
+        expect(page.locator('#transfer-detail')).to_contain_text('more data despite fewer requests')
+        expect(page.locator('#transfer-jobs')).to_contain_text('Link audit')
+        expect(page.locator('#transfer-detail')).to_contain_text('950 kB')
+        page.locator('#downloads').screenshot(path=str(out/('downloads-'+str(w)+'.png')))
+        page.select_option('#transfer-metric','requests')
+        page.locator('#transfer-bars button').first.press('ArrowRight')
+        expect(page.locator('#transfer-detail')).to_contain_text('No archive entry')
+        page.locator('#transfer-bars button').nth(1).press('Home')
+        page.click('#transfer-drill button:first-child')
+        expect(page.locator('#request-name')).to_have_value('CoolCode checks')
+        page.locator('#field-guide').scroll_into_view_if_needed()
+        expect(page.locator('#guide-entries')).to_contain_text('One public day')
+        page.locator('#field-guide').screenshot(path=str(out/('guide-'+str(w)+'.png')))
+        page.fill('#guide-query','ShapBot')
+        page.click('#guide-entries button')
+        expect(page.locator('#request-name')).to_have_value('ShapBot')
+        expect(page.locator('#request-day')).to_have_value('2026-12-25')
+        page.click('#request-clear')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.select_option('#field-kind','missing')
         expect(page.locator('#field-entries')).to_contain_text('60 of 90')
         page.locator('#field-entries a').first.click()

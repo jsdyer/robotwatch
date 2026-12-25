@@ -44,3 +44,71 @@
 .pattern-meter span{display:block;background:var(--violet);height:100%;min-width:1px}
 .pattern-single>div:first-of-type span{background:#b84d09}
 @media(max-width:760px){.pattern-single{grid-template-columns:minmax(0,1fr)}}
+
+/* Public response sizes and the crawler directory */
+#downloads,#field-guide{overflow-wrap:anywhere}
+#downloads label{max-width:100%}
+#downloads select{width:100%}
+.transfer-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px 30px;margin:18px 0}
+.transfer-figure{padding:17px 20px;border-radius:11px;background:var(--navy);color:white}
+.transfer-figure figcaption{font:600 14px/1.4 var(--mono)}
+#transfer-key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px}
+#transfer-key b:first-child{color:var(--sea)}
+#transfer-key b+b{color:var(--gold)}
+#transfer-key b:before{display:inline-block;content:"";width:11px;height:11px;margin-right:6px;border-radius:2px;background:currentColor}
+#transfer-bars{display:flex;justify-content:space-around;height:152px;margin:16px 0 6px;border-block:1px solid #8a86a0;background:linear-gradient(transparent 49.5%,#605876 49.5% 50.5%,transparent 50.5%)}
+#transfer-bars button{display:flex;align-items:end;flex:1;min-width:0;max-width:110px;gap:1px;padding:0 2px;border:0;background:transparent;color:white;border-radius:0}
+#transfer-bars button:hover,#transfer-bars button[aria-pressed=true]{background:#51476c;box-shadow:0 3px white}
+#transfer-bars button:focus-visible{outline-offset:0;outline-color:white}
+#transfer-bars span{flex:1;min-width:0;color:var(--sea);font:650 12px var(--mono)}
+#transfer-bars span+span{color:var(--gold)}
+#transfer-bars span:empty{background-color:currentColor;border-radius:3px 3px 0 0;min-height:2px}
+#transfer-bars button.partial span:empty{background-image:repeating-linear-gradient(-45deg,transparent 0 4px,#211f3866 4px 7px)}
+.transfer-pager{margin-top:16px}
+.transfer-pager button{background:#363153;color:white;border-color:#aaa0bb}
+.transfer-pager button:hover{background:#544773}
+.transfer-pager button:focus-visible{outline-color:var(--gold)}
+.transfer-reading{display:grid;margin-block:14px;border-left:5px solid var(--green);padding-left:12px}
+.transfer-reading+.transfer-reading{border-color:#b84d09}
+.transfer-reading small{color:var(--quiet)}
+.transfer-twist{color:var(--green);font-weight:700}
+#transfer-drill{margin-top:15px}
+#transfer-jobs{margin-bottom:12px}
+.transfer-job{display:grid;grid-template-columns:minmax(120px,180px) 1fr minmax(210px,260px);align-items:center;gap:10px;margin:10px 0;font-size:14px}
+.transfer-job .track{margin:0}
+#transfer-demo .transfer-grid{margin-bottom:0}
+#transfer-demo label{margin:14px 0 6px}
+#transfer-reuse{width:100%;accent-color:var(--green);min-height:30px}
+.transfer-model{padding:16px;background:#efecfa;border-radius:10px}
+#transfer-example>div{display:flex;justify-content:space-between;flex-wrap:wrap;font-size:15px;gap:3px;margin-top:13px}
+#transfer-example .track i{background:var(--green);min-width:1px}
+#transfer-example .track:last-child i{background:var(--violet)}
+#transfer-answer{display:block;font-weight:650;margin-top:14px;font-size:15px}
+.guide-filters{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;align-items:end;gap:10px 14px;margin:15px 0 10px}
+.guide-filters input,.guide-filters select{width:100%}
+#guide-chips button{font-size:13px;color:var(--deep);min-height:32px;padding:4px 12px;border-radius:20px;background:#f0ebfc;border-color:#d6caef}
+#guide-chips button:hover{border-color:var(--violet)}
+#guide-page{font-size:14px;margin:15px 0 7px}
+#guide-entries article{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px 18px;padding:15px 0;border-top:1px solid var(--line);font-size:15px}
+#guide-entries h3{color:var(--deep);font-size:22px}
+#guide-entries span,#guide-entries small{display:block}
+#guide-entries small{margin-top:6px;color:var(--quiet)}
+#guide-entries button{font-size:13px;padding:7px 10px;color:var(--deep);text-align:left;margin-top:7px}
+#guide-controls{margin-bottom:18px}
+@media(max-width:790px){
+ .transfer-grid,.guide-filters,#guide-entries article,.transfer-job{grid-template-columns:minmax(0,1fr)}
+ .transfer-figure{padding:15px 11px}
+ #transfer-bars button{padding:0 1px}
+ #transfer-bars span{font-size:10px}
+ #transfer-key{font-size:13px}
+ .transfer-job{gap:4px}
+ #guide-entries article{background:#f4f1fa;border-radius:8px;border:0;padding:13px;margin:9px 0}
+}
+
+#check-study{margin-bottom:16px;border-top:4px solid var(--violet)}
+#check-study h3{margin:4px 0 12px}
+#check-study h4{margin-bottom:8px}
+#study-bars{margin-top:12px}
+#study-bars .track{height:13px;margin:5px 0 10px}
+#study-bars .track:nth-of-type(2) i{background:var(--green)}
+#study-bars>b{color:var(--green)}

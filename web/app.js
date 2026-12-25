@@ -367,7 +367,7 @@ function useData(list,label='',focus=''){
   other=null;clear();show('archive-ready',true);show('reset',local);show('go-back',local&&Boolean(archive));
   show('trends',!local&&Boolean(archive));
   show('crawlers',!local&&Boolean(archive));
-  show('requests',!local);
+  show('requests',!local);show('downloads',!local);show('field-guide',!local);
   text('study-feedback','');
   document.querySelector('.case-jump').hidden=local;
   text('archive-status',local?label:n(cases.length)+(cases.length===1?' tool burst':' tool bursts')+' · '+
@@ -758,8 +758,209 @@ function compareDays(http){
   draw();show('comparison-reading',true);
 }
 
-function requestActivity(source){
-  const model=robotWatchRequests,data=model.read(source);
+const formatBytes=value=>{
+  if(value==null)return '—';
+  const unit=Math.min(4,Math.max(0,Math.floor(Math.log10(value||1)/3)));
+  return (value/1000**unit).toLocaleString('en-CA',{maximumFractionDigits:2})+' '+['B','kB','MB','GB','TB'][unit];
+};
+function inspectHttp(name,day='all'){
+  const who=$('request-name');
+  who.value=name;$('request-day').value=day;
+  who.dispatchEvent(new Event('change'));
+  setHash('#requests');$('request-filters').scrollIntoView();
+  who.focus({preventScroll:true});
+}
+function monitorStudy(){
+  const metric=$('study-metric');
+  function draw(){
+    const unit=Number(metric.value),bars=$('study-bars');
+    bars.replaceChildren();
+    for(const [label,rounds] of [['Observed',17],['Replay',4]]){
+      const line=el('div',null,'flex');
+      line.append(el('span',label),el('b',n(rounds*unit)));
+      bars.append(line,track(rounds,17));
+    }
+    bars.append(el('b',n(13*unit)+' fewer in the replay · 76.5%'));
+  }
+  metric.onchange=draw;draw();
+}
+function transferDemo(){
+  const range=$('transfer-reuse'),root=$('transfer-example');
+  function draw(){
+    const {checks,other}=robotWatchGuide.simulate(Number(range.value));
+    text('transfer-value',range.value+' of 100');
+    root.replaceChildren();
+    for(const [label,r] of [['Checks',checks],['Crawler',other]]){
+      const line=el('div');
+      line.append(el('b',label+' · '+formatBytes(r.bytes)),el('span',n(r.requests)+' requests'));
+      root.append(line,track(r.bytes,100000000));
+    }
+    text('transfer-answer',(checks.bytes>other.bytes?'Checks transfer more':'The crawler transfers more')+
+      ' data. The request counts stay the same.');
+  }
+  range.oninput=draw;draw();
+}
+function transfers(source){
+  const {own,others,history:series}=robotWatchGuide;
+  const compare=$('transfer-name'),metric=$('transfer-metric'),bars=$('transfer-bars');
+  monitorStudy();transferDemo();
+  if(!source.last||!source.families.size){
+    text('transfer-status',!source.first?'The HTTP archive is unavailable.':
+      (source.last?'No published names yet.':'The earliest release date is '+pretty(source.release)+' UTC.')+
+      ' The graph uses published summaries after a delay of at least 24 hours.');
+    $('transfer-demo').open=true;return;
+  }
+  show('transfer-status',false);show('transfer-live',true);
+  for(const label of [others,...source.names])compare.add(new Option(label,label));
+  if(source.names.includes('ShapBot'))compare.value='ShapBot';
+  let offset=0,selected=null;
+  function detail(row){
+    const {packet,checks,other,day}=row;
+    const root=$('transfer-detail'),drill=$('transfer-drill'),jobs=$('transfer-jobs');
+    root.replaceChildren(el('h3',pretty(day)+' UTC'));
+    drill.replaceChildren();jobs.replaceChildren();
+    if(!packet){root.append(el('p','No archive entry for this date.'));return;}
+    const coverage=[packet.partial?'Partial day':'',packet.sampled?'Estimates from sampling':''].filter(Boolean);
+    if(coverage.length)root.append(el('p',coverage.join(' · '),'quiet'));
+    for(const [label,entry] of [[own,checks],[compare.value,other]]){
+      const cell=el('div',null,'transfer-reading');
+      cell.append(el('b',label));
+      if(entry){
+        cell.append(el('span',n(entry.requests)+' requests · '+formatBytes(entry.bytes)));
+        if(entry.bytes!=null)cell.append(el('small',formatBytes(entry.bytes/entry.requests)+' per request on average'));
+        if(label!==others){
+          const button=el('button','Inspect '+label);
+          button.onclick=()=>inspectHttp(label,day);
+          drill.append(button);
+        }
+      }else cell.append(el('span','No published count'));
+      root.append(cell);
+    }
+    if(checks?.bytes!=null&&other?.bytes!=null&&(checks.requests-other.requests)*(checks.bytes-other.bytes)<0){
+      root.append(el('p',(checks.bytes>other.bytes?own:compare.value)+' used more data despite fewer requests.','transfer-twist'));
+    }
+    if(!checks)return;
+    if(!packet.checks.length){
+      jobs.append(el('p','No published breakdown by test for this date.','quiet small'));return;
+    }
+    const ranks=[...packet.checks].sort((a,b)=>b[metric.value]-a[metric.value]);
+    jobs.append(el('h4','Which checks ran on '+pretty(day)+'?'));
+    jobs.append(el('p','Bars compare '+metric.selectedOptions[0].text.toLowerCase()+' across published jobs.','quiet small'));
+    if(packet.checksPartial)jobs.append(el('p','Job labels cover only part of this day.','quiet'));
+    for(const r of ranks){
+      const cell=el('div',null,'transfer-job');
+      cell.append(el('b',r.job),track(r[metric.value],ranks[0][metric.value]),
+        el('span',n(r.requests)+' requests · '+formatBytes(r.bytes)));
+      jobs.append(cell);
+    }
+  }
+  function draw(){
+    const rows=series(source,compare.value,offset),key=metric.value;
+    const fmt=value=>key==='bytes'?formatBytes(value):n(value);
+    const top=Math.max(0,...rows.flatMap(d=>[d.checks?.[key]||0,d.other?.[key]||0]));
+    bars.replaceChildren();
+    text('transfer-range',metric.selectedOptions[0].text+' · UTC · '+(top?'scale 0 to '+fmt(top):'no positive readings'));
+    text('transfer-first',pretty(rows[0].day));text('transfer-last',rows.length>1?pretty(rows.at(-1).day):'');
+    text('transfer-label',compare.value);
+    $('transfer-older').disabled=rows[0].day===source.first;
+    $('transfer-newer').disabled=!offset;
+    function choose(i){
+      selected=rows[i].day;
+      [...bars.children].forEach((button,j)=>button.setAttribute('aria-pressed',String(j===i)));
+      detail(rows[i]);
+    }
+    rows.forEach((r,i)=>{
+      const button=el('button'),labels=[pretty(r.day)+' UTC',metric.selectedOptions[0].text];
+      if(r.packet?.partial){button.className='partial';labels.push('partial day');}
+      if(r.packet?.sampled)labels.push('estimate');
+      for(const [label,entry] of [[own,r.checks],[compare.value,r.other]]){
+        const value=entry?.[key],stem=el('span');
+        labels.push(label+' '+(value!=null?fmt(value):'unavailable'));
+        if(value>0)stem.style.height=(100*value/top)+'%';
+        else stem.textContent=value===0?'0':'–';
+        button.append(stem);
+      }
+      button.title=labels.join(' · ');button.setAttribute('aria-label',button.title);
+      button.onclick=()=>choose(i);
+      button.onkeydown=e=>{
+        const step={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:rows.length-1}[e.key];
+        if(Number.isInteger(step)&&rows[step]){e.preventDefault();choose(step);bars.children[step].focus();}
+      };
+      bars.append(button);
+    });
+    const current=rows.findIndex(r=>r.day===selected);
+    const latest=rows.findLastIndex(r=>r.checks?.[key]!=null&&r.other?.[key]!=null);
+    choose(current>=0?current:latest>=0?latest:rows.length-1);
+  }
+  compare.onchange=()=>{selected=null;draw();};metric.onchange=draw;
+  $('transfer-older').onclick=()=>{offset+=14;draw();};
+  $('transfer-newer').onclick=()=>{offset-=14;draw();};
+  draw();
+}
+function showGuide(source){
+  const query=$('guide-query'),filter=$('guide-filter'),root=$('guide-entries');
+  const {directory,match}=robotWatchGuide;
+  const size=5;
+  let start=0,guide;
+  function draw(){
+    const list=match(guide.items,query.value,filter.value);
+    const end=Math.min(start+size,list.length);
+    text('guide-page',list.length===1?'1 match':list.length?n(start+1)+'–'+n(end)+' of '+n(list.length)+' matches':'No matches. Try another name or clear the filters.');
+    show('guide-nav',list.length>size);
+    $('guide-prev').disabled=!start;
+    $('guide-next').disabled=end===list.length;
+    root.replaceChildren();
+    for(const r of list.slice(start,end)){
+      const item=el('article'),name=el('div'),stamp=el('div'),seen=el('div');
+      name.append(el('h3',r.name),el('span',r.operator+' · '+r.category));
+      stamp.append(el('b','Radar archive'),el('span','Listed here since '+pretty(r.first)));
+      if(Number.isSafeInteger(r.patternCount)&&r.patternCount>=0)name.append(el('small',
+        r.patternCount===0?'No user-agent pattern listed':n(r.patternCount)+' listed user-agent '+(r.patternCount===1?'pattern':'patterns')));
+      if(r.changed!==r.first)stamp.append(el('span','Updated '+pretty(r.changed)));
+      seen.append(el('b','CoolCode HTTP'));
+      if(r.days){
+        seen.append(el('span',r.days===1?'One public day · '+pretty(r.firstHere):
+          n(r.days)+' public days · '+pretty(r.firstHere)+' – '+pretty(r.lastHere)));
+        const button=el('button','Peak · '+n(r.peak.requests)+' requests on '+pretty(r.peak.day)+
+          (r.peak.partial?' · partial':'')+(r.peak.sampled?' · estimate':'')+' ↓');
+        button.onclick=()=>inspectHttp(r.name,r.peak.day);seen.append(button);
+      }else seen.append(el('span',source.last?'No public count under this exact name':'No HTTP history available yet'));
+      item.append(name,stamp,seen);root.append(item);
+    }
+  }
+  function reset(value=''){query.value=value;filter.value='all';start=0;draw();}
+  async function load(){
+    try{
+      guide=directory(source,await read('/radarscope/data/directory.json'));
+      text('guide-status',n(guide.items.length)+' names in this edition · '+pretty(guide.date)+
+        ' UTC · '+n(guide.items.filter(r=>r.days).length)+' matching published names'+(source.last?' through '+pretty(source.last)+' UTC':''));
+      const group=el('optgroup');group.label='Purpose';
+      for(const category of [...new Set(guide.items.map(r=>r.category))].sort())group.append(new Option(category,category));
+      filter.append(group);
+      for(const name of ['ShapBot','OpenAI','Google','Anthropic']){
+        if(!match(guide.items,name,'all').length)continue;
+        const button=el('button',name);button.onclick=()=>reset(name);$('guide-chips').append(button);
+      }
+      query.oninput=filter.onchange=()=>{start=0;draw();};
+      $('guide-reset').onclick=()=>{reset();query.focus();};
+      $('guide-prev').onclick=()=>{start-=size;draw();$('guide-page').scrollIntoView({block:'center'});};
+      $('guide-next').onclick=()=>{start+=size;draw();$('guide-page').scrollIntoView({block:'center'});};
+      show('guide-controls',true);
+      reset();
+    }catch{
+      text('guide-status','The latest directory is unavailable. You can still explore published HTTP requests below.');
+    }
+  }
+  // Large shared snapshot. Avoid loading it when someone only visits a case.
+  if(!('IntersectionObserver' in window)){load();return;}
+  const observer=new IntersectionObserver(entries=>{
+    if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load();}
+  },{rootMargin:'100px'});
+  observer.observe($('field-guide'));
+}
+
+function requestActivity(data){
+  const model=robotWatchRequests;
   const who=$('request-name'),when=$('request-day'),status=$('request-status');
   compareDays(data);
   if(!data.last){
@@ -1137,8 +1338,11 @@ async function start(){
     if(!local){show('archive-ready',false);show('load-error',true);text('archive-status','No archive reading.');}
   }
   demoCrawl();
-  try{requestActivity(await read('./data/requests.json'));}
+  let http;
+  try{http=robotWatchRequests.read(await read('./data/requests.json'));requestActivity(http);}
   catch{compareDays(null);text('request-status','The HTTP archive is unavailable. Browser reports and burst replays load separately.');}
+  const index=robotWatchGuide.index(http);
+  transfers(index);showGuide(index);
   try{library(await read('./libraries.json'));}
   catch{$('library-list').prepend(el('p','The library studies could not be loaded.'));}
   if(!local){
@@ -1146,7 +1350,7 @@ async function start(){
     else if(location.hash){
       const id=location.hash.slice(1);
       if(['sources','agent-method','crawl-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['ledger','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive','christmas-crawl','coolcode-checks','crawlers','requests','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['ledger','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive','christmas-crawl','coolcode-checks','crawlers','downloads','check-study','field-guide','requests','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }
