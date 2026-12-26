@@ -44,3 +44,8 @@
   #experiment-controls label{flex:1 1 160px}
   #experiment-controls select{width:100%}
 }
+#airport-gaps{padding:15px;border-left:4px solid var(--green);background:#eef7f3;border-radius:6px;margin-bottom:18px}
+#airport-gaps h3{font-size:1.2rem;margin:0}
+#airport-gaps p{font-size:.95rem;line-height:1.4;margin:.65em 0}
+#airport-gaps label{display:block;max-width:100%}
+#airport-match{width:100%;max-width:100%;min-width:0;display:block;text-overflow:ellipsis}

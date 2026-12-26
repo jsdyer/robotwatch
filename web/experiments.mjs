@@ -1,4 +1,4 @@
-import {baseline, experiments, missChance, published, readings, size} from './study-model.mjs'
+import {airportGaps, baseline, experiments, missChance, published, readings, size} from './study-model.mjs'
 
 const $=id=>document.getElementById(id)
 const n=value=>value.toLocaleString('en-CA')
@@ -10,7 +10,16 @@ const el=(tag,text)=>{
 const day=$('experiment-day'), family=$('experiment-family'), picker=$('experiment-list')
 const results=$('experiment-results'), status=$('experiment-status'), more=$('experiment-more')
 const odds=$('airport-chance'), picks=$('airport-picks')
-let data=baseline, current=0, ready=false, visible=5
+const gap=$('airport-match'), archive=$('airport-gaps')
+let data=baseline, current=0, ready=false, visible=5, matches=[]
+gap.onchange=()=>{
+  const match=matches[gap.selectedIndex-1]
+  if(!match)return
+  day.value=match.day
+  family.value=match.family
+  gap.selectedIndex=0
+  choose()
+}
 
 function draw(){
   const k=+picks.value, chance=100*missChance(data.airport,k)
@@ -31,6 +40,7 @@ function describe(){
     part.append(el('b',n(size(data,key))+(current?' cards':' airports')))
     return part
   }))
+  archive.hidden=current!==0 || !matches.length
   odds.hidden=current!==0
   picks.max=Math.min(100,data.airport.listed+data.airport.unlisted)
   draw()
@@ -111,6 +121,9 @@ async function load(){
     if(!response.ok) throw Error()
     data=published(await response.json())
     day.replaceChildren(...data.days.map(d=>new Option(d.day,d.day)))
+    matches=airportGaps(data)
+    gap.replaceChildren(new Option(matches.length+(matches.length===1?' match':' matches')+' · Select a day',''),
+      ...matches.map((m,i)=>new Option([m.day,m.family,n(m.distinct)+' airports',m.partial?'Partial':'',m.sampled?'Sampled':''].filter(Boolean).join(' · '),String(i+1))))
     const requested=new URLSearchParams(location.search).get('study-day')
     if(data.days.some(d=>d.day===requested)) day.value=requested
     const names=[...new Set(data.days.flatMap(d=>d.bots.map(r=>r.family)))].sort()

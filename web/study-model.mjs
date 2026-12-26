@@ -81,3 +81,13 @@ export function missChance({listed,unlisted},draws){
   for(let i=0;i<draws && p;i++) p*=(unlisted-i)/(listed+unlisted-i)
   return p
 }
+
+// One candidate per declared name and UTC day. Only compare two published
+// cells, even when the family was observed on other days or other paths.
+export function airportGaps(data){
+  return data.days.flatMap(d=>d.bots.flatMap(({family,groups})=>{
+    const {listed,unlisted}=groups
+    if(listed?.distinct!==0 || listed.requests!==0 || !(unlisted?.distinct>=100))return []
+    return [{day:d.day, family, distinct:unlisted.distinct, partial:d.partial, sampled:d.sampled}]
+  }))
+}

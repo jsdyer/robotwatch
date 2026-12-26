@@ -474,7 +474,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         cards=dict(requests=40,distinct=20)
         studies['days']=[dict(day='2025-12-31',sampled=True,partial=True,edition=None,bots=[]),
                          dict(day='2026-01-01',sampled=True,partial=True,edition='2025-12-29',bots=[
-            dict(family='Test bot',groups=dict(listed=dict(requests=0,distinct=0),unlisted=cards,
+            dict(family='Test bot',groups=dict(listed=dict(requests=0,distinct=0),unlisted=dict(requests=134,distinct=110),
                 forward=dict(cards,order=100),reverse=dict(cards,order=None))),
             dict(family='Another',groups=dict(unlisted=cards,links=cards,map=cards,both=cards))])]
         page.reload()
@@ -483,6 +483,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#experiment-results')).to_contain_text('No public count')
         expect(page.locator('#experiment-flags')).to_contain_text('Sampled')
         page.locator('#experiments').screenshot(path=str(out/('study-'+str(w)+'.png')))
+        page.select_option('#airport-match', index=1)
+        expect(page.locator('#experiment-family')).to_have_value('Test bot')
+        expect(page.locator('#experiment-results')).to_contain_text('110 of 200')
+        page.select_option('#experiment-family','')
         for choice in page.locator('#experiment-list button').all():
             choice.click()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

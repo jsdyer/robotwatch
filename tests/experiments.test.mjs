@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {baseline,experiments,missChance,published,readings} from '../web/study-model.mjs'
+import {airportGaps,baseline,experiments,missChance,published,readings} from '../web/study-model.mjs'
 
 const full={requests:48,distinct:24}
 const empty={requests:0,distinct:0}
@@ -39,4 +39,13 @@ test('random draw is without replacement and never a crawler measurement',()=>{
   assert.equal(missChance(tiny,2),.3)
   assert.equal(missChance(tiny,4),0)
   assert.throws(()=>missChance(tiny,6))
+})
+test('large airport gaps require a real zero and use distinct pages across all released days',()=>{
+  const group=(family,distinct,listed=empty)=>({family,groups:{listed,unlisted:{requests:300,distinct}}})
+  const gaps=airportGaps({days:[
+    {...day,bots:[group('Small',99),group('Observed',100,full),group('Missing',102,null),group('At limit',100)]},
+    {...day,day:'2026-01-03',bots:[group('Another',120)]}
+  ]})
+  assert.deepEqual(gaps.map(m=>[m.family,m.day]),[['At limit','2026-01-01'],['Another','2026-01-03']])
+  assert.equal(gaps[0].sampled,true)
 })
