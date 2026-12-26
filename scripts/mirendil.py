@@ -34,7 +34,7 @@ def tool_chart(tools, names):
             'Up to 30 tools can appear. Small groups and some destinations stay private.</p></figure>')
 
 
-def airport_replay(replay, level):
+def airport_replay(replay, level, prefix):
     """The approved trace joins its first two minutes into one column."""
     def clock(minute):
         return f'{minute // 60:02}:{minute % 60:02}'
@@ -89,6 +89,9 @@ def airport_replay(replay, level):
 <p>Following links in directory order could explain the pattern. We cannot tell where the crawler got its list or the order of requests within a column. <a href="https://github.com/jsdyer/flightweather/blob/main/scripts/airport_pages.py" rel="noreferrer">See how the two lists are built</a>.</p>
 <h{level}>Could this have slowed the site down?</h{level}>
 <p>Those six minutes averaged <b>{sum(row[1] for row in focus)/360:.1f} requests a second</b>. The busiest minute averaged {max(row[1] for row in bins[1:])/60:.1f} per second. Requests can bunch up within a second, too. To check for disruption, compare sitewide rate-limit responses (429), server errors (5xx) and response times before, during and after a spike. A busy crawler alone doesn’t establish that anyone lost access.</p>
+<h{level}>Do other crawlers leave the same gaps?</h{level}>
+<p>Every listed airport also had a directory link. The sitemap selected open airports with an IATA or ICAO code. That mixes two possible explanations. The crawler might already have known the listed pages, or it might have chosen different kinds of airports. We can’t see its queue.</p>
+<p><a href="{prefix}#experiments">Compare the full day with other crawlers</a> and try the same question on 24 HTTP lessons where we control which pages have links and sitemap entries.</p>
 <h{level}>Across CoolCode that day</h{level}>'''
 
 
@@ -99,7 +102,7 @@ def body(packet, bot, names, prefix, level, replay=None):
     sampling = 'Sampled estimates' if packet['sampled'] else 'No sampling reported'
     clue = ''
     if replay:
-        clue = airport_replay(replay, level)
+        clue = airport_replay(replay, level, prefix)
     elif any(row['tool'] == 'flightweather' for row in bot['tools']):
         clue = f'''<h{level}>How does a crawler find a closed airport?</h{level}>
 <p>Try opening <a href="/flightweather/airports/">Flight Weather’s airport directory</a>. On December 25 it linked to 3,369 records, including closed airports. Its <a href="/flightweather/sitemap.xml">sitemap</a> listed just 489 individual airports. A crawler following the links on that one page could find thousands of records missing from the sitemap.</p>

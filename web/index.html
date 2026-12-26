@@ -19,12 +19,14 @@
 <script defer src="./patterns.js"></script>
 <script defer src="./casebook.js"></script>
 <script defer src="./app.js"></script>
+<link rel="stylesheet" href="./experiments.css">
+<script type="module" src="./experiments.mjs"></script>
 </head>
 <body data-tool-id="robotwatch">
 <a class="skip" href="#archive">Skip to the cases</a>
 <header class="masthead" id="top"><div class="wrap">
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
-<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#experiments">Experiments</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
@@ -166,6 +168,41 @@
 <p class="print-link">https://coolcode.ca/robotwatch/#christmas-crawl</p>
 </section>
 <!-- released HTTP study -->
+<section id="experiments" class="chapter" aria-labelledby="experiment-title">
+<p class="eyebrow">Field experiments · HTTP requests</p>
+<div class="section-head"><h2 id="experiment-title">Which paths do robots take?</h2><a href="/observatory/#experiments">Follow one name over time →</a></div>
+<div class="box">
+<div class="experiment-setup">
+<div id="experiment-list" role="group" aria-label="Choose an experiment"></div>
+<h3 id="experiment-question">Six ways to watch a crawler</h3>
+<p id="experiment-setup">Explore the <a href="/crawl-study/">public study cards</a> or download the <a href="./data/studies.json">delayed results</a>.</p>
+<div id="experiment-groups"></div>
+</div>
+<div class="paper">
+<div class="flex" id="experiment-controls" hidden>
+<div class="actions"><label>UTC day<select id="experiment-day"></select></label>
+<label>Reported name<select id="experiment-family"></select></label></div>
+<p class="quiet" id="experiment-flags"></p>
+</div>
+<p role="status" id="experiment-status">Waiting for the public study file.</p>
+<button type="button" id="experiment-retry" hidden>Try the study file again</button>
+<div id="experiment-results"></div>
+<button type="button" id="experiment-more" hidden>Show more names</button>
+<details id="airport-chance" hidden>
+<summary>Try a random draw. How easy is it to miss every listed airport?</summary>
+<div class="draw-example">
+<div><label for="airport-picks">Different airports in the example · <output id="airport-count" for="airport-picks"></output></label>
+<input type="range" id="airport-picks" min="1" max="100" value="10"></div>
+<div><output id="airport-odds" for="airport-picks"></output> chance of zero listed</div>
+</div>
+<p class="quiet">This example gives each remaining airport an equal chance on every pick. Real crawlers can follow ordered links, so these odds cannot explain a particular visit.</p>
+</details>
+<p id="experiment-limits"></p>
+<p class="quiet">Robot Watch waits at least 24 hours after each UTC day ends. A name on a request can be imitated. A group with 1–9 requests or 1–9 distinct pages is withheld. Sampling can miss pages, even when a count reads zero.</p>
+<p class="quiet"><a href="/flightweather/">Flight Weather</a> · <a href="/flightweather/sitemap.xml">Airport sitemap</a> · <a href="/crawl-study/">Study cards</a> · <a href="/robots.txt">Crawl rules</a> · <a href="./data/studies.json">Study JSON</a></p>
+</div>
+</div>
+</section>
 <section class="chapter" id="trends" hidden aria-labelledby="history-title">
 <div class="box paper" id="field-log">
 <div class="flex"><div><p class="eyebrow">Time capsule · UTC</p><h2>Robot field log</h2></div>

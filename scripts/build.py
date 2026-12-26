@@ -89,7 +89,7 @@ def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime, timezone, timedelta
     from request_history import check
-    import mirendil
+    import mirendil, studies
     tool=metadata(root)
     output=root/'dist'
     web=root/'web'
@@ -98,6 +98,7 @@ def build(root=ROOT):
     archive=json.loads((web/'data/archive.json').read_text())
     validate(archive)
     requests=json.loads((web/'data/requests.json').read_text())
+    experiments = studies.check(requests.pop('studies', studies.EMPTY))
     check(requests,datetime.now(timezone.utc).date()-timedelta(days=2),stored=True)
     status=json.loads((web/'data/status.json').read_text())
     keys(status,'version checked_at cases last_released_day')
@@ -113,6 +114,8 @@ def build(root=ROOT):
     with tempfile.TemporaryDirectory(prefix='robotwatch-') as tmp:
         stage=Path(tmp)/'site'
         shutil.copytree(web,stage)
+        for name, data in [('requests', requests), ('studies', experiments)]:
+            (stage/'data'/f'{name}.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
         path=stage/'index.html'
         page=path.read_text()
         for token in ('data-coolcode-commitments','/assets/tool-metrics.js','/report/?tool=robotwatch','data/archive.json','id="method"'):

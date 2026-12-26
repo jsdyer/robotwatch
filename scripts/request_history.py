@@ -265,9 +265,11 @@ def read(url):
     return json.loads(raw)
 
 
-def main(check_only):
+def import_http(check_only):
     path = ROOT/'web/data/requests.json'
     old = json.loads(path.read_text())
+    # Share the committed snapshot while serving two independent public files.
+    studies = old.pop('studies', None)
     new = read(FEED)
     latest = datetime.now(timezone.utc).date() - timedelta(days=2)
     names = {}
@@ -279,9 +281,26 @@ def main(check_only):
     result = merge(old,new,latest,names)
     print('Validated public HTTP days',len(result['days']),'through',result['through'])
     if not check_only and result != old:
+        if studies is not None:
+            result['studies'] = studies
         tmp = path.with_suffix('.tmp')
         tmp.write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'))+'\n')
         tmp.replace(path)
+
+
+def main(check_only):
+    import studies
+    # Both imports replace the snapshot atomically. An outage in one feed
+    # leaves its previous section intact and still allows the other to run.
+    failed = []
+    for label, fetch in [('HTTP history', import_http), ('crawler experiments', studies.main)]:
+        try:
+            fetch(check_only)
+        except Exception as error:
+            failed.append(label)
+            print(f'::warning::{label} unavailable ({type(error).__name__}). Keeping prior observations.')
+    if failed:
+        raise RuntimeError('Cannot refresh ' + ', '.join(failed))
 
 
 if __name__ == '__main__':

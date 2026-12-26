@@ -462,5 +462,40 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#compare')).to_have_value('2026-12-22-planetpapers-1')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         assert not errors,errors
+        # Synthetic delayed study, separate from the burst history and local CSV.
+        path='**/data/studies.json'
+        studies=dict(version=1,airport=dict(date=day,listed=100,unlisted=200),cards=24,days=[])
+        page.route(path,lambda r:r.fulfill(json=studies))
+        page.goto(base+'/#experiments')
+        expect(page.locator('#experiment-status')).to_contain_text('first public day')
+        page.locator('#airport-picks').press('Home')
+        expect(page.locator('#airport-odds')).to_have_text('66.67%')
+        page.locator('#experiments').screenshot(path=str(out/('study-wait-'+str(w)+'.png')))
+        cards=dict(requests=40,distinct=20)
+        studies['days']=[dict(day='2025-12-31',sampled=True,partial=True,edition=None,bots=[]),
+                         dict(day='2026-01-01',sampled=True,partial=True,edition='2025-12-29',bots=[
+            dict(family='Test bot',groups=dict(listed=dict(requests=0,distinct=0),unlisted=cards,
+                forward=dict(cards,order=100),reverse=dict(cards,order=None))),
+            dict(family='Another',groups=dict(unlisted=cards,links=cards,map=cards,both=cards))])]
+        page.reload()
+        expect(page.locator('#experiment-results')).to_contain_text('10.0%')
+        expect(page.locator('#experiment-results')).to_contain_text('0 of 100')
+        expect(page.locator('#experiment-results')).to_contain_text('No public count')
+        expect(page.locator('#experiment-flags')).to_contain_text('Sampled')
+        page.locator('#experiments').screenshot(path=str(out/('study-'+str(w)+'.png')))
+        for choice in page.locator('#experiment-list button').all():
+            choice.click()
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('#experiment-list button').nth(2).click()
+        expect(page.locator('#experiment-results')).to_contain_text('100% in list order')
+        page.select_option('#experiment-family','Another')
+        expect(page.locator('#experiment-status')).to_contain_text('No released figures')
+        page.select_option('#experiment-day','2025-12-31')
+        expect(page.locator('#experiment-status')).to_contain_text('No public observations')
+        page.unroute(path)
+        page.route(path,lambda r:r.abort())
+        page.reload()
+        expect(page.locator('#experiment-retry')).to_be_visible()
+        assert not errors,errors
         page.close()
     b.close()

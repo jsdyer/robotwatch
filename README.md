@@ -5,8 +5,16 @@ By Jeffrey Dyer
 [Explore the case archive](https://coolcode.ca/robotwatch/) · [Library contributions](https://coolcode.ca/robotwatch/libraries/) · [Download JSON](https://coolcode.ca/robotwatch/data/archive.json)
 
 <!-- coolcode:guide -->
-Open the Christmas study and compare Planet Papers across two bursts. Its busiest minute grew from 31 to 146 views and accounted for 18.6% of the first burst and 33.0% of the second.
+A crawler can find thousands of airports outside the sitemap. Try a random draw, compare the paths different robots take and see why an empty result differs from a measured zero.
 <!-- /coolcode:guide -->
+
+## Six crawler experiments
+
+[Compare names on one UTC day](https://coolcode.ca/robotwatch/#experiments) or [track a name through time](https://coolcode.ca/observatory/#experiments). Both read the same [delayed study file](https://coolcode.ca/robotwatch/data/studies.json) on opening the experiment section. Names come from requests and can be copied. The filters and random draw run locally.
+
+The airport comparison uses a fixed, dated directory and its smaller sitemap. Each bar divides the number of different pages observed under one name by the number available in that group. A request total can include repeats. The example multiplies the fraction of unlisted airports remaining after each hypothetical pick without replacement. It illustrates random selection. Real directories have an order and a crawler can have a history.
+
+Five comparisons use [public study cards](https://coolcode.ca/crawl-study/). Look for different discovery routes, list order, weekly editions versus stable cards, HTML versus JSON, and requests to allowed versus excluded paths. Order means how often the first recorded minutes of two different cards agree with that list. Ties are excluded. A score needs at least ten different cards and ten comparable pairs. These observations cannot tell us exactly how a link was discovered or whether the crawler had the current rules. Coverage can be partial or sampled. No public figure means unavailable or withheld. A measured zero means the sample showed none.
 
 ## Reading the time capsule
 
@@ -143,6 +151,10 @@ The collector uses the last validated public catalogue for up to 24 hours if a f
 GitHub checks the feed every six hours and on manual dispatch. Validated summaries accumulate in [web/data/archive.json](web/data/archive.json). A conflicting case, stale check or invalid field stops publication and preserves earlier files. The status timestamp is the collector check, independent of the latest incident date. An empty day with coverage differs from a missing day. After a publication gap longer than 90 days, recover earlier sealed summaries from the archive database and validate them against the existing file before committing. Preserve permanent links and document corrections in commit history.
 
 ## Expand or customize
+
+The same job runs `python3 scripts/request_history.py`, which independently calls the study importer to merge the [delayed measurements](https://coolcode-edge-history.jeffdyer.workers.dev/public/studies) into the studies section of `web/data/requests.json`. The build splits it out as `data/studies.json`, keeping the ordinary HTTP file small. Use `python3 scripts/studies.py --check-only` to test the release without changing the archive. The importer keeps older days when they leave the 60-day feed and rejects a changed day, unexpected name, additional field, early release or invalid count. A failed study import raises a workflow warning while the previous archive stays available. If more than 60 days were missed, recover only eligible daily projections from `edge_study_days.published`, validate with `scripts/studies.py` and review the diff before committing. Keep private minutes out of this repository.
+
+To revise the six comparisons, edit the group labels and definitions in `web/study-model.mjs`, the controls in `web/experiments.mjs` and the matching Observatory series. Preserve the dated denominators and missing states. Run the model, build and browser checks below and publish through the existing Pages workflow. Check both public experiment links against the same study day after publication.
 
 The existing scheduled or manual Pages workflow imports eligible HTTP days. The build validates the archive and its publication delay before passing the selected day to `scripts/mirendil.py`. To revise the case, edit that module, run the checks below and publish through the usual Pages workflow. A push rebuilds the saved archive. It does not import pending days. Keep synthetic counts in the temporary projects in `tests/test_mirendil.py`. Test missing and suppressed records alongside the published case before changing the selection rule.
 
