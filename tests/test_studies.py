@@ -1,4 +1,6 @@
+from contextlib import redirect_stdout
 from copy import deepcopy
+from io import StringIO
 from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -139,14 +141,16 @@ class StudyTests(unittest.TestCase):
             with patch.object(request_history, 'read', side_effect=OSError), \
                     patch.object(studies, 'read', return_value=self.feed), \
                     patch.object(studies, 'merge', return_value=self.feed):
-                with self.assertRaisesRegex(RuntimeError, 'HTTP history'):
+                with redirect_stdout(StringIO()) as log, self.assertRaisesRegex(RuntimeError, 'HTTP history'):
                     request_history.main(False)
+            self.assertIn('::warning::HTTP history unavailable', log.getvalue())
             self.assertEqual(json.loads(path.read_text()), dict(http, studies=self.feed))
             revised = dict(http, names={'x': 'Example'})
             with patch.object(request_history, 'read', return_value={}), \
                     patch.object(request_history, 'check', return_value=set()), \
                     patch.object(request_history, 'merge', return_value=revised), \
                     patch.object(studies, 'read', side_effect=OSError):
-                with self.assertRaisesRegex(RuntimeError, 'crawler experiments'):
+                with redirect_stdout(StringIO()) as log, self.assertRaisesRegex(RuntimeError, 'crawler experiments'):
                     request_history.main(False)
+            self.assertIn('::warning::crawler experiments unavailable', log.getvalue())
             self.assertEqual(json.loads(path.read_text()), dict(http, names={'x':'Example'}, studies=self.feed))
