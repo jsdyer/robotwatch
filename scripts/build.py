@@ -98,8 +98,9 @@ def build(root=ROOT):
     archive=json.loads((web/'data/archive.json').read_text())
     validate(archive)
     requests=json.loads((web/'data/requests.json').read_text())
-    experiments = studies.check(requests.pop('studies', studies.EMPTY), datetime.now(timezone.utc))
-    check(requests,datetime.now(timezone.utc).date()-timedelta(days=2),stored=True)
+    today = datetime.now(timezone.utc).date()
+    experiments = studies.check(requests.pop('studies', studies.EMPTY), today)
+    check(requests,today-timedelta(days=2),stored=True)
     status=json.loads((web/'data/status.json').read_text())
     keys(status,'version checked_at cases last_released_day')
     if status['cases']!=len(archive['cases']) or not datetime.fromisoformat(status['checked_at'].replace('Z','+00:00')).tzinfo:
