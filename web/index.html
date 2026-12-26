@@ -249,19 +249,25 @@
 <p class="eyebrow">Automatic checks · HTTP traffic</p>
 <div class="section-head"><h2 id="rp-title">Did it happen again?</h2><a href="/observatory/#patterns">Follow patterns in Observatory →</a></div>
 <div class="box paper">
-<p>Every UTC day we look for four shapes in the requests that reached CoolCode. A match earns a place on the chart. A case file takes a separate review.</p>
+<p>At the end of each UTC day we check for seven patterns in requests to CoolCode. Choose a pattern to see how often it appeared. A case file takes a separate review.</p>
 <!-- reviewed field links -->
 <div class="rp-rules" role="group" aria-label="Which pattern to investigate">
 <button type="button" value="boundary" aria-pressed="true">Provincial border</button>
 <button type="button" value="sitemap" aria-pressed="false">Sitemap preference</button>
 <button type="button" value="rhythm" aria-pressed="false">Regular checks</button>
 <button type="button" value="split" aria-pressed="false">Different routes</button>
+<button type="button" value="continuous" aria-pressed="false">Nearly continuous</button>
+<button type="button" value="pauses" aria-pressed="false">Similar pauses</button>
+<button type="button" value="render" aria-pressed="false">Pages and files</button>
 </div>
 <div id="rp-guides">
 <p><b>Provincial border.</b> Did a name reach at least 80% of Manitoba’s 594 stocking pages and at most 5% of Ontario’s 2,125? Related records in <a href="/lakeprofiles/stocking/">Lake Profiles</a> link within a province. Those links alone could explain a boundary.</p>
 <p><b>Sitemap preference.</b> Look for at least 90% of the records in a sitemap and at most 5% of the remaining records. We check the airport, gambling operator and fish stocking directories. Even a strong match cannot show where a crawler got its links.</p>
 <p><b>Regular checks.</b> A name must check <a href="/robots.txt">robots.txt</a> with GET or HEAD in ten or more distinct minutes. Its median interval must be at least five minutes. At least two thirds of its gaps must be within 10% of the median or two minutes, whichever allows more variation.</p>
 <p><b>Different routes.</b> In the same UTC quarter hour, one name must spend at least 90% of its requests on a tool’s front page. A second must spend at most 60% there and reach at least ten distinct records. Each must have at least 50 successful GETs across the front page and records. Only the busiest qualifying interval for each pair and tool appears each day.</p>
+<p><b>Nearly continuous.</b> How often did even a single minute go by without a request under this name? Look back up to 24 hours with uninterrupted coverage. At least 720 minutes must have requests and together they must cover 99% or more of the observed minutes.</p>
+<p><b>Similar pauses.</b> Look for two quiet stretches of 45 to 120 minutes in the last 24 hours, within five minutes of each other in length. We need at least 30 minutes with requests under that name before, between and after the gaps. The second pause must end on the date shown.</p>
+<p><b>Pages and files.</b> Do two related names ask for different things? We look for at least 20 requests under each name. At least 80% of Baiduspider requests must reach page paths and at least 80% of Baiduspider-render requests must reach JSON or script paths. A request alone cannot show whether a script ran.</p>
 </div>
 <p id="rp-status" role="status">Checks appear after the day ends and at least another 24 hours pass.</p>
 <button type="button" id="rp-retry" hidden>Retry pattern archive</button>
@@ -279,8 +285,8 @@
 </div>
 <details><summary>How to read these matches</summary>
 <p>The bars count matches for each date. Select a date to inspect the evidence. A blank in coverage is different from a day with no published match. Never sum the volumes across rules, tools or pairs. The same requests can contribute to more than one match.</p>
-<p>For the first two patterns we count different records reached by successful GETs in the December 25, 2026 directory snapshots. The last comparison also covers Planet Papers, Import Trail and Lightkeeper. Requests for the front page can represent different views because we omit query strings.</p>
-<p>Coverage and front-page differences use percentage points, grouped in bands ten points wide. A reported name can be copied or shared. Sampling can hide pages and change counts. A match says nothing about intent or service disruption.</p>
+<p>For the first two patterns we count different records reached by successful GETs in the December 25, 2026 directory snapshots. Different routes also covers Planet Papers, Import Trail and Lightkeeper. Requests for the front page can represent different views because we omit query strings.</p>
+<p>The last three checks include all response codes. Page paths end in a slash or .html and script paths end in .js or .mjs. We group differences in shares into bands ten percentage points wide. A reported name can be copied or shared. Sampling can hide pages, create apparent gaps and change counts. The reviewed cases can cover different hours from the daily checks.</p>
 </details>
 <p class="quiet"><a href="./data/patterns.json">Download released observations</a> · <a href="#archive">Browse case files</a> · <a href="#behaviour">Compare daily behaviour</a></p>
 </div></section>

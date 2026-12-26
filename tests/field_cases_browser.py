@@ -16,7 +16,25 @@ def check_field_cases(page, base, cases):
                 return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1
             }""")
         bars = frame.locator('.fc-chart button')
-        if slug.endswith('-perplexitybot'):
+        if slug.endswith(('-meta-webindexer', '-seranking')):
+            expect(frame.locator('figure.rhythm-chart')).to_be_visible()
+            slider = frame.get_by_role('slider')
+            slider.press('Home')
+            expect(slider).to_have_value('0')
+            frame.get_by_role('button', name='Zoom in').click()
+            expect(frame.get_by_role('button', name='Zoom out')).to_be_visible()
+            slider.press('End')
+            expect(slider).to_have_value(str(len(case['ends']) - 1))
+            scale = frame.get_by_role('button', name='Same scale')
+            scale.click()
+            expect(scale).to_have_attribute('aria-pressed', 'true')
+        elif slug.endswith('-baiduspider'):
+            counts = frame.get_by_role('button', name='Requests', exact=True)
+            counts.click()
+            expect(counts).to_have_attribute('aria-pressed', 'true')
+            if any(line[k] is None for k in ('pages', 'json', 'scripts') for line in case['series']):
+                expect(frame).to_contain_text('Hidden')
+        elif slug.endswith('-perplexitybot'):
             expect(frame.locator('select option')).to_have_count(len(case['edges']))
             frame.locator('input[type=range]').press('Home')
             expect(frame.locator('.fc-seen')).to_have_count(0)

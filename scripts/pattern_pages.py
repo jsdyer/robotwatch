@@ -1,6 +1,8 @@
 """Render reviewed editorial studies as casebook and standalone pages."""
+from datetime import datetime, timedelta
 from pathlib import Path
 
+from patterns import COMPARISONS
 from refresh import require
 
 # Only the builder imports this file. The rows come exclusively from a
@@ -12,12 +14,61 @@ TITLES = {
     'riverbot': ('RiverBot', 'Can you set a clock by a crawler?', 'robots.txt intervals rhythm request waves'),
     'planet-papers': ('GPTBot and OAI-SearchBot', 'Same sky, different routes',
                       'Planet Papers tool homepage astronomy catalogue records JSON'),
+    'meta-webindexer': ('meta-webindexer and SemrushBot', 'Does a busy crawler ever sleep?',
+                        'nearly continuous requests coverage activity rates gaps rhythm'),
+    'seranking': ('SERankingBacklinksBot', 'How long is a crawler’s coffee break?',
+                  'meta-webindexer similar pauses gaps silence rhythm intervals'),
+    'baiduspider': ('Baiduspider and Baiduspider-render', 'Who asked for the second half of the page?',
+                    'pages and files JSON scripts JavaScript HTML assets rendering'),
 }
+
+
+def comparison(case, key):
+    first, second = case['series']
+    start, stop = (datetime.fromisoformat(case[field].replace('Z', '+00:00')) for field in ('from', 'until'))
+    last = stop - timedelta(minutes=1)
+    window = f'<p class="quiet">From {start:%Y-%m-%d %H:%M} through {last:%Y-%m-%d %H:%M} UTC · All response codes</p>'
+    if key == 'meta-webindexer':
+        minutes = case['ends'][-1]
+        return (f'<p>Requests under meta-webindexer appeared in <b>{sum(first["active"]):,} of {minutes:,} minutes</b>. '
+                f'SemrushBot appeared in <b>{sum(second["active"]):,}</b>. How much traffic did each name need '
+                'to keep up that pace?</p>' + window,
+                f'<p>At their busiest, the two names reached an estimated {first["peak"]:,} and '
+                f'{second["peak"]:,} requests in a minute respectively. Both a single request and a burst '
+                'count as one active minute. Choose “Same scale” to compare the rates directly.</p>'
+                '<p>Several computers can report the same name, so this comparison cannot tell how long any '
+                'one of them kept working.</p>')
+    if key == 'seranking':
+        longest = sorted(first['gaps'], key=lambda g: g[1], reverse=True)[:2]
+        durations = ' and '.join(str(length) for _, length in sorted(longest))
+        overlap = sum(max(0, min(a + n, b + m) - max(a, b))
+                      for a, n in longest for b, m in second['gaps'])
+        return (f'<p>The two longest breaks between requests carrying the SERankingBacklinksBot name lasted '
+                f'<b>{durations} minutes</b>. Zoom in on those gaps. Does meta-webindexer go quiet too?</p>' + window,
+                f'<p>Of the {sum(n for _, n in longest):,} minutes in those two gaps, <b>{overlap:,}</b> '
+                'also had no observed meta-webindexer request. A second name gives us a way to check whether '
+                'the whole site went quiet.</p>'
+                '<p>A schedule is one possible explanation. Sampling, a change of name or an interruption '
+                'could also leave gaps. Two similar breaks alone cannot establish a schedule.</p>')
+
+    def share(lower):
+        return '100%' if lower == 100 else f'{lower}% to under {lower + 10}%'
+
+    return (f'<p>Page paths accounted for <b>{share(first["pageBand"])}</b> of Baiduspider requests. '
+            f'Under Baiduspider-render, <b>{share(second["assetBand"])}</b> of requests went to JSON data '
+            'or scripts. Compare how often the names appeared on each type of file.</p>' + window,
+            '<p>A page can ask for extra files to draw a chart or fill a table. Here a page path ends in a '
+            'slash or .html, and a script ends in .js or .mjs. Shares use all requests under each name, '
+            'including file types outside the chart. Small counts stay hidden.</p>'
+            '<p>We cannot join the requests into one visit, say whether the programs were working together '
+            'or tell whether any script ran.</p>')
 
 
 def narrative(case):
     """Provide a complete, readable summary even with JavaScript off."""
     key = case['id'][11:]
+    if key in COMPARISONS:
+        return comparison(case, key)
     if key == 'shapbot':
         observed = case['steps'][-1][1]
         return (f'<p>Requests carrying the ShapBot name reached <b>{observed:,} distinct waterbody pages</b> in '
@@ -69,8 +120,9 @@ def narrative(case):
             'interval and includes the underlying data files.</p>')
 
 
-def assets(prefix):
-    return (f'<link rel="stylesheet" href="{prefix}field-cases.css">\n'
+def assets(prefix, rhythms):
+    extra = f'<link rel="stylesheet" href="{prefix}rhythm-charts.css">\n' if rhythms else ''
+    return (f'<link rel="stylesheet" href="{prefix}field-cases.css">\n{extra}'
             f'<script defer src="{prefix}field-cases.js"></script>\n')
 
 
@@ -103,7 +155,7 @@ The figures describe HTTP activity. They cannot establish an operator, intent or
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{name} · {title} · Robot Watch</title><link rel="canonical" href="{url}">
 <link rel="icon" href="../../favicon.svg"><link rel="stylesheet" href="../../style.css">
-{assets('../../')}</head><body><main class="study-page box paper">
+{assets('../../', slug[11:] in COMPARISONS)}</head><body><main class="study-page box paper">
 <a href="../../#{anchor}">Open this case in Robot Watch →</a>
 {heading}<h1>{title}</h1>
 {content('../../')}
@@ -131,7 +183,8 @@ def render(stage, page, field, origin, links, study_slugs):
         releases.append(link)
         links.append(f'<li>{link} · Sitewide study</li>')
     if sections:
-        page = page.replace('</head>', assets('./') + '</head>')
+        rhythms = any(c['id'][11:] in COMPARISONS for c in field['cases'])
+        page = page.replace('</head>', assets('./', rhythms) + '</head>')
     for marker, replacement in [('<!-- reviewed field cases -->', '\n'.join(sections)),
                                 ('<!-- reviewed field links -->', release_links(releases))]:
         require(page.count(marker) == 1)

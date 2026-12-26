@@ -13,7 +13,14 @@ from studies import FAMILIES
 FEED = 'https://coolcode-edge-history.jeffdyer.workers.dev/public/patterns'
 EMPTY = dict(version=1, days=[], cases=[])
 SPLIT_TOOLS = set(DIRECTORIES) | {'planetpapers', 'importtrail', 'lightkeeper'}
-RULES = ('boundary', 'sitemap', 'rhythm', 'split')
+SITE_RULES = ('continuous', 'pauses', 'render')
+SITE_FAMILIES = FAMILIES | {'meta-webindexer', 'SERankingBacklinksBot', 'Baiduspider', 'Baiduspider-render'}
+RULES = ('boundary', 'sitemap', 'rhythm', 'split') + SITE_RULES
+COMPARISONS = {
+    'meta-webindexer': ('meta-webindexer', 'SemrushBot'),
+    'seranking': ('SERankingBacklinksBot', 'meta-webindexer'),
+    'baiduspider': ('Baiduspider', 'Baiduspider-render'),
+}
 # Exact compact JSON digests pin each individually reviewed projection. A future
 # detector match can enter the ledger but never generate a case by itself.
 DIGESTS = {
@@ -21,6 +28,9 @@ DIGESTS = {
     '2026-12-26-perplexitybot': 'b8203fffc40072a0eb4ad36685ee027edcd8bfc389b011aceb628211b227bb96',
     '2026-12-26-riverbot': 'febfe543ef84b89c2423384e9936ce36fb63774ecfa91fba6258a7ef3c5b16f7',
     '2026-12-26-planet-papers': '4d08e32182989c4aae5edd775b2d1f692e2bb161f656c87fcb999ceed5b0718a',
+    '2026-12-26-meta-webindexer': '34ac2ce3dbc86412dd9d9d862bca6be6b62e5ef6fb45e2d834165bcff6ae38d9',
+    '2026-12-26-seranking': 'bf724a29563c834ec84a4edb265b8ae89f2219b841a50079aa4151e635b1ca4b',
+    '2026-12-26-baiduspider': 'a9e6669ec51a8105f62c527b575b98563220a4a5024f66d8b982ee227804e597',
 }
 
 
@@ -29,8 +39,8 @@ def band(value, minimum=0):
     require(value % 10 == 0)
 
 
-def name(family):
-    require(isinstance(family, str) and family in FAMILIES)
+def name(family, allowed=FAMILIES):
+    require(isinstance(family, str) and family in allowed)
 
 
 def check_day(row, latest):
@@ -43,9 +53,23 @@ def check_day(row, latest):
         keys(hit, 'kind family other tool volume metric')
         kind, tool, family, other = hit['kind'], hit['tool'], hit['family'], hit['other']
         require(kind in RULES and (isinstance(tool, str) or tool is None))
-        name(family)
+        name(family, SITE_FAMILIES if kind in SITE_RULES else FAMILIES)
         volume, metric = hit['volume'], hit['metric']
-        if kind == 'split':
+        if kind == 'continuous':
+            require(other is None and tool is None)
+            integer(metric, 720, 1440)
+            integer(volume, 720, metric)
+            require(100 * volume >= 99 * metric)
+        elif kind == 'pauses':
+            require(other is None and tool is None)
+            integer(volume, 45, 120)
+            integer(metric, 45, 120)
+            require(abs(volume - metric) <= 5)
+        elif kind == 'render':
+            require(tool is None and (family, other) == COMPARISONS['baiduspider'])
+            integer(volume, 40)
+            band(metric, 60)
+        elif kind == 'split':
             name(other)
             require(family != other and tool in SPLIT_TOOLS)
             integer(volume, 100)
@@ -73,6 +97,60 @@ def check_day(row, latest):
         seen.add(identity)
 
 
+def check_comparison(case, key):
+    paths = key == 'baiduspider'
+    keys(case, 'id day from until series' + ('' if paths else ' ends'))
+    stamp = '%Y-%m-%dT%H:%M:00Z'
+    start, stop = (datetime.strptime(case[field], stamp) for field in ('from', 'until'))
+    require(start < stop <= start + timedelta(days=1))
+    require((stop - timedelta(minutes=1)).date() == day(case['day']))
+    minutes = int((stop - start).total_seconds() // 60)
+    require(isinstance(case['series'], list) and len(case['series']) == 2)
+    if not paths:
+        ends = case['ends']
+        require(isinstance(ends, list) and ends and ends[-1] == minutes)
+        for previous, end in zip([0] + ends, ends):
+            integer(end, previous + 1, minutes)
+    for row, family in zip(case['series'], COMPARISONS[key]):
+        if paths:
+            keys(row, 'family pages json scripts pageBand assetBand')
+            for field in ('pages', 'json', 'scripts'):
+                if row[field] is not None:
+                    integer(row[field])
+                    require(row[field] == 0 or row[field] >= 10)
+            band(row['pageBand'])
+            band(row['assetBand'])
+            require(row['pageBand'] + row['assetBand'] <= 100)
+        else:
+            keys(row, 'family counts active peak peakAt gaps')
+            for field in ('counts', 'active'):
+                require(isinstance(row[field], list) and len(row[field]) == len(ends))
+            integer(row['peak'], 10)
+            integer(row['peakAt'], 0, minutes - 1)
+            require(isinstance(row['gaps'], list))
+            if family == 'SERankingBacklinksBot':
+                require(len(row['gaps']) >= 2)
+            silent = set()
+            previous = -1
+            for gap in row['gaps']:
+                require(isinstance(gap, list) and len(gap) == 2)
+                offset, length = gap
+                integer(offset, previous + 1, minutes - 1)
+                integer(length, 1, minutes - offset)
+                previous = offset + length
+                silent.update(range(offset, previous))
+            require(row['peakAt'] not in silent)
+            previous = 0
+            for end, count, active in zip(ends, row['counts'], row['active']):
+                integer(active, 0, end - previous)
+                require(active == sum(i not in silent for i in range(previous, end)))
+                integer(count, max(active, 10) if active else 0, active * row['peak'])
+                if previous <= row['peakAt'] < end:
+                    require(count >= row['peak'] + active - 1)
+                previous = end
+        require(row['family'] == family)
+
+
 def check_case(case, latest):
     require(isinstance(case, dict))
     slug = case.get('id')
@@ -81,7 +159,9 @@ def check_case(case, latest):
     require(case.get('day') == slug[:10] and day(case['day']) <= latest)
     raw = json.dumps(case, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
     require(hashlib.sha256(raw.encode()).hexdigest() == DIGESTS[slug])
-    if slug.endswith('-shapbot'):
+    if slug[11:] in COMPARISONS:
+        check_comparison(case, slug[11:])
+    elif slug.endswith('-shapbot'):
         keys(case, 'id day steps listedBand outsideBand redirects missing')
         for k in ('redirects', 'missing'):
             integer(case[k], 10)

@@ -26,13 +26,36 @@ def hit(kind='rhythm', family='Googlebot', other=None, tool=None, volume=35, met
     return dict(kind=kind, family=family, other=other, tool=tool, volume=volume, metric=metric)
 
 
+def examples():
+    window = {'day': '2026-12-26', 'from': '2026-12-25T21:00:00Z', 'until': '2026-12-26T03:00:00Z'}
+    ends = list(range(15, 361, 15))
+
+    def activity(family, gaps, rate):
+        silent = {minute for i, n in gaps for minute in range(i, i + n)}
+        active = [sum(m not in silent for m in range(end - 15, end)) for end in ends]
+        return dict(family=family, counts=[n * rate for n in active], active=active, peak=rate, peakAt=0, gaps=gaps)
+
+    meta = activity('meta-webindexer', [[50, 3]], 16)
+    return [
+        dict(window, id='2026-12-26-meta-webindexer', ends=ends, series=[
+            meta, activity('SemrushBot', [[111, 18]], 31)]),
+        dict(window, id='2026-12-26-seranking', ends=ends, series=[
+            activity('SERankingBacklinksBot', [[45, 50], [150, 53], [257, 8]], 44), meta]),
+        dict(window, id='2026-12-26-baiduspider', series=[
+            dict(family='Baiduspider', pages=130, json=17, scripts=None, pageBand=80, assetBand=10),
+            dict(family='Baiduspider-render', pages=0, json=80, scripts=110, pageBand=0, assetBand=100)])]
+
+
 class TestPatterns(unittest.TestCase):
     def setUp(self):
         self.now = date(2027, 1, 10)
         self.day = dict(day='2027-01-08', sampled=True, partial=False, signals=[
             hit(), hit('boundary', tool='lakeprofiles', volume=505, metric=80),
             hit('sitemap', tool='flightweather', volume=460, metric=90),
-            hit('split', tool='planetpapers', other='Bingbot', volume=184, metric=60)])
+            hit('split', tool='planetpapers', other='Bingbot', volume=184, metric=60),
+            hit('continuous', 'meta-webindexer', volume=990, metric=1000),
+            hit('pauses', 'SERankingBacklinksBot', volume=46, metric=51),
+            hit('render', 'Baiduspider', 'Baiduspider-render', volume=40, metric=60)])
         self.data = dict(patterns.EMPTY, days=[self.day])
         self.base = dict(start='2026-12-25', through=None, days=[], names={})
         self.shap = dict(id='2026-12-25-shapbot', day='2026-12-25', listedBand=90, outsideBand=0,
@@ -45,7 +68,7 @@ class TestPatterns(unittest.TestCase):
         self.papers = dict(id='2026-12-26-planet-papers', day='2026-12-26', start=100, series=[
             dict(family='GPTBot', minutes=[20]*8, rootBand=90, distinct=None),
             dict(family='OAI-SearchBot', minutes=[30]*8, rootBand=40, distinct=117)])
-        self.cases = [self.shap, self.lake, self.river, self.papers]
+        self.cases = [self.shap, self.lake, self.river, self.papers] + examples()
         self.pins = {c['id']: signature(c) for c in self.cases}
 
     def test_closed_utc_day_gate_and_immutable_series(self):
@@ -67,10 +90,14 @@ class TestPatterns(unittest.TestCase):
             invalid.append(dict(self.data, days=[dict(self.day, **change)]))
         for row, changes in zip(self.day['signals'], [
             [dict(kind='unknown'), dict(family='unknown'), dict(other='GPTBot'), dict(tool='site'),
-             dict(volume=9), dict(metric=4), dict(metric=True), dict(address='x')],
+             dict(volume=9), dict(metric=4), dict(metric=True), dict(address='x'), dict(family='meta-webindexer')],
             [dict(tool='flightweather'), dict(metric=60), dict(volume=475), dict(volume=701)],
             [dict(tool='importtrail'), dict(metric=99), dict(volume=440), dict(volume=634)],
-            [dict(other=None),dict(other='Googlebot'),dict(other='unknown'),dict(volume=99),dict(metric=20)]
+            [dict(other=None),dict(other='Googlebot'),dict(other='unknown'),dict(volume=99),dict(metric=20)],
+            [dict(metric=989), dict(metric=1441), dict(volume=989), dict(volume=719, metric=720),
+             dict(family='unknown'), dict(other='Googlebot')],
+            [dict(metric=52), dict(metric=120, volume=121), dict(metric=45, volume=44), dict(tool='flightweather')],
+            [dict(metric=61), dict(metric=50), dict(volume=39), dict(other='Baiduspider'), dict(family='Googlebot')],
         ]):
             for change in changes:
                 invalid.append(dict(self.data, days=[dict(self.day, signals=[dict(row, **change)])]))
@@ -93,6 +120,20 @@ class TestPatterns(unittest.TestCase):
                 patterns.check(data, datetime(2026, 12, 27, 23, 59, 59, tzinfo=timezone.utc))
             patterns.check(data, datetime(2026, 12, 28, 0, 0, tzinfo=timezone.utc))
 
+    def test_comparisons_reject_unreviewed_edits_and_inconsistent_charts(self):
+        meta, pauses, files = examples()
+        with patch.dict(patterns.DIGESTS, self.pins), self.assertRaises(ValueError):
+            patterns.check_case(dict(meta, ends=[360]), self.now)
+        for case, changes in [
+            (meta, dict(active=[15]*24)), (meta, dict(peakAt=50)), (meta, dict(gaps=[[50, 4]])),
+            (pauses, dict(gaps=[[30, 45], [50, 60]])), (pauses, dict(counts=[5]*24)),
+            (files, dict(scripts=9)), (files, dict(pageBand=85)), (files, dict(assetBand=30)),
+            (files, dict(family='Googlebot')), (files, dict(total=179))
+        ]:
+            changed = dict(case, series=[dict(case['series'][0], **changes), case['series'][1]])
+            with patch.dict(patterns.DIGESTS, {changed['id']: signature(changed)}), self.assertRaises(ValueError):
+                patterns.check_case(changed, self.now)
+
     def test_build_publishes_only_released_pages_and_separates_burst_counts(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(patterns.DIGESTS, self.pins):
             folder = Path(tmp)
@@ -108,6 +149,7 @@ class TestPatterns(unittest.TestCase):
             self.assertEqual(json.loads(doc.read_text()), patterns.EMPTY)
             self.assertFalse((public/'data/manitoba-records.json').exists())
             self.assertNotIn('data-field-case=', (public/'index.html').read_text())
+            self.assertNotIn('rhythm-charts.css', (public/'index.html').read_text())
             saved = dict(self.base, patterns=dict(patterns.EMPTY, cases=self.cases))
             with self.assertRaises(ValueError):
                 build_fixture(folder, saved)
@@ -124,11 +166,18 @@ class TestPatterns(unittest.TestCase):
                 page = (public/path/'index.html').read_text()
                 self.assertIn('src="../../field-cases.js"', page)
                 self.assertIn('/assets/tool-finder.js', page)
+                if case['id'][11:] in patterns.COMPARISONS:
+                    self.assertIn('href="../../rhythm-charts.css"', page)
+                    self.assertIn('2026-12-25 21:00 through 2026-12-26 02:59 UTC', page)
                 for text in (home, page):
                     self.assertIn('data-field-case="' + case['id'] + '"', text)
                     self.assertIn('/observatory/#patterns', text)
                     self.assertIn(path, text)
             self.assertIn('01:40 through 01:47 UTC', home)
+            self.assertIn('357 of 360 minutes', home)
+            self.assertIn('50 and 53 minutes', home)
+            self.assertIn('80% to under 90%', home)
+            self.assertIn('href="./rhythm-charts.css"', home)
 
     def test_feed_failure_cannot_replace_good_data_or_block_companion_imports(self):
         class Clock(datetime):

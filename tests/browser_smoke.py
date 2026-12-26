@@ -570,7 +570,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         flags=dict(version=1,cases=[],days=[
             dict(day='2027-01-03',sampled=True,partial=False,signals=[
                 dict(kind='boundary',family='Googlebot',other=None,tool='lakeprofiles',volume=522,metric=80),
-                dict(kind='split',family='Googlebot',other='Bingbot',tool='planetpapers',volume=116,metric=60)]),
+                dict(kind='split',family='Googlebot',other='Bingbot',tool='planetpapers',volume=116,metric=60),
+                dict(kind='continuous',family='SemrushBot',other=None,tool=None,volume=920,metric=926),
+                dict(kind='pauses',family='SERankingBacklinksBot',other=None,tool=None,volume=65,metric=68),
+                dict(kind='render',family='Baiduspider',other='Baiduspider-render',tool=None,volume=206,metric=80)]),
             dict(day='2027-01-05',sampled=False,partial=False,signals=[])])
         page.route('**/data/patterns.json',lambda r:r.fulfill(json=flags))
         page.goto(base+'/?fixture=signals#patterns')
@@ -582,7 +585,14 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         for button in page.locator('.rp-rules button').all():
             button.click()
             expect(button).to_have_attribute('aria-pressed','true')
+            expect(page.locator('#rp-guides p:visible b')).to_have_text(button.evaluate('b=>b.firstChild.textContent')+'.')
+            for kind, label in [('continuous', '6 without'), ('pauses', '3 min difference'), ('render', '206 combined requests')]:
+                if button.get_attribute('value') == kind:
+                    expect(page.locator('#rp-selected')).to_contain_text(label)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.select_option('#rp-name','Baiduspider-render')
+        expect(page.locator('#rp-selected')).to_contain_text('Baiduspider vs Baiduspider-render')
+        page.locator('.rp-rules button[value=split]').click()
         page.select_option('#rp-name','Bingbot')
         expect(page.locator('#rp-selected')).to_contain_text('Googlebot vs Bingbot')
         page.select_option('#rp-day','2027-01-03')

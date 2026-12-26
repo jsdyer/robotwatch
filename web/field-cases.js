@@ -413,6 +413,13 @@
         case 'shapbot': chart = sitemap(c); break;
         case 'riverbot': chart = rhythm(c); break;
         case 'planet-papers': chart = papers(c); break;
+        case 'meta-webindexer':
+        case 'seranking':
+        case 'baiduspider': {
+          const {renderRhythm} = await import('./rhythm-charts.mjs');
+          renderRhythm(root, c);
+          return;
+        }
         case 'perplexitybot':
           chart = lakes(c, await load(new URL('manitoba-records.json', url).href));
           break;

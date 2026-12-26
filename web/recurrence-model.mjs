@@ -17,9 +17,14 @@ export function index(packet,now=Date.now()){
     const seen=new Set();
     for(const {kind,family,other,tool,volume,metric} of row.signals){
       check(isName(family)&&Number.isSafeInteger(volume)&&volume>=10&&Number.isSafeInteger(metric));
-      check(['boundary','sitemap','split','rhythm'].includes(kind));
-      check(kind==='split'?isName(other)&&other!==family&&volume>=100:other===null);
-      if(kind==='rhythm')check(tool===null&&metric>=5&&metric<=1439);
+      check(['boundary','sitemap','split','rhythm','continuous','pauses','render'].includes(kind));
+      if(kind==='split')check(isName(other)&&other!==family&&volume>=100);
+      else if(kind==='render')check(family==='Baiduspider'&&other==='Baiduspider-render');
+      else check(other===null);
+      if(kind==='continuous')check(tool===null&&metric<=1440&&volume>=720&&volume<=metric&&100*volume>=99*metric);
+      else if(kind==='pauses')check(tool===null&&Math.min(volume,metric)>=45&&Math.max(volume,metric)<=120&&Math.abs(volume-metric)<=5);
+      else if(kind==='render')check(tool===null&&volume>=40&&metric>=60&&metric<=100&&metric%10===0);
+      else if(kind==='rhythm')check(tool===null&&metric>=5&&metric<=1439);
       else check(Object.hasOwn(tools,tool)&&metric>=0&&metric<=100&&metric%10===0);
       const key=JSON.stringify([kind,family,other,tool]);
       check(!seen.has(key));seen.add(key);
@@ -44,7 +49,13 @@ export function calendar(data,end,kind,name){
 const num=n=>n.toLocaleString('en-CA');
 export function explain({kind,tool,family,other,volume,metric}){
   if(kind==='rhythm')return [family+' · robots.txt',num(volume)+' active minutes · Median gap '+num(metric)+' min'];
+  if(kind==='continuous')return [family+' · Nearly continuous',
+    num(volume)+' of '+num(metric)+' minutes with requests · '+num(metric-volume)+' without'];
+  if(kind==='pauses')return [family+' · Similar pauses',
+    'First gap '+volume+' min · Second gap '+metric+' min · '+Math.abs(volume-metric)+' min difference'];
   const gap=(metric===100?'100':metric+' to under '+(metric+10))+' percentage points';
+  if(kind==='render')return [family+' vs '+other+' · Pages and files',
+    num(volume)+' combined requests · Page share higher for '+family+' by '+gap];
   if(kind==='split')return [family+' vs '+other+' · '+tools[tool],
     num(volume)+' combined requests · Front-page share higher for '+family+' by '+gap];
   return [family+' · '+tools[tool],num(volume)+' distinct records · '+(kind==='sitemap'?'Listed':'Manitoba')+' coverage higher by '+gap];
