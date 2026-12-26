@@ -80,6 +80,16 @@ class StudyTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         studies.check(copy, self.now)
 
+    def test_zero_needs_positive_evidence_in_the_same_domain(self):
+        positive = dict(requests=15, distinct=13)
+        zero = dict(requests=0, distinct=0)
+        for group in [dict(listed=zero, links=positive), dict(listed=positive, allowed=zero)]:
+            self.bot['groups'] = group
+            with self.assertRaises(ValueError):
+                studies.check(self.feed, self.now)
+        self.bot['groups'] = dict(links=positive, map=zero, unlisted=positive, listed=zero)
+        self.assertIs(self.feed, studies.check(self.feed, self.now))
+
     def test_rolling_feed_keeps_older_days_and_rejects_changes(self):
         now = date(2027, 4, 1)
         self.row['edition'] = None

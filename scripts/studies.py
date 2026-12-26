@@ -18,7 +18,8 @@ FAMILIES = (TOOL_FAMILIES - {'CoolCode checks'}) | {'KeenableBot', 'SemrushBot'}
 def check_groups(groups, edition):
     # A missing cell may be withheld. Never convert one into an observed zero.
     require(isinstance(groups, dict))
-    observed = False
+    contexts = set()
+    observed = set()
     for name, cell in groups.items():
         require(name in AIRPORTS or (edition is not None and name in GROUPS))
         keys(cell, 'requests distinct order' if name in ORDER else 'requests distinct')
@@ -29,8 +30,12 @@ def check_groups(groups, edition):
         if name in ORDER and cell['order'] is not None:
             require(count >= 10)
             integer(cell['order'], 0, 100)
-        observed |= count >= 10
-    require(observed)
+        context = 'airports' if name in AIRPORTS else 'cards'
+        contexts.add(context)
+        if count >= 10:
+            observed.add(context)
+    # A visible airport count cannot justify card zeroes or vice versa.
+    require(contexts and contexts == observed)
 
 
 def check(packet, now=None):
