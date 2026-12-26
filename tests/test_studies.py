@@ -133,7 +133,7 @@ class StudyTests(unittest.TestCase):
     def test_study_feed_failure_still_saves_the_http_update_and_vice_versa(self):
         import request_history
         with tempfile.TemporaryDirectory() as tmp, patch.object(request_history, 'ROOT', Path(tmp)), \
-                patch.object(studies, 'ROOT', Path(tmp)):
+                patch.object(studies, 'ROOT', Path(tmp)), patch('behaviour.main'):
             path = Path(tmp)/'web/data/requests.json'
             path.parent.mkdir(parents=True)
             http = dict(start=studies.START, through=None, days=[], names={})

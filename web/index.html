@@ -21,12 +21,14 @@
 <script defer src="./app.js"></script>
 <link rel="stylesheet" href="./experiments.css">
 <script type="module" src="./experiments.mjs"></script>
+<link rel="stylesheet" href="./behaviour.css">
+<script type="module" src="./behaviour.mjs"></script>
 </head>
 <body data-tool-id="robotwatch">
 <a class="skip" href="#archive">Skip to the cases</a>
 <header class="masthead" id="top"><div class="wrap">
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
-<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#experiments">Experiments</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#experiments">Experiments</a><a href="#behaviour">Behaviour</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
@@ -205,6 +207,38 @@
 <p id="experiment-limits"></p>
 <p class="quiet">Robot Watch waits at least 24 hours after each UTC day ends. A name on a request can be imitated. A group with 1–9 requests or 1–9 distinct pages is withheld. Sampling can miss pages, even when a count reads zero.</p>
 <p class="quiet"><a href="/flightweather/">Flight Weather</a> · <a href="/flightweather/sitemap.xml">Airport sitemap</a> · <a href="/crawl-study/">Study cards</a> · <a href="/robots.txt">Crawl rules</a> · <a href="./data/studies.json">Study JSON</a></p>
+</div>
+</div>
+</section>
+<section id="behaviour" data-mode="day" class="chapter" aria-labelledby="bh-title">
+<p class="eyebrow">Crawler behaviour · HTTP requests</p>
+<div class="section-head"><h2 id="bh-title">What did each crawler do?</h2><a href="/observatory/#behaviour">Track a name over time →</a></div>
+<div class="bh-shell">
+<div class="bh-night">
+<div id="bh-tabs" role="group" aria-label="Choose a behaviour"></div>
+<h3 id="bh-prompt">Six questions about crawlers</h3>
+<p id="bh-guide">Compare requests for real tools, directory pages and feeds.</p>
+</div>
+<div class="bh-body">
+<p id="bh-case" hidden><a id="bh-case-link">Replay two crawlers across nine directories →</a></p>
+<p id="bh-example-banner" hidden><b>Fictional example</b> · Invented names and counts for January 2000. Public observations stay separate.</p>
+<div id="bh-controls" hidden>
+<label><span id="bh-date-label">Day · UTC</span><select id="bh-day"></select></label>
+<label>Reported name<select id="bh-family"></select></label>
+<label>Directory<select id="bh-directory"></select></label>
+<label>Feed<select id="bh-feed"></select></label>
+<label>New tool<select id="bh-tool"></select></label>
+<label id="bh-flag-box" hidden>Search all days<select id="bh-flag"></select></label>
+</div>
+<p id="bh-status" role="status">Waiting for the public archive.</p>
+<button id="bh-retry" type="button" hidden>Try again</button>
+<button id="bh-example" type="button" hidden>Try a fictional example</button>
+<p id="bh-clock-key" hidden></p>
+<div id="bh-values"></div>
+<button id="bh-more" type="button" hidden>Show more names</button>
+<p id="bh-limits"></p>
+<p class="bh-sub">Robot Watch releases results at least 24 hours after the UTC day closes. Names can be copied. Sampling can miss requests. Small groups stay private. A dash means no public count.</p>
+<p class="bh-sub"><a id="bh-file" href="./data/behaviour.json">Public behaviour archive · JSON</a> · <a href="#experiments">Compare with controlled experiments</a></p>
 </div>
 </div>
 </section>

@@ -370,7 +370,7 @@ function useData(list,label='',focus=''){
   other=null;clear();show('archive-ready',true);show('reset',local);show('go-back',local&&Boolean(archive));
   show('trends',!local&&Boolean(archive));
   show('crawlers',!local&&Boolean(archive));
-  show('experiments',!local);show('requests',!local);show('downloads',!local);show('field-guide',!local);
+  show('experiments',!local);show('behaviour',!local);show('requests',!local);show('downloads',!local);show('field-guide',!local);
   for(const feedback of document.querySelectorAll('[data-study-feedback]'))feedback.textContent='';
   document.querySelector('.case-jump').hidden=local;
   text('archive-status',local?label:n(cases.length)+(cases.length===1?' tool burst':' tool bursts')+' · '+
@@ -1395,7 +1395,7 @@ async function start(){
     else if(location.hash){
       const id=location.hash.slice(1);
       if(['sources','agent-method','crawl-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['ledger','experiments','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['ledger','experiments','behaviour','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

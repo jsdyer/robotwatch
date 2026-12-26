@@ -1,0 +1,60 @@
+#directory-comparison {scroll-margin-block-start:20px}
+.directory-study {container-type:inline-size}
+.directory-study figure {
+  padding:clamp(12px,3cqi,22px);
+  border-radius:12px;
+  background:var(--navy);
+  color:white;
+  margin-bottom:20px;
+}
+.directory-study figure :focus-visible {outline-color:var(--gold)}
+.directory-study figure a {color:var(--sea)}
+.directory-study figcaption,.directory-choices,.directory-steps,.directory-axis {
+  display:flex; gap:7px; flex-wrap:wrap; align-items:end;
+}
+.directory-study figcaption label {flex:1 1 240px; min-width:0}
+.directory-study select {color:var(--navy); width:100%; min-width:0}
+.directory-study button {color:white; border-color:#948baa; background:transparent; padding-inline:10px}
+.directory-study button:hover:not(:disabled) {background:#4e4175}
+.directory-study button[aria-pressed=true],.directory-study [data-play] {background:var(--gold); border-color:var(--gold); color:var(--navy)}
+.directory-study button[aria-pressed=true]:hover,.directory-study [data-play]:hover:not(:disabled) {background:#ffdd9a}
+.directory-study p:not(.trail-note) {font-size:14px}
+.directory-study figure p {color:#e3deef}
+.directory-counts,.directory-key {display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:13px; font-weight:650}
+.directory-counts span:first-child {color:var(--sea)}
+.directory-counts span:last-child {color:var(--gold)}
+.directory-counts b {display:block; font:700 clamp(15px,4cqi,22px)/1.4 var(--mono)}
+.directory-key {font-weight:500; margin-block:14px}
+.directory-key span::before {content:""; display:inline-block; width:10px; height:10px; margin-right:6px; border-radius:2px; background:var(--sea)}
+.directory-key span:nth-child(2)::before {background:var(--gold)}
+.directory-key span:nth-child(3)::before {background:#8b84bc}
+.directory-key span:nth-child(4)::before {background:#724255}
+.directory-study canvas {display:block; width:100%; background:#151428; outline:1px solid #575170; border-radius:2px}
+.directory-study [data-grid] {cursor:crosshair}
+.directory-inspect {display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:12px}
+.directory-inspect input {border-radius:6px; padding:6px; width:95px; background:#413d59; border:1px solid #998daf}
+.directory-study [data-gap] {min-height:34px; font-size:13px; padding:5px 8px}
+.directory-study [data-inspect] {margin:5px 0 20px; min-height:2.8em}
+.directory-axis {justify-content:space-between; font:600 12px/1.4 var(--mono); margin-block:4px 9px}
+.directory-axis b {color:var(--gold)}
+.directory-study input[type=range] {display:block; margin:0; width:100%; height:30px; accent-color:var(--gold)}
+.directory-study [data-progress] {border-left:3px solid var(--gold); background:#373152; padding:9px 12px; font-size:15px; color:#fff5d1}
+.directory-study table {table-layout:fixed; font-size:14px}
+.directory-study caption {font-size:13px; padding-block:10px; text-align:left; color:var(--quiet)}
+.directory-study th,.directory-study td {white-space:normal; padding:9px 6px; text-align:right}
+.directory-study th:first-child {width:38%; text-align:left}
+.directory-study td {font-weight:700; color:var(--green)}
+.directory-study td:last-child {color:var(--rust)}
+.directory-study small {display:block; color:var(--quiet); font-weight:500; font-size:13px}
+@container (max-width:385px) {
+  .directory-choices button,.directory-steps button {padding-inline:6px; font-size:13px}
+  .directory-steps {display:grid;grid-template-columns:1fr 1fr 1fr}
+  .directory-steps [data-peak] {grid-column:span 2}
+  .directory-key {font-size:12px; gap:5px}
+  .directory-study th,.directory-study td {padding-inline:2px; font-size:12px}
+  .directory-study small {font-size:11px}
+}
+@media print {
+  .directory-study figure {display:none}
+  .directory-study tr {break-inside:avoid}
+}

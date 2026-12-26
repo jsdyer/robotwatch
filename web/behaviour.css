@@ -1,0 +1,60 @@
+#behaviour{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;--bh-dark:var(--navy,var(--night));--bh-light:var(--gold,var(--sun));--bh-main:var(--green,var(--sea));--bh-alt:var(--violet,var(--blue))}
+#behaviour .bh-shell{background:var(--white,var(--paper));border:1px solid var(--line);border-radius:13px;min-width:0;container-type:inline-size}
+.bh-body,.bh-night{padding:clamp(14px,2.3vw,26px)}
+.bh-night{background:var(--bh-dark);color:white;border-radius:12px 12px 0 0}
+#bh-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.48rem;margin-bottom:1.25rem}
+#bh-tabs button{border:1px solid #ffffff59;background:#ffffff10;color:white;padding:.5rem .25rem;min-height:44px;line-height:1.35;font-size:.92rem}
+#bh-tabs button:hover{border-color:var(--bh-light)}
+#bh-tabs button[aria-pressed=true]{background:var(--bh-light);color:var(--bh-dark);border-color:var(--bh-light)}
+#bh-tabs button:focus-visible{outline-color:var(--bh-light)}
+#bh-prompt{margin:0}
+#bh-guide{margin:.65rem 0 0;max-width:75ch;color:#ebedf6}
+#bh-controls{display:flex;align-items:end;flex-wrap:wrap;gap:.68rem .95rem}
+#bh-controls label{flex:1 1 135px;min-width:0;max-width:100%;font-weight:680;font-size:.92rem}
+#bh-controls label:has(#bh-directory){flex-basis:255px}
+#bh-controls select{width:100%;min-height:44px;font-size:.96rem;text-overflow:ellipsis}
+#bh-controls #bh-flag-box{flex-basis:210px}
+#bh-status{font-weight:680;margin:.95rem 0 .8rem}
+.bh-sub,#bh-clock-key{color:var(--quiet);font-size:.92rem;line-height:1.45}
+#behaviour p.bh-sub{margin:.7rem 0 0}
+#bh-limits{margin:1rem 0 0;max-width:79ch}
+#bh-example-banner,#bh-case{margin:0 0 1rem;background:#fff1c8;padding:.78rem 1rem;border-left:4px solid #ca8b12;border-radius:0 6px 6px 0}
+#bh-case{font-weight:bold;background:#eef8f4;border-color:var(--bh-main)}
+#bh-values{margin-top:.55rem}
+.bh-entry{display:grid;grid-template-columns:minmax(0,21%) minmax(0,1fr);gap:1rem;border-top:1px solid var(--line);padding:1rem 0;align-items:center}
+.bh-who>*{display:block}
+.bh-who a{font-size:.92rem}
+.bh-gap{background:#ffe0cb;color:#823417;border-radius:4px;font-size:.84rem;padding:.22rem .48rem;margin-top:.35rem;width:fit-content}
+.bh-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:.75rem 1rem;font-size:.96rem}
+.bh-label,.bh-axis{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 .4rem}
+.bh-track{display:block;background:#e5e5ee;border-radius:4px;overflow:hidden;height:12px;margin:.32rem 0}
+.bh-track>span{display:block;height:100%;background:var(--bh-main)}
+.bh-alt .bh-track>span{background:var(--bh-alt)}
+.bh-meter .bh-label{font-size:.91rem}
+.bh-clock{grid-column:1/-1}
+.bh-hours{display:flex;align-items:stretch;height:74px;margin:.4rem 0 .25rem;background:#f1f2f5}
+.bh-hours button{flex:1 1 0;min-width:0;display:flex;justify-content:center;align-items:flex-end;border-radius:0;border:none;background:transparent;padding:0 2px}
+.bh-hours button span{display:block;width:100%;border-radius:2px 2px 0 0;min-height:2px;background:var(--bh-main)}
+.bh-hours button:hover,.bh-hours button[aria-pressed=true]{background:#f6df9f;box-shadow:0 2px var(--bh-dark)}
+.bh-hours button[aria-pressed=true] span{background:var(--bh-alt)}
+.bh-hours button span.bh-missing{margin-bottom:5px;background:#697488;max-width:10px}
+.bh-hours button span.bh-zero{margin-bottom:4px;border:1px solid var(--bh-main);background:transparent;aspect-ratio:1;border-radius:50%;max-width:8px}
+.bh-axis{color:var(--quiet);font:500 .8rem var(--mono);margin-bottom:.4rem}
+@container(max-width:930px){
+  #bh-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bh-details{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bh-controls #bh-flag-box{flex-basis:100%}
+}
+@container(max-width:590px){
+  #bh-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bh-tabs button{font-size:.84rem}
+  #bh-controls label{flex-basis:100%}
+  .bh-entry{grid-template-columns:minmax(0,1fr);gap:.45rem}
+  .bh-who{display:flex;flex-wrap:wrap;gap:.15rem .8rem;align-items:baseline}
+  .bh-meter .bh-label{display:block}
+  .bh-meter b{display:block;font-size:1.05rem}
+  .bh-meter .bh-sub{font-size:.84rem}
+  .bh-hours button{padding:0 1px}
+  .bh-gap{margin-top:.1rem}
+}
+@media print{#behaviour{print-color-adjust:exact}.bh-entry{break-inside:avoid}}

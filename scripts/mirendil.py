@@ -2,6 +2,8 @@
 import json
 from html import escape
 
+import comparison
+
 DAY = '2026-12-25'
 FAMILY = 'MirendilBot'
 SLUG = DAY + '-mirendilbot'
@@ -131,7 +133,7 @@ def airport_replay(replay, level, prefix, study):
 <h{level}>Across CoolCode that day</h{level}>'''
 
 
-def body(packet, bot, names, prefix, level, replay=None, study=None):
+def body(packet, bot, names, prefix, level, replay=None, study=None, reviewed=None):
     def count(key):
         return 'Unavailable' if bot.get(key) is None else format(bot[key], ',')
     coverage = 'Partial day' if packet['partial'] else 'Full collection window'
@@ -150,8 +152,9 @@ def body(packet, bot, names, prefix, level, replay=None, study=None):
         lead = f'''<p>Of all requests carrying this name, <b>{share:.1%}</b> went to <b>{escape(names[top["tool"]])}</b> and its files. That was the largest share among the tools shown here.</p>'''
     return f'''<div class="trail">
 <p class="trail-note">{coverage} · {sampling}</p>
-<p>On December 25, CoolCode recorded <b>{count("requests")} HTTP requests</b> carrying this name.
+<p>On December 25, CoolCode recorded <b>{count("requests")} HTTP requests</b> carrying the MirendilBot name.
 Each request asked for one thing. Opening a single tool can fetch the page, a script and a data file.</p>
+{comparison.render(reviewed, prefix, level) if reviewed else ''}
 {clue if replay else ''}
 <dl class="trail-stats">
 <div><dt>Response bytes</dt><dd>{count("bytes")}</dd></div>
@@ -173,7 +176,12 @@ Each request asked for one thing. Opening a single tool can fetch the page, a sc
 Each published name and tool needs at least ten requests. <a href="{prefix}#requests">Explore other names and dates</a></p></div>'''
 
 
-def render(case, names, origin, replay=None, study=None):
+def comparison_assets(prefix):
+    return (f'<link rel="stylesheet" href="{prefix}directory-replay.css">'
+            f'<script defer src="{prefix}directory-replay.js"></script>')
+
+
+def render(case, names, origin, replay=None, study=None, reviewed=None):
     packet, bot = case
     if not any(row['tool'] == 'flightweather' for row in bot['tools']):
         replay = None
@@ -182,13 +190,18 @@ def render(case, names, origin, replay=None, study=None):
     assets = ('<link rel="stylesheet" href="../../replay.css"><script defer src="../../replay.js"></script>'
               if replay else '')
     keywords = ' Flight Weather airport directory closed records replay' if replay else ''
+    if reviewed:
+        title = 'Two crawlers, nine directories and a trail of gaps'
+        label = 'MirendilBot and KeenableBot'
+        assets += comparison_assets('../../')
+        keywords += ' sitemap comparison ' + ' '.join(t[0] for t in comparison.DIRECTORIES.values())
     heading = '<p class="eyebrow">25 Dec 2026 UTC</p><span class="badge">Sitewide study</span>'
     section = f'''<section class="box paper study" id="mirendilbot" aria-labelledby="mirendil-title"
  data-day="{DAY}" data-name="{label}" data-keywords="HTTP requests crawler tools AI research training 404 watched files{keywords}">
 <div class="flex">{heading}</div><h3 id="mirendil-title" tabindex="-1">{title}</h3>
 <div class="actions"><a href="./cases/{SLUG}/">Permanent page</a><button data-study-copy>Copy link</button><button data-study-print>Print study</button></div>
 <p class="quiet small" data-study-feedback role="status"></p>
-{body(packet, bot, names, './', 4, replay, study)}
+{body(packet, bot, names, './', 4, replay, study, reviewed)}
 <p class="print-link">{origin}cases/{SLUG}/</p></section>'''
     article = f'''<!doctype html><html lang="en-CA"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -197,7 +210,7 @@ def render(case, names, origin, replay=None, study=None):
 <body><main class="study-page box paper">
 <a href="../../#mirendilbot">Open this case in Robot Watch →</a>
 <div class="flex">{heading}</div><h1>{title}</h1>
-{body(packet, bot, names, '../../', 2, replay, study)}
+{body(packet, bot, names, '../../', 2, replay, study, reviewed)}
 <p><a href="../../#archive">All case files</a> · By Jeffrey Dyer · <a href="/">CoolCode.ca</a></p>
 </main></body></html>'''
     return section, article

@@ -501,5 +501,39 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.reload()
         expect(page.locator('#experiment-retry')).to_be_visible()
         assert not errors,errors
+        # A visitor can explore all six questions before or after the release.
+        behaviour='**/data/behaviour.json'
+        packet=dict(version=1,caseReady=False,days=[])
+        page.route(behaviour,lambda r:r.fulfill(json=packet))
+        page.goto(base+'/?watch=gaps#behaviour')
+        expect(page.locator('#bh-status')).to_contain_text('first public day')
+        expect(page.locator('#bh-case-link[href]')).to_have_count(0)
+        page.click('#bh-example')
+        expect(page.locator('#bh-example-banner')).to_be_visible()
+        expect(page.locator('#bh-values')).to_contain_text('Gap flagged')
+        page.select_option('#bh-flag',index=2)
+        expect(page.locator('#bh-directory')).to_have_value('gamblingregulatorwatch')
+        for button in page.locator('#bh-tabs button').all():
+            button.click()
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        expect(page.locator('#bh-values')).to_contain_text('median gap')
+        page.locator('#bh-values button').first.press('End')
+        expect(page.locator('.bh-clock .bh-sub').first).to_contain_text('23:00 UTC')
+        page.click('#bh-example')
+        expect(page.locator('#bh-values')).to_be_empty()
+        packet['caseReady']=True
+        packet['days']=[dict(day='2000-01-01',previous=False,sampled=True,partial=True,races=[],bots=[
+            dict(family='Sample',requests=100,bytes=5000,redirects=None,success=80,formats={},directories={},
+                 feeds=dict(latest=dict(checks=48,median=30,bins=[None]*24)))])]
+        page.reload()
+        expect(page.locator('#bh-case-link')).to_be_visible()
+        page.locator('#bh-tabs button[value="feeds"]').click()
+        expect(page.locator('#bh-values')).to_contain_text('Hourly counts withheld')
+        expect(page.locator('#bh-values')).to_contain_text('48 checks')
+        page.locator('#bh-tabs button[value="efficiency"]').click()
+        expect(page.locator('#bh-values')).to_contain_text('No public count')
+        expect(page.locator('#bh-values')).to_contain_text('80.0%')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        assert not errors,errors
         page.close()
     b.close()

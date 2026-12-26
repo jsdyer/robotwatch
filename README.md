@@ -5,8 +5,25 @@ By Jeffrey Dyer
 [Explore the case archive](https://coolcode.ca/robotwatch/) · [Library contributions](https://coolcode.ca/robotwatch/libraries/) · [Download JSON](https://coolcode.ca/robotwatch/data/archive.json)
 
 <!-- coolcode:guide -->
-A crawler can find thousands of airports outside the sitemap. Try a random draw, compare the paths different robots take and see why an empty result differs from a measured zero.
+Try Sitemap gaps. Look for a crawler that reached at least 100 records outside a sitemap and none inside. Switch directories to see whether it made the same choices elsewhere.
 <!-- /coolcode:guide -->
+
+## Six more questions about crawler behaviour
+
+[Compare names on one day](https://coolcode.ca/robotwatch/#behaviour) or [follow one name across dates](https://coolcode.ca/observatory/#behaviour). Open Sitemap gaps to jump to a flagged directory on any released day. Try a fictional example while waiting for the archive. The earlier [field card experiments](https://coolcode.ca/robotwatch/#experiments) remain available.
+
+* **Sitemap gaps** compares distinct pages with successful GETs in the December 25, 2026 airport, operator and fish stocking directories. The two bars have different denominators. Listed pages also had links. A flag describes an observation. It cannot tell us which source a robot used.
+* **Return visits** counts additional requests for those pages today and how many different pages were also requested yesterday under the same software name. A missing day leaves overlap unknown.
+* **Discovery races** starts the clock when the catalogue check first observes a new public browser tool. The first check establishes a baseline. A result requires a successful homepage GET and ten successful GETs anywhere on that tool under the same name that day. The first qualifying result can be later than the first visit. Ties share a place.
+* **Pages vs files** groups successful GETs by path ending, including HTML, JSON, CSV, XML and other files. A download tells us nothing about how the data was used.
+* **Redirects** shows response volume and transfer including headers. A 301 followed by a 200 can mean two requests for a single page. The daily series does not pair individual requests.
+* **Feed checks** counts GET and HEAD requests, including revalidations. A median needs ten different active minutes. Small hours can be hidden even when the daily count is large.
+
+Names can be imitated. Some Cloudflare queries are sampled. Compare counts within each source. These observations do not change the homepage counter. Opening the section reads the [delayed JSON](https://coolcode.ca/robotwatch/data/behaviour.json). Your selections stay local unless you follow a link carrying a date, name or directory.
+
+The [edge collector](https://github.com/jsdyer/jsdyer.github.io/tree/main/services/cloudflare-edge) retains private summaries. The six-hour workflow imports the public projection independently with `python3 scripts/request_history.py`. Test a release with `python3 scripts/behaviour.py --check-only`. Each UTC day waits another 24 hours. The 60-day transport window merges into `web/data/requests.json` without expiry. Conflicting days, unknown keys, small groups and revealing remainders fail validation. Production builds recheck dates and independently publish `data/behaviour.json`. Dispatch the existing Pages workflow to refresh and publish. Keep the definitions in `scripts/behaviour.py`, the collector and both tools’ `web/behaviour-model.mjs` aligned. Retain old denominator sets when introducing a new reference version.
+
+The December 25 directory comparison appears under Case files once both the MirendilBot case and the approved comparison are released. Search for KeenableBot. Pick a directory, press Play or use Find a gap. Each square marks a public directory position. The closing minute represents a group of at least ten first observations. A group may span several minutes. Only the reviewed numeric payload with the pinned digest passes both checks. Keep private investigation files outside this repository.
 
 ## Six crawler experiments
 

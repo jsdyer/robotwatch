@@ -89,7 +89,7 @@ def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime, timezone, timedelta
     from request_history import check
-    import mirendil, studies
+    import mirendil, studies, behaviour, comparison
     tool=metadata(root)
     output=root/'dist'
     web=root/'web'
@@ -100,7 +100,15 @@ def build(root=ROOT):
     requests=json.loads((web/'data/requests.json').read_text())
     today = datetime.now(timezone.utc).date()
     experiments = studies.check(requests.pop('studies', studies.EMPTY), today)
+    observations = behaviour.check(requests.pop('behaviour', behaviour.EMPTY), today)
+    reviewed = requests.pop('comparison', None)
+    if reviewed is not None:
+        comparison.check(reviewed, today)
     check(requests,today-timedelta(days=2),stored=True)
+    review_case = mirendil.published_case(requests)
+    if not review_case:
+        reviewed = None
+    observations = dict(observations, caseReady=reviewed is not None)
     status=json.loads((web/'data/status.json').read_text())
     keys(status,'version checked_at cases last_released_day')
     if status['cases']!=len(archive['cases']) or not datetime.fromisoformat(status['checked_at'].replace('Z','+00:00')).tzinfo:
@@ -115,7 +123,12 @@ def build(root=ROOT):
     with tempfile.TemporaryDirectory(prefix='robotwatch-') as tmp:
         stage=Path(tmp)/'site'
         shutil.copytree(web,stage)
-        for name, data in [('requests', requests), ('studies', experiments)]:
+        outputs = [('requests', requests), ('studies', experiments), ('behaviour', observations)]
+        # Only a validated case may publish the optional comparison file.
+        (stage/'data/comparison.json').unlink(missing_ok=True)
+        if reviewed is not None:
+            outputs.append(('comparison', reviewed))
+        for name, data in outputs:
             (stage/'data'/f'{name}.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
         path=stage/'index.html'
         page=path.read_text()
@@ -187,11 +200,14 @@ def build(root=ROOT):
         links.insert(0,f'<li><a href="./cases/{slug}/">{title} · Sitewide study</a></li>')
         study_slugs=[slug]
         # Only published HTTP evidence may add a study. Leave burst data untouched.
-        case=mirendil.published_case(requests)
         section=''
-        if case:
-            replay=case[0].get('trails',{}).get('replay')
-            section,article=mirendil.render(case,requests['names'],origin,replay,experiments)
+        if review_case:
+            replay=review_case[0].get('trails',{}).get('replay')
+            section,article=mirendil.render(review_case,requests['names'],origin,replay,experiments,reviewed)
+            if reviewed:
+                page=page.replace('</head>', mirendil.comparison_assets('./') + '</head>')
+                page=page.replace('<!-- approved replay link -->',
+                    '<p><a href="#mirendilbot">Compare MirendilBot and KeenableBot →</a> · Replay the directories</p>')
             if replay:
                 page=page.replace('<!-- approved replay link -->',
                     '<p><a href="#mirendilbot">Play the airport crawl →</a> · A closer look at one reviewed case</p>')
@@ -201,7 +217,8 @@ def build(root=ROOT):
             dest.mkdir(parents=True)
             (dest/'index.html').write_text(article)
             study_slugs.append(mirendil.SLUG)
-            links.insert(1,f'<li><a href="./cases/{mirendil.SLUG}/">{mirendil.FAMILY} · {mirendil.DAY} · Sitewide study</a></li>')
+            names = 'MirendilBot and KeenableBot' if reviewed else mirendil.FAMILY
+            links.insert(1,f'<li><a href="./cases/{mirendil.SLUG}/">{names} · {mirendil.DAY} · Sitewide study</a></li>')
         page=page.replace('<!-- released HTTP study -->',section)
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)
