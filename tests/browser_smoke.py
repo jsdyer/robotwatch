@@ -4,11 +4,13 @@ from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from functools import partial
 import json,threading
 from playwright.sync_api import sync_playwright,expect
+from field_cases_browser import check_field_cases
 
 root=Path(__file__).resolve().parents[1]
 out=root/'browser-checks'
 out.mkdir(exist_ok=True)
 data=json.loads((root/'dist/data/archive.json').read_text())
+released=json.loads((root/'dist/data/patterns.json').read_text())
 with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root/'dist'))) as http,sync_playwright() as p:
     threading.Thread(target=http.serve_forever,daemon=True).start()
     base='http://127.0.0.1:'+str(http.server_port)
@@ -39,7 +41,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#christmas-crawl .actions a')).to_have_attribute('href','./cases/2026-12-25-christmas-crawl/')
         assert page.url.endswith('#christmas-crawl')
         page.fill('#search','shapbot')
-        expect(page.locator('#cases .study-entry')).to_have_count(1)
+        matching=sum('shapbot' in section.get_attribute('data-name').lower() or
+                     'shapbot' in section.get_attribute('data-keywords').lower()
+                     for section in page.locator('.study[data-day]').all())
+        assert matching >= 1
+        expect(page.locator('#cases .study-entry')).to_have_count(matching)
         page.fill('#search','')
         page.select_option('#filter','bursts')
         expect(page.locator('#cases .study-entry')).to_have_count(0)
@@ -203,7 +209,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.select_option('#guide-filter','published')
         expect(page.locator('#guide-page')).to_contain_text('No matches')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-        expect(page.locator('#patterns')).to_be_hidden()
+        expect(page.locator('#request-patterns')).to_be_hidden()
         expect(page.locator('#request-signals')).to_contain_text('Security events')
         expect(page.locator('#request-signals')).to_contain_text('Verified bot categories')
         expect(page.locator('#request-signals')).to_contain_text('HTTP errors')
@@ -313,13 +319,13 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#request-name')).to_have_value('Googlebot')
         expect(page.locator('#request-day')).to_have_value('2026-12-25')
         page.click('#request-clear')
-        expect(page.locator('#patterns')).to_be_visible()
-        page.select_option('#patterns .pattern-name','GPTBot')
-        page.select_option('#patterns .pattern-metric','large')
+        expect(page.locator('#request-patterns')).to_be_visible()
+        page.select_option('#request-patterns .pattern-name','GPTBot')
+        page.select_option('#request-patterns .pattern-metric','large')
         for expected in ('10 of 100','10.0%','Partial'):
             expect(page.locator('.pattern-reading')).to_contain_text(expected)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-        page.locator('#patterns').screenshot(path=str(out/('patterns-'+str(w)+'.png')))
+        page.locator('#request-patterns').screenshot(path=str(out/('patterns-'+str(w)+'.png')))
         page.click('.pattern-inspect')
         expect(page.locator('#request-day')).to_have_value('2026-12-25')
         expect(page.locator('#request-name')).to_have_value('GPTBot')
@@ -551,6 +557,36 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.locator('#bh-tabs button[value="efficiency"]').click()
         expect(page.locator('#bh-values')).to_contain_text('10% to under 20%')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        assert not errors,errors
+        check_field_cases(page, base, released['cases'])
+        assert not errors,errors
+        page.close()
+        # A separate page keeps synthetic detector days out of the published casebook.
+        page=b.new_page(viewport={'width':w,'height':930})
+        page.on('pageerror',lambda e:errors.append(e))
+        page.clock.set_fixed_time('2027-01-08T00:03:00Z')
+        page.route('**/assets/**',lambda r:r.fulfill(content_type='application/javascript',body=''))
+        page.route('**/radarscope/data/directory.json',lambda r:r.fulfill(json=guide))
+        flags=dict(version=1,cases=[],days=[
+            dict(day='2027-01-03',sampled=True,partial=False,signals=[
+                dict(kind='boundary',family='Googlebot',other=None,tool='lakeprofiles',volume=522,metric=80),
+                dict(kind='split',family='Googlebot',other='Bingbot',tool='planetpapers',volume=116,metric=60)]),
+            dict(day='2027-01-05',sampled=False,partial=False,signals=[])])
+        page.route('**/data/patterns.json',lambda r:r.fulfill(json=flags))
+        page.goto(base+'/?fixture=signals#patterns')
+        expect(page.locator('#rp-selected')).to_contain_text('522 distinct records')
+        page.locator('#rp-bars button').nth(1).click()
+        expect(page.locator('#rp-selected')).to_contain_text('No release')
+        page.locator('#rp-bars button').last.click()
+        expect(page.locator('#rp-selected')).to_contain_text('No published match')
+        for button in page.locator('.rp-rules button').all():
+            button.click()
+            expect(button).to_have_attribute('aria-pressed','true')
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.select_option('#rp-name','Bingbot')
+        expect(page.locator('#rp-selected')).to_contain_text('Googlebot vs Bingbot')
+        page.select_option('#rp-day','2027-01-03')
+        expect(page.locator('#rp-bars button')).to_have_count(1)
         assert not errors,errors
         page.close()
     b.close()

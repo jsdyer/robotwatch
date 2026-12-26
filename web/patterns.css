@@ -1,5 +1,5 @@
 /* One exact HTTP label at a time, including within a company selection. */
-#patterns{margin-block:24px;padding-block:18px;border-block:1px solid var(--line);overflow-wrap:anywhere}
+#request-patterns{margin-block:24px;padding-block:18px;border-block:1px solid var(--line);overflow-wrap:anywhere}
 .pattern-head,.pattern-range,.pattern-dates{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
 .pattern-head h3{flex:1 1 230px}
 .pattern-head label{min-width:0;max-width:100%}
@@ -34,8 +34,8 @@
  .pattern-bars{gap:1px}
 }
 @media print{
- #patterns{break-inside:avoid}
- #patterns .pattern-bars button{display:flex;print-color-adjust:exact}
+ #request-patterns{break-inside:avoid}
+ #request-patterns .pattern-bars button{display:flex;print-color-adjust:exact}
  .pattern-inspect{display:none}
 }
 .pattern-single{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;margin-block:14px;font-size:15px}

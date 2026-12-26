@@ -1,0 +1,40 @@
+"""Exercise each approved replay when it arrives in the public build."""
+from playwright.sync_api import expect
+
+
+def check_field_cases(page, base, cases):
+    for case in cases:
+        slug = case['id']
+        page.goto(f'{base}/cases/{slug}/')
+        frame = page.locator(f'[data-field-case="{slug}"]')
+        frame.scroll_into_view_if_needed()
+        expect(frame.locator('figure')).to_be_visible()
+        bars = frame.locator('.fc-chart button')
+        if slug.endswith('-perplexitybot'):
+            expect(frame.locator('select option')).to_have_count(len(case['edges']))
+            frame.locator('input[type=range]').press('Home')
+            expect(frame.locator('.fc-seen')).to_have_count(0)
+            frame.get_by_role('button', name='Long route').click()
+            expect(frame.locator('.fc-path li').first).to_be_visible()
+            frame.get_by_role('button', name='First record').click()
+            expect(frame.locator('select')).to_have_value('0')
+            frame.locator('.fc-lake-map span').last.click()
+            expect(frame.locator('select')).to_have_value(str(len(case['edges']) - 1))
+        else:
+            if slug.endswith('-shapbot'):
+                frame.get_by_role('button', name='New in each group').click()
+                expect(bars).to_have_count(len(case['steps']))
+            elif slug.endswith('-riverbot'):
+                frame.get_by_role('button', name='Per minute', exact=True).click()
+                expect(bars).to_have_count(len(case['waves']))
+            elif slug.endswith('-planet-papers'):
+                frame.get_by_role('button', name='Cumulative').click()
+                expect(bars).to_have_count(len(case['series'][0]['minutes']))
+                if any(d['distinct'] is None for d in case['series']):
+                    expect(frame).to_contain_text('Count withheld')
+            bars.last.press('Home')
+            expect(bars.first).to_have_attribute('aria-pressed', 'true')
+            bars.first.press('End')
+            expect(bars.last).to_have_attribute('aria-pressed', 'true')
+        assert frame.evaluate('r=>r.scrollWidth<=r.clientWidth+2')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

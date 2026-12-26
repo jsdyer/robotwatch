@@ -174,7 +174,7 @@ class BehaviourTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(behaviour, 'ROOT', Path(tmp)), \
                 patch.object(request_history, 'ROOT', Path(tmp)), patch.object(behaviour, 'datetime', Clock), \
                 patch.object(behaviour, 'read', return_value=self.incoming) as read, \
-                patch('studies.main'), redirect_stdout(StringIO()):
+                patch('studies.main'), patch('patterns.main'), redirect_stdout(StringIO()):
             path = Path(tmp) / 'web/data/requests.json'
             path.parent.mkdir(parents=True)
             initial = dict(start=behaviour.START, through=None, days=[], names={})

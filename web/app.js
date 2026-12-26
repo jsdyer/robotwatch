@@ -1057,7 +1057,7 @@ function requestActivity(data){
     showRuns(view,(family,day)=>{
       who.value=family;when.value=day;draw();who.focus();
     });
-    robotWatchPatterns.renderPatterns($('patterns'),view,(family,day)=>{
+    robotWatchPatterns.renderPatterns($('request-patterns'),view,(family,day)=>{
       who.value=family;when.value=day;draw();who.focus();
     });
     const range=(view.first===view.last?'':pretty(view.first)+' – ')+pretty(view.last)+' UTC';
@@ -1395,7 +1395,7 @@ async function start(){
     else if(location.hash){
       const id=location.hash.slice(1);
       if(['sources','agent-method','crawl-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['ledger','experiments','behaviour','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['ledger','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

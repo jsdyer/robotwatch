@@ -21,6 +21,8 @@
 <script defer src="./app.js"></script>
 <link rel="stylesheet" href="./experiments.css">
 <script type="module" src="./experiments.mjs"></script>
+<link rel="stylesheet" href="./recurrence.css">
+<script type="module" src="./recurrence.mjs"></script>
 <link rel="stylesheet" href="./behaviour.css">
 <script type="module" src="./behaviour.mjs"></script>
 </head>
@@ -28,7 +30,7 @@
 <a class="skip" href="#archive">Skip to the cases</a>
 <header class="masthead" id="top"><div class="wrap">
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
-<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#experiments">Experiments</a><a href="#behaviour">Behaviour</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#experiments">Experiments</a><a href="#behaviour">Behaviour</a><a href="#patterns">Patterns</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
@@ -42,7 +44,7 @@
 <div class="section-head"><h2 id="archiveHeading">Case files</h2><p id="archive-status" role="status">Reading the public archive…</p></div>
 <details class="case-guide" id="case-guide"><summary>Which events become case files?</summary>
 <p><b>Tool bursts</b> appear automatically when one eligible tool reports at least 100 pageviews in five rolling minutes. The count includes automation and refreshes. It can also catch a popular link. <a href="#method">What the detector sees</a></p>
-<p><b>Sitewide studies</b> explain unusual patterns across tools. We write these separately and keep them out of the burst graphs. A robot can request thousands of files without running the page counter. <a href="#requests">Follow HTTP requests</a></p>
+<p><b>Sitewide studies</b> explain unusual patterns across tools. We write these separately and keep them out of the burst graphs. A robot can request thousands of files without running the page counter. <a href="#patterns">See which patterns we look for automatically</a>. <a href="#requests">Follow HTTP requests</a></p>
 <p>Automated records wait at least 24 hours after the UTC day closes. The archive checks for releases every six hours. <a href="#sources">Sources and downloads</a></p>
 <p id="collector-status"></p></details>
 <div id="load-error" class="box" hidden><h3>Archive unavailable</h3><p>Check the <a href="./data/archive.json">data file</a> or try again later. You can still <a href="#lab">use a local CSV</a>.</p></div>
@@ -170,6 +172,7 @@
 <p class="print-link">https://coolcode.ca/robotwatch/#christmas-crawl</p>
 </section>
 <!-- released HTTP study -->
+<!-- reviewed field cases -->
 <section id="experiments" class="chapter" aria-labelledby="experiment-title">
 <p class="eyebrow">Field experiments · HTTP requests</p>
 <div class="section-head"><h2 id="experiment-title">Which paths do robots take?</h2><a href="/observatory/#experiments">Follow one name over time →</a></div>
@@ -242,6 +245,45 @@
 </div>
 </div>
 </section>
+<section class="chapter" id="patterns" aria-labelledby="rp-title">
+<p class="eyebrow">Automatic checks · HTTP traffic</p>
+<div class="section-head"><h2 id="rp-title">Did it happen again?</h2><a href="/observatory/#patterns">Follow patterns in Observatory →</a></div>
+<div class="box paper">
+<p>Every UTC day we look for four shapes in the requests that reached CoolCode. A match earns a place on the chart. A case file takes a separate review.</p>
+<!-- reviewed field links -->
+<div class="rp-rules" role="group" aria-label="Which pattern to investigate">
+<button type="button" value="boundary" aria-pressed="true">Provincial border</button>
+<button type="button" value="sitemap" aria-pressed="false">Sitemap preference</button>
+<button type="button" value="rhythm" aria-pressed="false">Regular checks</button>
+<button type="button" value="split" aria-pressed="false">Different routes</button>
+</div>
+<div id="rp-guides">
+<p><b>Provincial border.</b> Did a name reach at least 80% of Manitoba’s 594 stocking pages and at most 5% of Ontario’s 2,125? Related records in <a href="/lakeprofiles/stocking/">Lake Profiles</a> link within a province. Those links alone could explain a boundary.</p>
+<p><b>Sitemap preference.</b> Look for at least 90% of the records in a sitemap and at most 5% of the remaining records. We check the airport, gambling operator and fish stocking directories. Even a strong match cannot show where a crawler got its links.</p>
+<p><b>Regular checks.</b> A name must check <a href="/robots.txt">robots.txt</a> with GET or HEAD in ten or more distinct minutes. Its median interval must be at least five minutes. At least two thirds of its gaps must be within 10% of the median or two minutes, whichever allows more variation.</p>
+<p><b>Different routes.</b> In the same UTC quarter hour, one name must spend at least 90% of its requests on a tool’s front page. A second must spend at most 60% there and reach at least ten distinct records. Each must have at least 50 successful GETs across the front page and records. Only the busiest qualifying interval for each pair and tool appears each day.</p>
+</div>
+<p id="rp-status" role="status">Checks appear after the day ends and at least another 24 hours pass.</p>
+<button type="button" id="rp-retry" hidden>Retry pattern archive</button>
+<div id="rp-ready" hidden>
+<div class="flex">
+<label>Reported name<select id="rp-name"></select></label>
+<label>Through date · UTC<select id="rp-day"></select></label>
+</div>
+<div class="rp-plot">
+<p id="rp-summary"></p>
+<div id="rp-bars" role="group" aria-label="Matches by UTC date"></div>
+<p class="rp-scale" id="rp-scale"></p>
+</div>
+<div id="rp-selected" aria-live="polite"></div>
+</div>
+<details><summary>How to read these matches</summary>
+<p>The bars count matches for each date. Select a date to inspect the evidence. A blank in coverage is different from a day with no published match. Never sum the volumes across rules, tools or pairs. The same requests can contribute to more than one match.</p>
+<p>For the first two patterns we count different records reached by successful GETs in the December 25, 2026 directory snapshots. The last comparison also covers Planet Papers, Import Trail and Lightkeeper. Requests for the front page can represent different views because we omit query strings.</p>
+<p>Coverage and front-page differences use percentage points, grouped in bands ten points wide. A reported name can be copied or shared. Sampling can hide pages and change counts. A match says nothing about intent or service disruption.</p>
+</details>
+<p class="quiet"><a href="./data/patterns.json">Download released observations</a> · <a href="#archive">Browse case files</a> · <a href="#behaviour">Compare daily behaviour</a></p>
+</div></section>
 <section class="chapter" id="trends" hidden aria-labelledby="history-title">
 <div class="box paper" id="field-log">
 <div class="flex"><div><p class="eyebrow">Time capsule · UTC</p><h2>Robot field log</h2></div>
@@ -469,7 +511,7 @@
 <p>Bars compare the minimum number of different records reached. A small counting table can put two records in the same slot. Sampling and limits on how many groups we watch can also hide runs. We keep one highlight per name and tool per UTC day, up to 30. Select a name and date to see that day’s other measurements.</p>
 <p><b>Airport directory order</b> means each minute’s positions were all farther down the December 25, 2026 Flight Weather list than the previous minute’s. Other tools have no order check. Different programs can share a name. A run alone cannot show who sent it, how they found the pages or whether the site slowed down.</p>
 </details></section>
-<div id="patterns" hidden></div>
+<div id="request-patterns" hidden></div>
 <aside id="http-finding" class="clue" hidden aria-labelledby="http-finding-title">
 <h3 id="http-finding-title">Which name drew the most 404s in one day?</h3>
 <p id="http-example"></p>
@@ -569,7 +611,7 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 <details id="sources"><summary>Download and cite the archive</summary>
 <p>CoolCode compiles the burst archive from its own counters and homepage checks. Automated releases wait at least 24 hours after the UTC day ends. The first five cases were reviewed separately at launch. Dates describe the observations in UTC. Coverage may be partial. The numbers only describe the activity CoolCode can measure. Automated scans include eligible public browser tools. They exclude Robot Watch itself, site pages, Notice Guide and Password Exposure Check.</p>
 <p id="updated"></p>
-<p><a href="./data/archive.json">Download archive JSON</a> · <a href="./libraries.json">Library references</a> · <a href="https://github.com/jsdyer/robotwatch">Source and documentation</a> · <a href="https://github.com/jsdyer/robotwatch/commits/main/">Revision history</a></p>
+<p><a href="./data/archive.json">Download archive JSON</a> · <a href="./data/patterns.json">Recurring patterns and case data</a> · <a href="./libraries.json">Library references</a> · <a href="https://github.com/jsdyer/robotwatch">Source and documentation</a> · <a href="https://github.com/jsdyer/robotwatch/commits/main/">Revision history</a></p>
 <p>When citing a case, include CoolCode, the tool name, the UTC date and the case link. Refer to the original publishers for the terms governing library material.</p></details>
 </div></section>
 <!-- common-use-links -->

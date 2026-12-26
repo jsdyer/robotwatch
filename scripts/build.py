@@ -89,7 +89,7 @@ def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime, timezone, timedelta
     from request_history import check
-    import mirendil, studies, behaviour, comparison
+    import mirendil, studies, behaviour, comparison, patterns, pattern_pages
     tool=metadata(root)
     output=root/'dist'
     web=root/'web'
@@ -101,6 +101,7 @@ def build(root=ROOT):
     today = datetime.now(timezone.utc).date()
     experiments = studies.check(requests.pop('studies', studies.EMPTY), today)
     observations = behaviour.check(requests.pop('behaviour', behaviour.EMPTY), today)
+    field = patterns.check(requests.pop('patterns', patterns.EMPTY), today)
     reviewed = requests.pop('comparison', None)
     if reviewed is not None:
         comparison.check(reviewed, today)
@@ -123,7 +124,7 @@ def build(root=ROOT):
     with tempfile.TemporaryDirectory(prefix='robotwatch-') as tmp:
         stage=Path(tmp)/'site'
         shutil.copytree(web,stage)
-        outputs = [('requests', requests), ('studies', experiments), ('behaviour', observations)]
+        outputs = [('requests', requests), ('studies', experiments), ('behaviour', observations), ('patterns', field)]
         # Only a validated case may publish the optional comparison file.
         (stage/'data/comparison.json').unlink(missing_ok=True)
         if reviewed is not None:
@@ -220,6 +221,7 @@ def build(root=ROOT):
             names = 'MirendilBot and KeenableBot' if reviewed else mirendil.FAMILY
             links.insert(1,f'<li><a href="./cases/{mirendil.SLUG}/">{names} · {mirendil.DAY} · Sitewide study</a></li>')
         page=page.replace('<!-- released HTTP study -->',section)
+        page=pattern_pages.render(stage, page, field, origin, links, study_slugs)
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)
         checked=escape(status['checked_at'][:16].replace('T',' '))

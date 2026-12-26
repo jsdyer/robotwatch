@@ -5,8 +5,21 @@ By Jeffrey Dyer
 [Explore the case archive](https://coolcode.ca/robotwatch/) · [Library contributions](https://coolcode.ca/robotwatch/libraries/) · [Download JSON](https://coolcode.ca/robotwatch/data/archive.json)
 
 <!-- coolcode:guide -->
-Try Sitemap gaps. Look for a crawler that reached at least 100 records outside a sitemap and none inside. Switch directories to see whether it made the same choices elsewhere.
+Try Sitemap gaps to spot crawlers that reached pages outside a sitemap. Look for returning patterns across dates, then open a reviewed case to replay the evidence.
 <!-- /coolcode:guide -->
+
+## Recurring crawler patterns and case files
+
+[Look for a repeat](https://coolcode.ca/robotwatch/#patterns) and select a date to inspect the match. A zero means no published match in the chosen series. A dash marks a date with no release. The ledger uses HTTP observations and keeps them separate from browser bursts. [Observatory](https://coolcode.ca/observatory/#patterns) reads the same [dated archive](https://coolcode.ca/robotwatch/data/patterns.json). Name and date filters run in the browser. No search terms or selections go to Cloudflare.
+
+The collector checks the following independently for each UTC day, using reported software names. Names can be imitated and several machines can use the same name. Sampling can change counts or hide pages.
+
+* **Provincial border** requires successful GETs for at least 80% of Manitoba’s stocking directory and at most 5% of Ontario’s. It measures geography and directory position together. The reader cannot infer a geographic preference.
+* **Sitemap preference** requires at least 90% of the listed records and at most 5% of the remaining records in one frozen directory. Both this and the border test count distinct records from the same three directory references used in the behaviour studies below. The border test applies only to Lake Profiles.
+* **Regular checks** needs ten or more distinct minutes with GET or HEAD requests to `/robots.txt`. At least two thirds of gaps must be within 10% of the median, with a minimum tolerance of two minutes and a median of five minutes or more. The count represents active minutes.
+* **Different routes** compares successful GETs for tool homepages and record paths in each UTC quarter hour. A name with at least 90% homepage requests meets another with at most 60% homepage requests and ten or more distinct record paths. Each needs 50 requests or more. Keep the busiest qualifying block per ordered pair and tool. The three behaviour directories plus Import Trail, Lightkeeper and Planet Papers qualify. The count combines both names for that block only.
+
+Differences in shares are grouped into ten-percentage-point bands, while intervals are rounded to minutes. Never sum across matches. Case files may examine a shorter or longer period than a detector. They give each observation its own dates, counts and interpretation. A detector match alone cannot add a case to the casebook.
 
 ## Six more questions about crawler behaviour
 
@@ -170,6 +183,14 @@ The collector uses the last validated public catalogue for up to 24 hours if a f
 GitHub checks the feed every six hours and on manual dispatch. Validated summaries accumulate in [web/data/archive.json](web/data/archive.json). A conflicting case, stale check or invalid field stops publication and preserves earlier files. The status timestamp is the collector check, independent of the latest incident date. An empty day with coverage differs from a missing day. After a publication gap longer than 90 days, recover earlier sealed summaries from the archive database and validate them against the existing file before committing. Preserve permanent links and document corrections in commit history.
 
 ## Expand or customize
+
+### Refresh or extend the recurring pattern archive
+
+The existing six-hour job runs `scripts/request_history.py`. It calls [the pattern importer](scripts/patterns.py) independently of HTTP totals, experiments and behaviour. The [public source](https://coolcode-edge-history.jeffdyer.workers.dev/public/patterns) holds 60 released days and the approved studies. Each date waits at least 24 hours after UTC close. A study covering multiple dates waits for the final date. The importer checks publication dates, labels, numeric bounds and exact case digests, then atomically merges the validated rows into `web/data/requests.json` without expiry. It rejects conflicting replacements and preserves earlier rows through omissions and outages. After a longer outage, recover validated, delayed dates from the collector and review the diff before committing. The ordinary browser archive, counter and five-minute burst threshold stay separate.
+
+1. Run `python3 scripts/patterns.py --check-only` to validate the public response without writing. To import, run it without the switch or dispatch the existing Pages workflow on main. Use the normal test and release commands below. A push tests the readers and deploys the checked-in archive. Only the scheduled and manual jobs import the next releases.
+2. The offline build verifies the dates and digests again. It separates `data/patterns.json` from `data/requests.json`. It creates the reviewed casebook entries, their permanent pages and sitemap links only for approved cases present in the released data. The frozen Manitoba directory in `scripts/manitoba-records.json` contains public names and slugs in original order. It ships only with its eligible replay. Keep these ordinals stable.
+3. To change a rule, introduce a versioned definition in the [collector](https://github.com/jsdyer/jsdyer.github.io/tree/main/services/cloudflare-edge), validator, `web/recurrence-model.mjs`, `web/index.html` and Observatory. Preserve old years and units. To add a reviewed replay, approve the compact JSON digest in both the collector and `scripts/patterns.py`, add the eligibility and case-specific checks, and update `scripts/pattern_pages.py`, `web/field-cases.js` and Observatory together. Exercise the hold boundary and both page widths with synthetic fixtures. Keep early releases, addresses, full user agents, query strings and the underlying traffic archive out of Git.
 
 The same job runs `python3 scripts/request_history.py`, which independently calls the study importer to merge the [delayed measurements](https://coolcode-edge-history.jeffdyer.workers.dev/public/studies) into the studies section of `web/data/requests.json`. The build splits it out as `data/studies.json`, keeping the ordinary HTTP file small. Use `python3 scripts/studies.py --check-only` to test the release without changing the archive. The importer keeps older days when they leave the 60-day feed and rejects a changed day, unexpected name, additional field, early release or invalid count. A failed study import raises a workflow warning while the previous archive stays available. If more than 60 days were missed, recover only eligible daily projections from `edge_study_days.published`, validate with `scripts/studies.py` and review the diff before committing. Keep private minutes out of this repository.
 

@@ -270,7 +270,7 @@ def import_http(check_only):
     old = json.loads(path.read_text())
     # Each companion importer validates and updates its own part of the archive.
     # Updating the HTTP series must never drop a case or another series.
-    companions = {key: old.pop(key) for key in ('studies', 'behaviour', 'comparison') if key in old}
+    companions = {key: old.pop(key) for key in ('studies', 'behaviour', 'comparison', 'patterns') if key in old}
     new = read(FEED)
     latest = datetime.now(timezone.utc).date() - timedelta(days=2)
     names = {}
@@ -289,12 +289,12 @@ def import_http(check_only):
 
 
 def main(check_only):
-    import behaviour, studies
+    import behaviour, patterns, studies
     # Each import replaces the snapshot atomically. An outage in one feed
     # leaves its previous section intact and still allows the others to run.
     failed = []
     for label, fetch in [('HTTP history', import_http), ('crawler experiments', studies.main),
-                         ('crawler behaviour', behaviour.main)]:
+                         ('crawler behaviour', behaviour.main), ('crawler patterns', patterns.main)]:
         try:
             fetch(check_only)
         except Exception as error:
