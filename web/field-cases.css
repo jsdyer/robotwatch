@@ -58,6 +58,8 @@
   justify-content: space-between;
 }
 .fc-timeline { margin-block: 8px }
+.fc-timeline button { flex: 0 0 auto; white-space: nowrap }
+.fc-timeline input { flex: 1 1 0 }
 .fc-timeline b, .fc-axis { font: 650 13px/1.4 var(--mono); white-space: nowrap }
 .fc-timeline b { color: var(--gold) }
 .fc-axis { margin-block: 5px 12px; color: #d0cdea }

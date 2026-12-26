@@ -9,6 +9,12 @@ def check_field_cases(page, base, cases):
         frame = page.locator(f'[data-field-case="{slug}"]')
         frame.scroll_into_view_if_needed()
         expect(frame.locator('figure')).to_be_visible()
+        for button in frame.locator('.fc-timeline button').all():
+            assert button.evaluate("""el => {
+                const range = document.createRange()
+                range.selectNodeContents(el)
+                return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1
+            }""")
         bars = frame.locator('.fc-chart button')
         if slug.endswith('-perplexitybot'):
             expect(frame.locator('select option')).to_have_count(len(case['edges']))
