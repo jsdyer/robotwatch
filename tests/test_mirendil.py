@@ -119,6 +119,13 @@ class MirendilStudy(unittest.TestCase):
                       bins=[[minute, 25, list(range(i*20+1,i*20+21))]
                             for i,minute in enumerate([60,*range(62,76)])])
         data['days'][0]['trails'] = dict(partial=True, sampled=True, runs=[], replay=replay)
+        from studies import EMPTY
+        control = dict(listed=dict(requests=12, distinct=12), unlisted=dict(requests=42, distinct=36))
+        focus = dict(control, listed=dict(requests=0, distinct=0))
+        data['studies'] = dict(EMPTY, days=[dict(day=DAY, sampled=True, partial=True, edition=None, bots=[
+            dict(family='MirendilBot', groups=focus),
+            dict(family='SemrushBot', groups=control),
+            dict(family='KeenableBot', groups=dict(unlisted=control['unlisted']))])])
         digest = hashlib.sha256(json.dumps(replay, separators=(',', ':')).encode()).hexdigest()
         with self.assertRaises(ValueError):
             build_fixture(self.root, data)
@@ -131,6 +138,12 @@ class MirendilStudy(unittest.TestCase):
                 self.assertIn('replay.js', page)
                 self.assertIn('replay.css', page)
                 self.assertIn('300 different airport pages', page)
+                self.assertIn('0 of 36 · 0.0%', page)
+                self.assertIn('12 of 48 · 25.0%', page)
+                self.assertNotIn('KeenableBot', page)
+                self.assertIn('?study-day=2026-12-25#experiments', page)
+            self.assertNotIn('studies', json.loads((self.out/'data/requests.json').read_text()))
+            self.assertEqual(data['studies'], json.loads((self.out/'data/studies.json').read_text()))
             bot['tools'][0]['requests'] = 380
             with self.assertRaises(ValueError):
                 build_fixture(self.root, data)

@@ -111,6 +111,8 @@ async function load(){
     if(!response.ok) throw Error()
     data=published(await response.json())
     day.replaceChildren(...data.days.map(d=>new Option(d.day,d.day)))
+    const requested=new URLSearchParams(location.search).get('study-day')
+    if(data.days.some(d=>d.day===requested)) day.value=requested
     const names=[...new Set(data.days.flatMap(d=>d.bots.map(r=>r.family)))].sort()
     family.replaceChildren(new Option('All names',''),...names.map(name=>new Option(name,name)))
     $('experiment-controls').hidden=!data.days.length

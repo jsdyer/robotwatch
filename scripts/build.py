@@ -98,7 +98,7 @@ def build(root=ROOT):
     archive=json.loads((web/'data/archive.json').read_text())
     validate(archive)
     requests=json.loads((web/'data/requests.json').read_text())
-    experiments = studies.check(requests.pop('studies', studies.EMPTY))
+    experiments = studies.check(requests.pop('studies', studies.EMPTY), datetime.now(timezone.utc))
     check(requests,datetime.now(timezone.utc).date()-timedelta(days=2),stored=True)
     status=json.loads((web/'data/status.json').read_text())
     keys(status,'version checked_at cases last_released_day')
@@ -190,7 +190,7 @@ def build(root=ROOT):
         section=''
         if case:
             replay=case[0].get('trails',{}).get('replay')
-            section,article=mirendil.render(case,requests['names'],origin,replay)
+            section,article=mirendil.render(case,requests['names'],origin,replay,experiments)
             if replay:
                 page=page.replace('<!-- approved replay link -->',
                     '<p><a href="#mirendilbot">Play the airport crawl →</a> · A closer look at one reviewed case</p>')
