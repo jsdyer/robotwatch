@@ -1,4 +1,4 @@
-import {archive,directories,example,feeds,firstVisits,formats,gaps,hasReading,pct,questions,timeline} from './behaviour-model.mjs'
+import {archive,chartBins,duration,gapLabel,redirectRange,directories,example,feeds,firstVisits,formats,gaps,hasReading,pct,questions,timeline} from './behaviour-model.mjs'
 
 const section=document.getElementById('behaviour')
 const history=section.dataset.mode==='history'
@@ -49,21 +49,26 @@ function meter(label,count,total,alt=false){
   } else box.append(el('div',count==null?'No public count':'No published share','bh-sub'))
   return box
 }
-function clock(reading,ceiling){
+function clock(reading,scales){
+  const bins=chartBins(reading), step=24/bins.length
+  const ceiling=scales[step], unit=step===1?'hour':'4-hour block'
+  const hour=h=>String(h).padStart(2,'0')+':00'
+
   const box=el('div',null,'bh-clock')
   const columns=el('div',null,'bh-hours')
   const time=el('div',null,'bh-axis')
   const answer=el('div',null,'bh-sub')
   answer.setAttribute('aria-live','polite')
   columns.setAttribute('role','group')
-  columns.setAttribute('aria-label','Hourly checks from 00 to 23 UTC. Use the arrow keys to change hours.')
-  const allHidden=reading.bins.every(v=>v==null)
+  columns.setAttribute('aria-label','Checks per '+unit+' from midnight UTC. Use the arrow keys to change intervals.')
+  const allHidden=bins.every(v=>v==null)
   box.append(el('b',n(reading.checks)+' checks'),el('span',reading.median==null?' · Median gap unavailable':' · '+n(reading.median)+' min median gap'))
   if(allHidden){
     box.append(el('div','Hourly counts withheld.','bh-sub'))
     return box
   }
-  if(!reading.bins.some(v=>v>0))box.append(el('div','Only quiet hours and withheld counts are shown.','bh-sub'))
+  if(bins.some(v=>v>0))box.append(el('div','Scale · 0 to '+n(ceiling)+' checks per '+unit+' · UTC','bh-sub'))
+  else box.append(el('div','Only quiet hours and withheld counts are shown.','bh-sub'))
   const choose=hour=>{
     Array.from(columns.children).forEach((button,i)=>{
       button.setAttribute('aria-pressed',i===hour)
@@ -71,10 +76,10 @@ function clock(reading,ceiling){
     })
     answer.textContent=columns.children[hour].title
   }
-  for(const [i,v] of reading.bins.entries()){
+  for(const [i,v] of bins.entries()){
     const button=el('button'),bar=el('span')
     button.type='button'
-    button.title=String(i).padStart(2,'0')+':00 UTC · '+(v==null?'No public count':n(v)+' checks')
+    button.title=hour(i*step)+(step===1?'':'–'+hour((i+1)*step))+' UTC · '+(v==null?'No public count':n(v)+' checks')
     button.setAttribute('aria-label',button.title)
     if(v==null)bar.className='bh-missing'
     else if(v===0)bar.className='bh-zero'
@@ -84,7 +89,7 @@ function clock(reading,ceiling){
     button.onkeydown=e=>{
       if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return
       e.preventDefault()
-      const j=e.key==='Home'?0:e.key==='End'?23:i+(e.key==='ArrowLeft'?-1:1)
+      const j=e.key==='Home'?0:e.key==='End'?bins.length-1:i+(e.key==='ArrowLeft'?-1:1)
       if(columns.children[j]){
         choose(j)
         columns.children[j].focus()
@@ -92,13 +97,13 @@ function clock(reading,ceiling){
     }
     columns.append(button)
   }
-  choose(reading.bins.indexOf(Math.max(...reading.bins.filter(v=>v!=null))))
-  for(const t of ['00','06','12','18','24']) time.append(el('span',t))
+  choose(bins.indexOf(Math.max(...bins.filter(v=>v!=null))))
+  for(const t of (step===1?['00','06','12','18','24']:['00','04','08','12','16','20','24'])) time.append(el('span',t))
   box.append(columns,time,answer)
   return box
 }
 
-function entry({day,bot,row},ceiling){
+function entry({day,bot,row},scales){
   const box=el('div',null,'bh-entry')
   const label=el('div',null,'bh-who')
   if(history) {
@@ -116,12 +121,14 @@ function entry({day,bot,row},ceiling){
     const c=bot.directories[directory.value]
     if(selected==='gaps'){
       const ref=directories[directory.value]
-      if(c.gap)label.append(el('strong','Gap flagged','bh-gap'))
+      const gap=gapLabel(directory.value,c)
+      if(gap)label.append(el('strong',gap,'bh-gap'))
       data.append(meter('In sitemap',c.listed,ref.listed),meter('Outside sitemap',c.unlisted,ref.unlisted,true))
     }else{
       data.append(meter('Also seen yesterday',row.previous?c.returning:null,c.distinct))
       const count=el('div')
       count.append(el('b',n(c.distinct)+' distinct pages'),el('div',n(c.repeats)+' extra requests today','bh-sub'))
+      count.append(el('div','Median return · '+duration(c.medianReturn),'bh-sub'))
       if(!row.previous)count.append(el('div','No comparison day.','bh-sub'))
       data.append(count)
     }
@@ -130,8 +137,14 @@ function entry({day,bot,row},ceiling){
     for(const [key,name] of Object.entries(formats))data.append(meter(name,bot.formats[key],bot.success,key!=='html'))
   }else if(selected==='efficiency'){
     label.append(el('div',n(bot.requests)+' requests · '+n(bot.bytes)+' bytes','bh-sub'))
-    data.append(meter('Redirects',bot.redirects,bot.requests,true),meter('Successful GETs',bot.success,bot.requests))
-  }else if(selected==='feeds')data.append(clock(bot.feeds[feed.value],ceiling))
+    const range=redirectRange(bot)
+    if(range){
+      const estimate=el('div')
+      estimate.append(el('b','Redirects · '+range),el('div','Exact count withheld','bh-sub'))
+      data.append(estimate)
+    }else data.append(meter('Redirects',bot.redirects,bot.requests,true))
+    data.append(meter('Successful GETs',bot.success,bot.requests))
+  }else if(selected==='feeds')data.append(clock(bot.feeds[feed.value],scales))
   box.append(data)
   return box
 }
@@ -210,14 +223,18 @@ function draw(){
     status.textContent=prefix+' · No public counts for this selection. Try another date, name or group.'
     return
   }
-  const ceiling=selected==='feeds'?Math.max(0,...available.flatMap(r=>r.bot.feeds[key].bins)):0
+  const scales={1:0,4:0}
   if(selected==='feeds'){
     $('clock-key').hidden=false
-    $('clock-key').textContent=(ceiling?'Hourly checks · 0 to '+n(ceiling)+' per hour.':'No positive hourly counts released.')+' A circle marks zero. A dash marks a missing count.'
+    for(const r of available){
+      const bins=chartBins(r.bot.feeds[key]), step=24/bins.length
+      scales[step]=Math.max(scales[step],...bins)
+    }
+    $('clock-key').textContent='A circle marks zero. A dash marks a missing count.'+(scales[1] && scales[4]?' Hourly and four-hour charts use different scales.':'')
   }
   status.textContent=prefix
   const visible=history?readings:readings.slice(0,limit)
-  values.append(...visible.map(r=>entry(r,ceiling)))
+  values.append(...visible.map(r=>entry(r,scales)))
   more.hidden=readings.length===visible.length
 }
 
@@ -229,7 +246,7 @@ function use(data){
   days=data.days
   matches=gaps(days)
   pick(flag,[['','Jump to a flagged gap · '+n(matches.length)],...matches.map((m,i)=>[
-    String(i),m.day+' · '+m.family+' · '+directories[m.key].label+' · '+n(m.unlisted)+' outside'])])
+    String(i),m.day+' · '+m.label+' · '+m.family+' · '+directories[m.key].label+' · '+n(m.unlisted)+' outside'])])
   pick(date,days.map(d=>[d.day,d.day]),parameters.get('watch-day'))
   const names=[...new Set(days.flatMap(d=>d.bots.map(b=>b.family)))].sort()
   const key=selected==='feeds'?feed.value:directory.value

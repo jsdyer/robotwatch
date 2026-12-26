@@ -10,17 +10,17 @@ export const feeds = {
   news:{label:'News',href:'/news/feed.xml'},
   notes:{label:'Field notes',href:'/field-notes/feed.xml'}
 }
-export const formats = {html:'HTML',json:'JSON',csv:'CSV',xml:'XML',other:'Other'}
+export const formats = {html:'HTML',json:'JSON',csv:'CSV',xml:'XML',download:'Downloads',other:'Other'}
 export const questions = {
   gaps: {
     label:'Sitemap gaps', question:'Did a crawler skip every listed page?',
-    guide:'Each bar shows the share of a directory group reached. We flag a gap when 100 or more different pages outside the sitemap appeared and none inside did.',
+    guide:'We flag two patterns after 100 distinct pages outside the sitemap. A complete gap means no listed pages appeared. A wide gap means some did, but coverage outside exceeded coverage inside by at least 30 percentage points.',
     note:'These lists are frozen at 25 December 2026. Every listed page also had a directory link. Earlier visits, page differences or sampling could explain a gap. We cannot tell which link a crawler followed.'
   },
   return: {
     label:'Return visits', question:'Which pages drew a second look?',
     guide:'Count each record once today. The bar shows how many also appeared under that name the previous UTC day. Same-day repeats count extra requests.',
-    note:'We compare successful GET requests for the same directory records. A repeat could come from another machine. Without yesterday’s archive, the overlap is unknown.'
+    note:'For each record we time the gap from its last visit on any earlier day to today’s first, as long as the archive has no missing days. Otherwise we use today’s first two different minutes with successful requests. The median needs at least ten records with gaps. A repeat could come from another machine.'
   },
   races: {
     label:'Discovery races', question:'Who reached a new tool first?',
@@ -30,16 +30,16 @@ export const questions = {
   formats: {
     label:'Pages vs files', question:'Do they prefer the page or the data?',
     guide:'Compare each format’s share of successful GET requests across CoolCode. One HTML page can point to many data files. Repeat downloads count here.',
-    note:'We infer format from the address. HTML includes directories, JSON includes GeoJSON and JSONL, CSV includes TSV, and XML includes feeds. A request cannot tell us how the file was used.'
+    note:'We infer format from the address. HTML includes directories, JSON includes GeoJSON and JSONL, CSV includes TSV, and XML includes feeds. The Downloads group includes documents, spreadsheets, compressed files and databases. Older releases can group these under Other.'
   },
   efficiency: {
     label:'Redirects', question:'How often did the server point elsewhere?',
     guide:'Compare redirects and successful downloads with all requests under a name. Asking for a page without its final slash can trigger a second request.',
-    note:'Redirects include HTTP 301, 302, 303, 307 and 308. Downloads count GET responses with status 200. Other responses and methods can account for the rest. A redirect count stays private if it reveals a group of 1–9 requests. We cannot pair requests here. Bytes include response headers.'
+    note:'Redirects include HTTP 301, 302, 303, 307 and 308. Downloads count GET responses with status 200. Other responses and methods can account for the rest. A redirect count stays private if it reveals a group of 1–9 requests. For names with at least 1,000 requests, a range may still appear. Bytes include response headers.'
   },
   feeds: {
     label:'Feed checks', question:'How often does a crawler check for news?',
-    guide:'Each column covers an hour from midnight UTC. Compare the daily total with the typical gap between active minutes. Select a column for its count.',
+    guide:'Columns show checks by UTC hour, or in four-hour blocks when hourly figures are sparse. Compare the daily total with the typical gap between active minutes. Select a column for its count.',
     note:'A check is a GET or HEAD for this feed, whatever the response. The median interval needs ten different minutes with checks. Each active minute counts once. An hour with 1–9 checks stays private, even if the day’s total is high. A regular rhythm can come from many machines.'
   }
 }
@@ -60,16 +60,18 @@ export function archive(data) {
     for(const b of row.bots) {
       require(name(b.family) && !families.has(b.family) && count(b.requests) && count(b.bytes) &&
         optional(b.success) && optional(b.redirects) && b.formats && b.directories && b.feeds)
+      require(b.redirectBand==null || (count(b.redirectBand) && b.redirectBand<=9 && b.redirects==null && b.requests>=1000))
       families.add(b.family)
       for(const value of Object.values(b.formats)) require(optional(value))
       for(const [key,c] of Object.entries(b.directories)) {
         const ref=directories[key]
-        require(Object.hasOwn(directories,key) && count(c.distinct) && [c.listed,c.unlisted,c.hits,c.repeats,c.returning].every(optional) &&
+        require(Object.hasOwn(directories,key) && count(c.distinct) && [c.listed,c.unlisted,c.hits,c.repeats,c.returning,c.medianReturn].every(optional) &&
           c.listed<=ref.listed && c.unlisted<=ref.unlisted && (c.gap==null || typeof c.gap==='boolean'))
       }
       for(const [key,f] of Object.entries(b.feeds)) {
         require(Object.hasOwn(feeds,key) && count(f.checks) && optional(f.median) &&
           Array.isArray(f.bins) && f.bins.length===24 && f.bins.every(optional))
+        require(f.groups==null || (Array.isArray(f.groups) && f.groups.length===6 && f.groups.every(optional)))
       }
     }
     for(const r of row.races) require(name(r.family) && typeof r.tool==='string' && r.tool.length<=80 &&
@@ -101,10 +103,35 @@ export function firstVisits(days,end) {
   }).sort((a,b)=>b.since.localeCompare(a.since) || a.tool.localeCompare(b.tool))
 }
 
+export function gapLabel(key,cell) {
+  if(cell.listed==null || cell.unlisted==null || cell.unlisted<100) return ''
+  if(cell.gap===true && cell.listed===0) return 'Complete gap'
+  const ref=directories[key]
+  // Compare exact ratios, before rounding the displayed percentages.
+  const delta=cell.unlisted*ref.listed-cell.listed*ref.unlisted
+  return cell.listed>0 && 10*delta>=3*ref.listed*ref.unlisted?'Wide gap':''
+}
+
+export function duration(minutes) {
+  if(minutes==null) return 'Unavailable'
+  const d=Math.floor(minutes/1440), h=Math.floor(minutes/60)%24, m=minutes%60
+  return [d && d+(d===1?' day':' days'),h && h+' hr',m && m+' min'].filter(Boolean).join(' ') || '0 min'
+}
+
+export function chartBins(feed) {
+  return !feed.bins.some(n=>n>0) && feed.groups?.some(n=>n>0)?feed.groups:feed.bins
+}
+
+export function redirectRange(b) {
+  if(b.redirects!=null || b.redirectBand==null || b.requests<1000) return null
+  return b.redirectBand*10+'% to under '+(b.redirectBand+1)*10+'%'
+}
+
 export function gaps(days) {
   const flags=[]
   for(const {day,bots} of days) for(const b of bots) for(const [key,c] of Object.entries(b.directories)) {
-    if(c.gap===true) flags.push({key,day,family:b.family,unlisted:c.unlisted})
+    const label=gapLabel(key,c)
+    if(label) flags.push({key,day,family:b.family,unlisted:c.unlisted,label})
   }
   return flags
 }
@@ -143,12 +170,12 @@ export function example() {
       const directoriesExample={}
       for(const key of Object.keys(directories)) {
         const listed=j?25+i*4:0, unlisted=110+i*20, distinct=listed+unlisted
-        directoriesExample[key]={listed,unlisted,distinct,hits:distinct+20,repeats:20,returning:i?50+i*10:null,gap:!listed}
+        directoriesExample[key]={listed,unlisted,distinct,hits:distinct+20,repeats:20,returning:i?50+i*10:null,gap:!listed,medianReturn:i?1463+i*60:85}
       }
       const bins=Array.from({length:24},(_,h)=>j?(h%3===0?12:0):(h+i)%2===0?10:20)
       const checks=bins.reduce((n,m)=>n+m,0)
       return {family,requests:4000,bytes:60000000,redirects:j?800:200,success:j?3200:3800,directories:directoriesExample,
-        formats:{html:j?1800:900,json:j?700:1500,csv:100,xml:j?400:1100,other:200},
+        formats:{html:j?1800:900,json:j?700:1500,csv:100,xml:j?400:1100,download:130,other:70},
         feeds:Object.fromEntries(Object.keys(feeds).map(k=>[k,{checks,median:j?5:4,bins}]))}
     })
     const races=i===0?bots.map(({family},j)=>({family,tool:'sample-atlas',since:day+'T10:00:00.000Z',minutes:j?80:23})):[]

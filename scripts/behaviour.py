@@ -13,7 +13,7 @@ EMPTY = dict(version=1, days=[])
 # The two parts of each fixed December 25 directory, in and outside the sitemap.
 DIRECTORIES = {'flightweather': (489, 2880), 'gamblingregulatorwatch': (186, 4217),
                'lakeprofiles': (2527, 192)}
-FORMATS = {'html', 'json', 'csv', 'xml', 'other'}
+FORMATS = {'html', 'json', 'csv', 'xml', 'download', 'other'}
 FEEDS = {'latest', 'news', 'notes'}
 
 
@@ -29,8 +29,10 @@ def partition(values, total):
     return left
 
 
-def directory(cell, sizes, previous, limit):
-    keys(cell, 'listed unlisted distinct hits repeats returning gap')
+def directory(cell, sizes, previous, limit, elapsed):
+    require(isinstance(cell, dict))
+    keys(cell, 'listed unlisted distinct hits repeats returning gap' +
+         (' medianReturn' if 'medianReturn' in cell else ''))
     distinct = cell['distinct']
     integer(distinct, 10, min(sum(sizes), limit))
     listed, unlisted = cell['listed'], cell['unlisted']
@@ -51,16 +53,27 @@ def directory(cell, sizes, previous, limit):
         require(cell['repeats'] == cell['hits'] - distinct)
     require(previous or cell['returning'] is None)
     partition([cell['returning']], distinct)
+    if cell.get('medianReturn') is not None:
+        integer(cell['medianReturn'], 1, elapsed)
     return cell['hits'] if cell['hits'] is not None else distinct
 
 
-def check_bot(bot, previous):
-    keys(bot, 'family requests bytes redirects success formats directories feeds')
+def check_bot(bot, previous, elapsed):
+    require(isinstance(bot, dict))
+    keys(bot, 'family requests bytes redirects success formats directories feeds' +
+         (' redirectBand' if 'redirectBand' in bot else ''))
     require(isinstance(bot['family'], str) and bot['family'] in FAMILIES)
     requests, success = bot['requests'], bot['success']
     integer(requests, 10)
     integer(bot['bytes'], 0, MAX_BYTES)
     partition([bot['redirects'], success], requests)
+    if 'redirectBand' in bot:
+        integer(bot['redirectBand'], 0, 9)
+        require(requests >= 1000 and success is not None and bot['redirects'] is None)
+        # Knowing this band must leave all nine small residuals possible.
+        remaining = requests - success
+        require(remaining >= 19 and
+                (remaining - 9) * 10 // requests == bot['redirectBand'] == (remaining - 1) * 10 // requests)
     formats = bot['formats']
     require(isinstance(formats, dict) and formats.keys() <= FORMATS)
     if success is None:
@@ -72,19 +85,28 @@ def check_bot(bot, previous):
     limit = requests - (bot['redirects'] or 0) if success is None else success
     directories = bot['directories']
     require(isinstance(directories, dict) and directories.keys() <= DIRECTORIES.keys())
-    reached = sum(directory(cell, DIRECTORIES[name], previous, limit)
+    reached = sum(directory(cell, DIRECTORIES[name], previous, limit, elapsed)
                   for name, cell in directories.items())
     require(reached <= limit)
     feeds = bot['feeds']
     require(isinstance(feeds, dict) and feeds.keys() <= FEEDS)
     total = 0
     for feed in feeds.values():
-        keys(feed, 'checks median bins')
+        require(isinstance(feed, dict))
+        keys(feed, 'checks median bins' + (' groups' if 'groups' in feed else ''))
         integer(feed['checks'], 10, requests)
         total += feed['checks']
         bins = feed['bins']
         require(isinstance(bins, list) and len(bins) == 24)
         require(not partition(bins, feed['checks']) or None in bins)
+        if 'groups' in feed:
+            groups = feed['groups']
+            require(not any(bins) and isinstance(groups, list) and len(groups) == 6)
+            remainder = partition(groups, feed['checks'])
+            # Four published zero hours cannot account for any hidden checks.
+            possible = [None in bins[i*4:i*4+4] for i in range(6)]
+            require(all(not n or active for n, active in zip(groups, possible)))
+            require(not remainder or any(n is None and active for n, active in zip(groups, possible)))
         if feed['median'] is not None:
             integer(feed['median'], 1, 1439)
     require(reached + total <= requests)
@@ -133,8 +155,9 @@ def check(packet, now=None):
         require(all(type(row[k]) is bool for k in ('sampled', 'partial', 'previous')))
         require(isinstance(row['bots'], list))
         limits = {}
+        elapsed = (stamp - day(START)).days * 1440 + 1439
         for bot in row['bots']:
-            limit = check_bot(bot, row['previous'])
+            limit = check_bot(bot, row['previous'], elapsed)
             require(bot['family'] not in limits)
             limits[bot['family']] = limit
         check_races(row['races'], stamp, limits)

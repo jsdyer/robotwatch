@@ -90,6 +90,55 @@ class BehaviourTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             behaviour.check(self.archive, self.now)
 
+    def test_optional_downloads_and_elapsed_minutes(self):
+        self.bot['formats'].update(download=10, xml=0, other=0)
+        # Includes time on the current UTC day. Earlier archives can lack the field.
+        cap = (date(2027, 1, 8) - date(2026, 12, 25)).days * 1440 + 1439
+        for value in (None, 1, 1445, cap):
+            self.cell.update(medianReturn=value)
+            self.assertIs(behaviour.check(self.archive, self.now), self.archive)
+        for value in (0, False, -1, 20.5, cap+1):
+            self.cell.update(medianReturn=value)
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                behaviour.check(self.archive, self.now)
+        self.cell.pop('medianReturn')
+        for count in (1, 9, 11, None):
+            self.bot['formats']['download'] = count
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                behaviour.check(self.archive, self.now)
+
+    def test_optional_hour_groups_require_an_otherwise_suppressed_chart(self):
+        self.feed.update(bins=[None]*12+[0]*12, groups=[20, 20, 10, 0, 0, 0])
+        self.assertIs(behaviour.check(self.archive, self.now), self.archive)
+        self.feed.update(groups=[20, None, None, 0, 0, 0])
+        self.assertIs(behaviour.check(self.archive, self.now), self.archive)
+        for groups in ([None]*5, [None]*7, [9, None, 0, 0, 0, 0],
+                       [20, 21, None, 0, 0, 0], [30, 10, 0, 0, 0, 0],
+                       [20, 20, 0, 10, 0, 0], [20, 20, 0, None, 0, 0],
+                       [20, 20, True, 0, 0, 0]):
+            self.feed.update(groups=groups)
+            with self.subTest(groups=groups), self.assertRaises(ValueError):
+                behaviour.check(self.archive, self.now)
+        self.feed.update(bins=[10, None, None, None]+[0]*20, groups=[50, 0, 0, 0, 0, 0])
+        with self.assertRaises(ValueError):
+            behaviour.check(self.archive, self.now)
+
+    def test_optional_redirect_band_must_protect_every_small_residual(self):
+        self.bot.update(requests=1000, redirects=None, redirectBand=4)
+        self.assertIs(behaviour.check(self.archive, self.now), self.archive)
+        for changes in [dict(requests=999), dict(redirects=410), dict(redirectBand=5),
+                        dict(redirectBand=None), dict(redirectBand=4.0),
+                        dict(success=None, formats={}), dict(success=982, redirectBand=0),
+                        dict(success=499, formats={}, redirectBand=4)]:
+            original = self.bot.copy()
+            self.bot.update(changes)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                behaviour.check(self.archive, self.now)
+            self.bot.clear()
+            self.bot.update(original)
+        self.bot.update(success=981, redirectBand=0)
+        self.assertIs(behaviour.check(self.archive, self.now), self.archive)
+
     def test_retain_older_observations_on_repeat_and_rolloff(self):
         initial = dict(other='unchanged')
         saved = behaviour.merge(initial, self.incoming, self.now)

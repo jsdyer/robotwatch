@@ -510,20 +510,26 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#bh-case-link[href]')).to_have_count(0)
         page.click('#bh-example')
         expect(page.locator('#bh-example-banner')).to_be_visible()
-        expect(page.locator('#bh-values')).to_contain_text('Gap flagged')
+        expect(page.locator('#bh-values')).to_contain_text('Complete gap')
         page.select_option('#bh-flag',index=2)
         expect(page.locator('#bh-directory')).to_have_value('gamblingregulatorwatch')
+        page.select_option('#bh-flag',index=4)
+        expect(page.locator('#bh-values')).to_contain_text('Wide gap')
+        page.locator('#bh-tabs button[value="return"]').click()
+        expect(page.locator('#bh-values')).to_contain_text('1 day 2 hr 23 min')
+        page.locator('#bh-tabs button[value="formats"]').click()
+        expect(page.locator('#bh-values')).to_contain_text('Downloads')
         for button in page.locator('#bh-tabs button').all():
             button.click()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         expect(page.locator('#bh-values')).to_contain_text('median gap')
         page.locator('#bh-values button').first.press('End')
-        expect(page.locator('.bh-clock .bh-sub').first).to_contain_text('23:00 UTC')
+        expect(page.locator('.bh-clock [aria-live=polite]').first).to_contain_text('23:00 UTC')
         page.click('#bh-example')
         expect(page.locator('#bh-values')).to_be_empty()
         packet['caseReady']=True
         packet['days']=[dict(day='2000-01-01',previous=False,sampled=True,partial=True,races=[],bots=[
-            dict(family='Sample',requests=100,bytes=5000,redirects=None,success=80,formats={},directories={},
+            dict(family='Sample',requests=1000,bytes=5000,redirects=None,success=800,formats={},directories={},
                  feeds=dict(latest=dict(checks=48,median=30,bins=[None]*24)))])]
         page.reload()
         expect(page.locator('#bh-case-link')).to_be_visible()
@@ -533,6 +539,17 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.locator('#bh-tabs button[value="efficiency"]').click()
         expect(page.locator('#bh-values')).to_contain_text('No public count')
         expect(page.locator('#bh-values')).to_contain_text('80.0%')
+        sample=packet['days'][0]['bots'][0]
+        sample['feeds']['latest']['groups']=[0,12,12,12,12,0]
+        sample['redirectBand']=1
+        page.reload()
+        page.locator('#bh-tabs button[value="feeds"]').click()
+        expect(page.locator('#bh-values')).to_contain_text('per 4-hour block')
+        expect(page.locator('.bh-hours button')).to_have_count(6)
+        page.locator('.bh-hours button').first.press('End')
+        expect(page.locator('#bh-values')).to_contain_text('20:00–24:00 UTC')
+        page.locator('#bh-tabs button[value="efficiency"]').click()
+        expect(page.locator('#bh-values')).to_contain_text('10% to under 20%')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         assert not errors,errors
         page.close()
