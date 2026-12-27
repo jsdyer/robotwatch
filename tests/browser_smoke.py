@@ -573,7 +573,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
                 dict(kind='split',family='Googlebot',other='Bingbot',tool='planetpapers',volume=116,metric=60),
                 dict(kind='continuous',family='SemrushBot',other=None,tool=None,volume=920,metric=926),
                 dict(kind='pauses',family='SERankingBacklinksBot',other=None,tool=None,volume=65,metric=68),
-                dict(kind='render',family='Baiduspider',other='Baiduspider-render',tool=None,volume=206,metric=80)]),
+                dict(kind='render',family='Baiduspider',other='Baiduspider-render',tool=None,volume=206,metric=80),
+                dict(kind='backoff',family='Googlebot',other=None,tool=None,volume=210,metric=1065),
+                dict(kind='batches',family='MJ12bot',other=None,tool=None,volume=318,metric=3),
+                dict(kind='cutoff',family='AhrefsBot',other=None,tool=None,volume=188,metric=3),
+                dict(kind='redirect',family='KeenableBot',other=None,tool=None,volume=98,metric=80)]),
             dict(day='2027-01-05',sampled=False,partial=False,signals=[])])
         page.route('**/data/patterns.json',lambda r:r.fulfill(json=flags))
         page.goto(base+'/?fixture=signals#patterns')
@@ -586,10 +590,13 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
             button.click()
             expect(button).to_have_attribute('aria-pressed','true')
             expect(page.locator('#rp-guides p:visible b')).to_have_text(button.evaluate('b=>b.firstChild.textContent')+'.')
-            for kind, label in [('continuous', '6 without'), ('pauses', '3 min difference'), ('render', '206 combined requests')]:
+            for kind, label in [('continuous', '6 without'), ('pauses', '3 min difference'), ('render', '206 combined requests'),
+                                ('backoff', '17 min 45 s'), ('batches', '3 bursts'), ('cutoff', '3 passes'),
+                                ('redirect', '80 to under 90%')]:
                 if button.get_attribute('value') == kind:
                     expect(page.locator('#rp-selected')).to_contain_text(label)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('.rp-rules button[value=render]').click()
         page.select_option('#rp-name','Baiduspider-render')
         expect(page.locator('#rp-selected')).to_contain_text('Baiduspider vs Baiduspider-render')
         page.locator('.rp-rules button[value=split]').click()

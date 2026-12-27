@@ -15,7 +15,16 @@ EMPTY = dict(version=1, days=[], cases=[])
 SPLIT_TOOLS = set(DIRECTORIES) | {'planetpapers', 'importtrail', 'lightkeeper'}
 SITE_RULES = ('continuous', 'pauses', 'render')
 SITE_FAMILIES = FAMILIES | {'meta-webindexer', 'SERankingBacklinksBot', 'Baiduspider', 'Baiduspider-render'}
-RULES = ('boundary', 'sitemap', 'rhythm', 'split') + SITE_RULES
+SEQUENCE_RULES = ('backoff', 'batches', 'cutoff', 'redirect')
+SEQUENCE_FAMILIES = SITE_FAMILIES | {'MJ12bot', 'AhrefsBot'}
+SEQUENCE_START = '2026-12-27'
+RULES = ('boundary', 'sitemap', 'rhythm', 'split') + SITE_RULES + SEQUENCE_RULES
+STUDIES = {
+    'seranking-errors': 'gaps',
+    'mj12bot': 'bursts',
+    'ahrefsbot': 'passes',
+    'keenable-redirects': 'groups',
+}
 COMPARISONS = {
     'meta-webindexer': ('meta-webindexer', 'SemrushBot'),
     'seranking': ('SERankingBacklinksBot', 'meta-webindexer'),
@@ -31,6 +40,10 @@ DIGESTS = {
     '2026-12-26-meta-webindexer': '34ac2ce3dbc86412dd9d9d862bca6be6b62e5ef6fb45e2d834165bcff6ae38d9',
     '2026-12-26-seranking': 'bf724a29563c834ec84a4edb265b8ae89f2219b841a50079aa4151e635b1ca4b',
     '2026-12-26-baiduspider': 'a9e6669ec51a8105f62c527b575b98563220a4a5024f66d8b982ee227804e597',
+    '2026-12-26-seranking-errors': '9f84961c08d94d582ddb8110ca57af1108f9f61b6b74cb15a54ecbf9435f4ea4',
+    '2026-12-26-mj12bot': '4eb7c2983294c5d98042a83d29d1a5fe4902eeae44fb0b9201ad96ed76dd585a',
+    '2026-12-26-ahrefsbot': '07d1de0e25b9128e04289562d0664f1b150907bc193b0bf7707cda8e22a94007',
+    '2026-12-26-keenable-redirects': '11ed66391e32c028c99e04917768a972e22118baeab321aff0b8ebfaac208faf',
 }
 
 
@@ -53,9 +66,25 @@ def check_day(row, latest):
         keys(hit, 'kind family other tool volume metric')
         kind, tool, family, other = hit['kind'], hit['tool'], hit['family'], hit['other']
         require(kind in RULES and (isinstance(tool, str) or tool is None))
-        name(family, SITE_FAMILIES if kind in SITE_RULES else FAMILIES)
+        if kind in SEQUENCE_RULES:
+            require(row['day'] >= SEQUENCE_START and tool is None and other is None)
+            name(family, SEQUENCE_FAMILIES)
+        else:
+            name(family, SITE_FAMILIES if kind in SITE_RULES else FAMILIES)
         volume, metric = hit['volume'], hit['metric']
-        if kind == 'continuous':
+        if kind == 'backoff':
+            integer(volume, 20)
+            integer(metric, 900, 21600)
+        elif kind == 'batches':
+            integer(metric, 3)
+            integer(volume, 40 * metric)
+        elif kind == 'cutoff':
+            integer(metric, 2)
+            integer(volume, 20 * metric)
+        elif kind == 'redirect':
+            integer(volume, 50)
+            band(metric, 80)
+        elif kind == 'continuous':
             require(other is None and tool is None)
             integer(metric, 720, 1440)
             integer(volume, 720, metric)
@@ -151,6 +180,74 @@ def check_comparison(case, key):
         require(row['family'] == family)
 
 
+def check_study(case, key):
+    """Only the reviewed, grouped observations belong in these replays."""
+    field = STUDIES[key]
+    keys(case, 'id day from until ' + field + (' bins' if field == 'gaps' else ''))
+    stamp = '%Y-%m-%dT%H:%M:00Z'
+    start, stop = (datetime.strptime(case[col], stamp) for col in ('from', 'until'))
+    require(start < stop <= start + timedelta(days=2))
+    require((stop - timedelta(minutes=1)).date() == day(case['day']))
+    minutes = int((stop - start).total_seconds() // 60)
+    rows = case[field]
+    require(isinstance(rows, list) and len(rows) >= 2)
+    if field == 'gaps':
+        require(isinstance(case['bins'], list) and len(case['bins']) == (minutes + 4) // 5)
+        for count in case['bins']:
+            if count is not None:
+                integer(count)
+                require(count == 0 or count >= 10)
+    previous = -1
+    previous_end = 0
+    for row in rows:
+        require(isinstance(row, dict))
+        at = row.get('at')
+        integer(at, previous + 1, minutes - 1)
+        previous = at
+        if field == 'gaps':
+            keys(row, 'tool at quiet status adjacent jump')
+            require(row['tool'] in ('salmonlines', 'telecompulse', 'carecompass', 'importtrail'))
+            integer(at, 1)
+            integer(row['quiet'], 2, minutes - at - 1)
+            integer(row['status'], 100, 599)
+            previous = at + row['quiet']
+            # A whole five-minute group within the gap must contain no observations.
+            for idx in range((at + 4) // 5, previous // 5):
+                require(case['bins'][idx] == 0)
+            if row['adjacent'] is None:
+                require(row['jump'] is None)
+            else:
+                require(type(row['adjacent']) is bool)
+                integer(row['jump'], -1000000, 1000000)
+        elif field == 'bursts':
+            keys(row, 'at duration count tool top')
+            require(row['tool'] in ('postmarkplaces', 'terminalpulse', 'lobbytrail', 'bidwindow', 'cancon-atlas'))
+            integer(row['duration'], 1, (minutes - at) * 60 - 1)
+            integer(row['count'], 40)
+            integer(row['top'], 10, row['count'])
+            previous += row['duration'] // 60
+        elif field == 'passes':
+            keys(row, 'at duration size seen last missing')
+            integer(row['duration'], 1, (minutes - at) * 60 - 1)
+            integer(row['size'], 20, 50000)
+            integer(row['last'], 20, row['size'])
+            integer(row['seen'], 20, row['last'])
+            missing = row['missing']
+            require(isinstance(missing, list) and len(missing) == row['last'] - row['seen'])
+            for i, position in enumerate(missing):
+                integer(position, missing[i - 1] + 1 if i else 1, row['last'] - 1)
+            previous += row['duration'] // 60
+        else:
+            keys(row, 'at until redirects paired')
+            integer(row['until'], at + 1, minutes)
+            integer(row['redirects'], 10)
+            integer(row['paired'], 0, row['redirects'])
+            require(at == previous_end)
+            previous_end = row['until']
+    if field == 'groups':
+        require(previous_end == minutes)
+
+
 def check_case(case, latest):
     require(isinstance(case, dict))
     slug = case.get('id')
@@ -159,7 +256,9 @@ def check_case(case, latest):
     require(case.get('day') == slug[:10] and day(case['day']) <= latest)
     raw = json.dumps(case, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
     require(hashlib.sha256(raw.encode()).hexdigest() == DIGESTS[slug])
-    if slug[11:] in COMPARISONS:
+    if slug[11:] in STUDIES:
+        check_study(case, slug[11:])
+    elif slug[11:] in COMPARISONS:
         check_comparison(case, slug[11:])
     elif slug.endswith('-shapbot'):
         keys(case, 'id day steps listedBand outsideBand redirects missing')

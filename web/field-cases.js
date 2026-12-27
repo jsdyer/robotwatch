@@ -413,6 +413,14 @@
         case 'shapbot': chart = sitemap(c); break;
         case 'riverbot': chart = rhythm(c); break;
         case 'planet-papers': chart = papers(c); break;
+        case 'seranking-errors':
+        case 'mj12bot':
+        case 'ahrefsbot':
+        case 'keenable-redirects': {
+          const {renderStudy} = await import('./study-charts.mjs');
+          renderStudy(root, c);
+          return;
+        }
         case 'meta-webindexer':
         case 'seranking':
         case 'baiduspider': {

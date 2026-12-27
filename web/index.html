@@ -249,7 +249,7 @@
 <p class="eyebrow">Automatic checks · HTTP traffic</p>
 <div class="section-head"><h2 id="rp-title">Did it happen again?</h2><a href="/observatory/#patterns">Follow patterns in Observatory →</a></div>
 <div class="box paper">
-<p>At the end of each UTC day we check for seven patterns in requests to CoolCode. Choose a pattern to see how often it appeared. A case file takes a separate review.</p>
+<p>At the end of each UTC day we check for eleven patterns in requests to CoolCode. Choose a pattern to see how often it appeared. A case file takes a separate review.</p>
 <!-- reviewed field links -->
 <div class="rp-rules" role="group" aria-label="Which pattern to investigate">
 <button type="button" value="boundary" aria-pressed="true">Provincial border</button>
@@ -259,6 +259,10 @@
 <button type="button" value="continuous" aria-pressed="false">Nearly continuous</button>
 <button type="button" value="pauses" aria-pressed="false">Similar pauses</button>
 <button type="button" value="render" aria-pressed="false">Pages and files</button>
+<button type="button" value="backoff" aria-pressed="false">Pause after an error</button>
+<button type="button" value="batches" aria-pressed="false">Similar batches</button>
+<button type="button" value="cutoff" aria-pressed="false">Sitemap finishes</button>
+<button type="button" value="redirect" aria-pressed="false">Slash redirects</button>
 </div>
 <div id="rp-guides">
 <p><b>Provincial border.</b> Did a name reach at least 80% of Manitoba’s 594 stocking pages and at most 5% of Ontario’s 2,125? Related records in <a href="/lakeprofiles/stocking/">Lake Profiles</a> link within a province. Those links alone could explain a boundary.</p>
@@ -268,6 +272,10 @@
 <p><b>Nearly continuous.</b> How often did even a single minute go by without a request under this name? Look back up to 24 hours with uninterrupted coverage. At least 720 minutes must have requests and together they must cover 99% or more of the observed minutes.</p>
 <p><b>Similar pauses.</b> Look for two quiet stretches of 45 to 120 minutes in the last 24 hours, within five minutes of each other in length. We need at least 30 minutes with requests under that name before, between and after the gaps. The second pause must end on the date shown.</p>
 <p><b>Pages and files.</b> Do two related names ask for different things? We look for at least 20 requests under each name. At least 80% of Baiduspider requests must reach page paths and at least 80% of Baiduspider-render requests must reach JSON or script paths. A request alone cannot show whether a script ran.</p>
+<p><b>Pause after an error.</b> After a 4xx or 5xx response, did the same name go quiet for 15 minutes to six hours? We require at least 20 requests in the 15 minutes ending at the error and show the longest qualifying pause that ended that UTC day. Timing alone cannot establish a retry policy.</p>
+<p><b>Similar batches.</b> Look for at least three bursts separated by more than two minutes of silence. Each must reach 40 requests. The largest in the group must be no more than 10% larger than the smallest. We show the group with the most bursts, breaking ties by total requests.</p>
+<p><b>Sitemap finishes.</b> Which sitemaps did a crawler reach just before going quiet? A pass starts with a successful GET for the sitemap index and needs successful GETs for at least 20 distinct child sitemaps. We close it after more than two minutes without a sitemap request. At least two passes must have a child sitemap in common in their final second. Requests within that second can tie.</p>
+<p><b>Slash redirects.</b> A redirect can turn one destination into two requests. We need at least 50 GET redirects from tool paths without a final slash. For at least 80%, the same name must fetch the path with a slash and get a 200 in the same second or either of the next two. Two programs sharing a name can produce an apparent pair.</p>
 </div>
 <p id="rp-status" role="status">Checks appear after the day ends and at least another 24 hours pass.</p>
 <button type="button" id="rp-retry" hidden>Retry pattern archive</button>
@@ -284,9 +292,10 @@
 <div id="rp-selected" aria-live="polite"></div>
 </div>
 <details><summary>How to read these matches</summary>
+<p>Monitoring of errors, batches, sitemap finishes and slash redirects began partway through December 27, 2026 UTC. The case studies can cover earlier dates. We count slash redirects before sample weighting, matching each request only once.</p>
 <p>The bars count matches for each date. Select a date to inspect the evidence. A blank in coverage is different from a day with no published match. Never sum the volumes across rules, tools or pairs. The same requests can contribute to more than one match.</p>
 <p>For the first two patterns we count different records reached by successful GETs in the December 25, 2026 directory snapshots. Different routes also covers Planet Papers, Import Trail and Lightkeeper. Requests for the front page can represent different views because we omit query strings.</p>
-<p>The last three checks include all response codes. Page paths end in a slash or .html and script paths end in .js or .mjs. We group differences in shares into bands ten percentage points wide. A reported name can be copied or shared. Sampling can hide pages, create apparent gaps and change counts. The reviewed cases can cover different hours from the daily checks.</p>
+<p>The continuous activity, pause comparison and file type checks include all response codes. Page paths end in a slash or .html and script paths end in .js or .mjs. We group differences in shares into bands ten percentage points wide. A reported name can be copied or shared. Sampling can hide pages, create apparent gaps and change counts. The reviewed cases can cover different hours from the daily checks.</p>
 </details>
 <p class="quiet"><a href="./data/patterns.json">Download released observations</a> · <a href="#archive">Browse case files</a> · <a href="#behaviour">Compare daily behaviour</a></p>
 </div></section>

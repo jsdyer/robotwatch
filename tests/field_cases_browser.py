@@ -16,7 +16,26 @@ def check_field_cases(page, base, cases):
                 return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1
             }""")
         bars = frame.locator('.fc-chart button')
-        if slug.endswith(('-meta-webindexer', '-seranking')):
+        if slug.endswith(('-seranking-errors', '-mj12bot', '-ahrefsbot', '-keenable-redirects')):
+            chart = frame.locator('figure.study-chart')
+            expect(chart).to_be_visible()
+            buttons = chart.locator('.sc-choices button')
+            readout = chart.locator('.sc-status')
+            initial = readout.text_content()
+            buttons.first.press('ArrowRight')
+            expect(buttons.nth(1)).to_have_attribute('aria-pressed', 'true')
+            expect(readout).not_to_have_text(initial)
+            if slug.endswith('-ahrefsbot'):
+                slider = chart.get_by_role('slider')
+                slider.press('Home')
+                expect(slider).to_have_value('1')
+            else:
+                label = ('Sitemap order' if slug.endswith('-seranking-errors') else
+                         'Busiest path' if slug.endswith('-mj12bot') else 'Pair rate')
+                mode = chart.get_by_role('button', name=label, exact=True)
+                mode.click()
+                expect(mode).to_have_attribute('aria-pressed', 'true')
+        elif slug.endswith(('-meta-webindexer', '-seranking')):
             expect(frame.locator('figure.rhythm-chart')).to_be_visible()
             slider = frame.get_by_role('slider')
             slider.press('Home')

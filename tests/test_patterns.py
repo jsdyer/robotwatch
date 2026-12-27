@@ -46,6 +46,24 @@ def examples():
             dict(family='Baiduspider-render', pages=0, json=80, scripts=110, pageBand=0, assetBand=100)])]
 
 
+def studies():
+    window = {'day': '2026-12-26', 'from': '2026-12-26T02:10:00Z', 'until': '2026-12-26T04:10:00Z'}
+    return [
+        dict(window, id='2026-12-26-seranking-errors', bins=[None, 18] + [0]*13 + [40]*9, gaps=[
+            dict(tool='salmonlines', at=10, quiet=65, status=429, adjacent=True, jump=-7),
+            dict(tool='telecompulse', at=83, quiet=3, status=200, adjacent=None, jump=None)]),
+        dict(window, id='2026-12-26-mj12bot', bursts=[
+            dict(at=1, duration=321, count=110, tool='bidwindow', top=40),
+            dict(at=39, duration=322, count=115, tool='terminalpulse', top=35),
+            dict(at=78, duration=328, count=117, tool='lobbytrail', top=70)]),
+        dict(window, id='2026-12-26-ahrefsbot', passes=[
+            dict(at=2, duration=100, size=115, seen=43, last=45, missing=[5, 26]),
+            dict(at=74, duration=95, size=116, seen=45, last=46, missing=[20])]),
+        dict(window, id='2026-12-26-keenable-redirects', groups=[
+            dict(at=0, until=60, redirects=108, paired=95),
+            dict(at=60, until=120, redirects=157, paired=128)])]
+
+
 class TestPatterns(unittest.TestCase):
     def setUp(self):
         self.now = date(2027, 1, 10)
@@ -55,7 +73,11 @@ class TestPatterns(unittest.TestCase):
             hit('split', tool='planetpapers', other='Bingbot', volume=184, metric=60),
             hit('continuous', 'meta-webindexer', volume=990, metric=1000),
             hit('pauses', 'SERankingBacklinksBot', volume=46, metric=51),
-            hit('render', 'Baiduspider', 'Baiduspider-render', volume=40, metric=60)])
+            hit('render', 'Baiduspider', 'Baiduspider-render', volume=40, metric=60),
+            hit('backoff', 'SERankingBacklinksBot', volume=20, metric=900),
+            hit('batches', 'MJ12bot', volume=120, metric=3),
+            hit('cutoff', 'AhrefsBot', volume=40, metric=2),
+            hit('redirect', 'KeenableBot', volume=50, metric=80)])
         self.data = dict(patterns.EMPTY, days=[self.day])
         self.base = dict(start='2026-12-25', through=None, days=[], names={})
         self.shap = dict(id='2026-12-25-shapbot', day='2026-12-25', listedBand=90, outsideBand=0,
@@ -68,7 +90,7 @@ class TestPatterns(unittest.TestCase):
         self.papers = dict(id='2026-12-26-planet-papers', day='2026-12-26', start=100, series=[
             dict(family='GPTBot', minutes=[20]*8, rootBand=90, distinct=None),
             dict(family='OAI-SearchBot', minutes=[30]*8, rootBand=40, distinct=117)])
-        self.cases = [self.shap, self.lake, self.river, self.papers] + examples()
+        self.cases = [self.shap, self.lake, self.river, self.papers] + examples() + studies()
         self.pins = {c['id']: signature(c) for c in self.cases}
 
     def test_closed_utc_day_gate_and_immutable_series(self):
@@ -94,16 +116,38 @@ class TestPatterns(unittest.TestCase):
             [dict(tool='flightweather'), dict(metric=60), dict(volume=475), dict(volume=701)],
             [dict(tool='importtrail'), dict(metric=99), dict(volume=440), dict(volume=634)],
             [dict(other=None),dict(other='Googlebot'),dict(other='unknown'),dict(volume=99),dict(metric=20)],
-            [dict(metric=989), dict(metric=1441), dict(volume=989), dict(volume=719, metric=720),
+            [dict(family='MJ12bot'), dict(metric=989), dict(metric=1441), dict(volume=989), dict(volume=719, metric=720),
              dict(family='unknown'), dict(other='Googlebot')],
             [dict(metric=52), dict(metric=120, volume=121), dict(metric=45, volume=44), dict(tool='flightweather')],
             [dict(metric=61), dict(metric=50), dict(volume=39), dict(other='Baiduspider'), dict(family='Googlebot')],
+            [dict(metric=899), dict(metric=21601), dict(volume=19), dict(tool='lakeprofiles')],
+            [dict(metric=2), dict(volume=119), dict(other='MJ12bot')],
+            [dict(metric=1), dict(volume=39), dict(tool='lakeprofiles')],
+            [dict(metric=79), dict(metric=81), dict(volume=49), dict(other='AhrefsBot')],
         ]):
             for change in changes:
                 invalid.append(dict(self.data, days=[dict(self.day, signals=[dict(row, **change)])]))
         for item in invalid:
             with self.subTest(item=item), self.assertRaises(ValueError):
                 patterns.check(item, self.now)
+
+    def test_reject_malformed_replays_even_with_matching_test_digests(self):
+        pauses, batches, cutoff, redirects = studies()
+        for case in (
+            dict(pauses, bins=[0] * 23), dict(pauses, bins=[1] * 24), dict(pauses, bins=[10] * 24),
+            dict(pauses, until='2026-12-27T14:00:00Z'), dict(pauses, raw='secret'),
+            dict(pauses, gaps=[dict(pauses['gaps'][0], adjacent=1), pauses['gaps'][1]]),
+            dict(batches, bursts=[dict(batches['bursts'][0], top=111), *batches['bursts'][1:]]),
+            dict(cutoff, passes=[dict(cutoff['passes'][0], missing=[26, 26]), cutoff['passes'][1]]),
+            dict(cutoff, passes=[dict(cutoff['passes'][0], seen=42), cutoff['passes'][1]]),
+            dict(redirects, groups=[dict(redirects['groups'][0], until=59), redirects['groups'][1]]),
+            dict(redirects, groups=[dict(redirects['groups'][0], paired=130), redirects['groups'][1]]),
+        ):
+            with patch.dict(patterns.DIGESTS, {case['id']: signature(case)}), self.assertRaises(ValueError):
+                patterns.check_case(case, self.now)
+        # A reviewed study can predate monitoring. Published daily flags cannot.
+        with self.assertRaises(ValueError):
+            patterns.check_day(dict(self.day, day='2026-12-26', signals=[self.day['signals'][-1]]), self.now)
 
     def test_case_release_independent_of_daily_signals_and_pinned(self):
         data = dict(patterns.EMPTY, cases=self.cases)
@@ -150,6 +194,7 @@ class TestPatterns(unittest.TestCase):
             self.assertFalse((public/'data/manitoba-records.json').exists())
             self.assertNotIn('data-field-case=', (public/'index.html').read_text())
             self.assertNotIn('rhythm-charts.css', (public/'index.html').read_text())
+            self.assertNotIn('study-charts.css', (public/'index.html').read_text())
             saved = dict(self.base, patterns=dict(patterns.EMPTY, cases=self.cases))
             with self.assertRaises(ValueError):
                 build_fixture(folder, saved)
@@ -166,6 +211,9 @@ class TestPatterns(unittest.TestCase):
                 page = (public/path/'index.html').read_text()
                 self.assertIn('src="../../field-cases.js"', page)
                 self.assertIn('/assets/tool-finder.js', page)
+                if case['id'][11:] in patterns.STUDIES:
+                    self.assertIn('href="../../study-charts.css"', page)
+                    self.assertIn('2026-12-26 02:10 through 2026-12-26 04:09 UTC', page)
                 if case['id'][11:] in patterns.COMPARISONS:
                     self.assertIn('href="../../rhythm-charts.css"', page)
                     self.assertIn('2026-12-25 21:00 through 2026-12-26 02:59 UTC', page)
@@ -178,6 +226,9 @@ class TestPatterns(unittest.TestCase):
             self.assertIn('50 and 53 minutes', home)
             self.assertIn('80% to under 90%', home)
             self.assertIn('href="./rhythm-charts.css"', home)
+            self.assertIn('href="./study-charts.css"', home)
+            self.assertIn('223 of 265 redirects', home)
+            self.assertIn('1 followed a failed request', home)
 
     def test_feed_failure_cannot_replace_good_data_or_block_companion_imports(self):
         class Clock(datetime):

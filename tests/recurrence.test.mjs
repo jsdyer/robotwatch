@@ -39,3 +39,25 @@ test('sitewide signals use minutes or requests and filter by either name in a pa
     assert.throws(()=>series(bad));
   }
 });
+
+test('sequence rules explain units and exclude dates before automatic monitoring',()=>{
+  const signal=(kind,volume,metric)=>({kind,volume,metric,tool:null,other:null,family:'Googlebot'});
+  const tests=[
+    [signal('backoff',112,979),/16 min 19 s/,[{metric:899},{metric:21601},{volume:19}]],
+    [signal('batches',240,4),/60 per burst/,[{metric:2},{volume:159}]],
+    [signal('cutoff',120,3),/3 passes/,[{metric:1},{volume:59}]],
+    [signal('redirect',99,80),/80 to under 90%/,[{metric:91},{metric:70},{volume:49}]]
+  ];
+  const series=(date,signals)=>index({...packet,days:[day('2026-12-26'),day(date,signals)]},now);
+  for(const [item,pattern,invalid] of tests){
+    assert.match(explain(item)[1],pattern);
+    const dates=calendar(series('2026-12-27',[item]),'2026-12-27',item.kind,'');
+    assert.equal(dates[0].early,true);
+    assert.equal(dates[0].matches,undefined);
+    assert.deepEqual(dates[1].matches,[item]);
+    assert.throws(()=>index({...packet,days:[day('2026-12-26',[item])]},now));
+    for(const bad of [...invalid,{other:'Other'},{tool:'planetpapers'}])
+      assert.throws(()=>series('2026-12-27',[{...item,...bad}]));
+  }
+  assert.match(explain(signal('redirect',99,100))[1],/100% with/);
+});

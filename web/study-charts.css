@@ -1,0 +1,184 @@
+/* Shared with the private dashboard. Size by the actual chart column. */
+figure.study-chart {
+  --sc-ink: #142c3b;
+  --sc-panel: #234555;
+  --sc-muted: #c8dce5;
+  --sc-mint: #73e3c8;
+  --sc-gold: #ffc76a;
+  --sc-pink: #ffaca2;
+  --sc-line: #58808c;
+  --sc-stripes: repeating-linear-gradient(120deg, transparent 0 3px, var(--sc-pink) 3px 5px);
+  container-type: inline-size;
+  min-width: 0;
+  border-radius: 13px;
+  margin: 0;
+  padding: clamp(12px, 3%, 24px);
+  background: var(--sc-ink);
+  color: #fff;
+  font: 15px/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+figure.study-chart figcaption {
+  color: #fff;
+  font-size: clamp(18px, 3.7cqi, 24px);
+  line-height: 1.2;
+  font-weight: 760;
+  letter-spacing: -.024em;
+}
+figure.study-chart p { margin: 8px 0 0; max-width: none; font-size: 14px; color: var(--sc-muted) }
+figure.study-chart p.sc-period { margin: 8px 0 14px; color: #fff }
+figure.study-chart p.sc-source { font-size: 13px; margin-top: 12px }
+.study-chart :is(.sc-heading, .sc-pair, .sc-axis, .sc-answer) {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.study-chart .sc-pair { font-size: 14px; margin: 9px 0 4px }
+.study-chart .sc-axis { color: var(--sc-muted); font-size: 13px; margin-top: 3px }
+.study-chart .sc-axis b { font-weight: inherit }
+.study-chart .sc-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 }
+.study-chart .sc-choices { display: grid; gap: 6px; margin: 12px 0 14px }
+.study-chart .sc-passes { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.study-chart .sc-gaps { grid-template-columns: repeat(6,minmax(0,1fr)) }
+.study-chart .sc-columns { grid-template-columns: repeat(auto-fit,minmax(min(100%,73px),1fr)) }
+figure.study-chart button[type=button] {
+  min-height: 44px;
+  min-width: 0;
+  flex: 1 auto;
+  padding: 8px 6px;
+  margin: 0;
+  border-radius: 7px;
+  border: 1px solid #83a4b4;
+  color: #fff;
+  background: var(--sc-panel);
+  cursor: pointer;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 680 14px/1.25 system-ui, sans-serif;
+}
+figure.study-chart button[type=button]:hover { background: #326170 }
+figure.study-chart button[type=button][aria-pressed=true] {
+  color: var(--sc-ink);
+  background: var(--sc-gold);
+  border-color: var(--sc-gold);
+}
+figure.study-chart button[type=button][aria-pressed=true]:hover { background: #ffdb9f }
+figure.study-chart :focus-visible { outline: 3px solid white; outline-offset: 2px }
+.study-chart .sc-choices button span { display: block; font-size: 12px; font-weight: 590 }
+.study-chart .sc-choices button b { display: block; font-size: 15px; margin: 3px auto }
+.study-chart .sc-status {
+  padding: 12px 14px;
+  background: var(--sc-panel);
+  border-radius: 8px;
+  color: white;
+  font-size: 14px;
+  margin: 8px 0 12px;
+}
+.study-chart .sc-heading { font-size: 14px }
+.study-chart .sc-heading b { color: var(--sc-mint); font-size: 16px }
+.study-chart .sc-answer { border-top: 1px solid var(--sc-line); margin-top: 10px; padding-top: 9px }
+.study-chart .sc-answer span { color: var(--sc-gold); font-weight: 730 }
+figure.study-chart .sc-status p { color: #f4faff; margin-top: 6px }
+.study-chart .sc-timeline {
+  position: relative;
+  height: clamp(85px, 16cqi, 115px);
+  background: repeating-linear-gradient(to top,#476672 0 1px,transparent 1px 25%),#254654;
+  overflow: hidden;
+  border-bottom: 1px solid var(--sc-line);
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.study-chart .sc-timeline > span { position: absolute; bottom: 0; pointer-events: none }
+.study-chart .sc-bar { background: var(--sc-mint) }
+.study-chart .sc-masked { top: 0; background: var(--sc-stripes) }
+.study-chart .sc-pause { top: 0; min-width: 2px; background: #f4faff42; border-inline: 1px solid #fff }
+.study-chart .sc-pause.sc-active { background: #ffc76aa8; border-color: var(--sc-gold) }
+.study-chart .sc-pause.sc-active:after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+  border-top: 10px solid var(--sc-gold);
+}
+.study-chart .sc-sequence {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+}
+.study-chart .sc-event { display: grid; gap: 2px; padding: 9px 12px; font-size: 13px; background: var(--sc-ink); border-radius: 6px }
+.study-chart .sc-event strong { color: var(--sc-mint); font-size: 15px }
+.study-chart .sc-event.sc-error strong { color: var(--sc-pink) }
+.study-chart .sc-between { text-align: center; color: var(--sc-gold) }
+.study-chart .sc-between::after { content: "⟶"; display: block; font-size: 19px; line-height: 1 }
+.study-chart .sc-choices .sc-stick {
+  position: relative;
+  height: clamp(60px, 14cqi, 105px);
+  width: 65%;
+  margin: 7px auto;
+  background: #0c203147;
+  border-radius: 3px;
+}
+.study-chart .sc-stick i { position: absolute; inset: auto 0 0; background: var(--sc-mint); border-radius: 3px }
+.study-chart [aria-pressed=true] .sc-stick i { background: var(--sc-ink) }
+.study-chart .sc-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 15px;
+  font-size: 13px;
+  color: var(--sc-muted);
+  margin-bottom: 11px;
+}
+.study-chart .sc-key span::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 11px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.study-chart .sc-matrix { display: grid; grid-template-columns: repeat(30,1fr); gap: 3px; cursor: crosshair }
+.study-chart .sc-matrix i { height: clamp(11px, 2.2cqi, 17px); border-radius: 1px }
+.study-chart .sc-matrix .sc-active { outline: 2px solid white; outline-offset: 1px; z-index: 1 }
+.study-chart .sc-matrix .sc-seen, .study-chart .sc-key .sc-seen:before { background: var(--sc-mint) }
+.study-chart .sc-matrix .sc-skip, .study-chart .sc-key .sc-skip:before { background: var(--sc-stripes) }
+.study-chart .sc-matrix .sc-last, .study-chart .sc-key .sc-last:before { background: var(--sc-gold) }
+.study-chart .sc-matrix .sc-later, .study-chart .sc-key .sc-later:before { background: #557283 }
+figure.study-chart input[type=range] {
+  min-width: 0;
+  width: 100%;
+  display: block;
+  padding: 0;
+  margin: 0;
+  height: 36px;
+  border: none;
+  background: transparent;
+  accent-color: var(--sc-gold);
+  cursor: pointer;
+}
+@container (max-width: 630px) {
+  .study-chart .sc-gaps { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .study-chart[data-study=batches] .sc-columns { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  .study-chart .sc-matrix { grid-template-columns: repeat(20,1fr) }
+}
+@container (max-width: 490px) {
+  .study-chart .sc-sequence { grid-template-columns: 1fr; gap: 6px }
+  .study-chart .sc-between::after { content: "↓"; display: inline; margin-left: 8px }
+  .study-chart .sc-status { padding: 10px }
+  .study-chart[data-study=redirect] .sc-columns { grid-template-columns: repeat(3,minmax(0,1fr)) }
+}
+@container (max-width: 310px) {
+  .study-chart .sc-gaps, .study-chart[data-study=batches] .sc-columns,
+  .study-chart[data-study=redirect] .sc-columns { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .study-chart .sc-matrix { grid-template-columns: repeat(15,1fr) }
+}
+@media print {
+  figure.study-chart { print-color-adjust: exact; break-inside: avoid }
+}

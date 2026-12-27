@@ -11,7 +11,8 @@ function select(day){
   for(const b of $('bars').children)b.setAttribute('aria-pressed',String(b.value===day.day));
   const target=$('selected'),row=day.row;
   const summary=[day.day+' UTC'];
-  if(!row)summary.push('No release for this date');
+  if(day.early)summary.push('This check began on December 27, 2026 UTC');
+  else if(!row)summary.push('No release for this date');
   else{
     summary.push(matches(day.matches.length));
     if(row.partial)summary.push('Partial day');
@@ -29,14 +30,16 @@ function render(reset){
   for(const b of rules){
     const group=calendar(data,$('day').value,b.value,$('name').value);
     const n=group.filter(d=>d.matches?.length).length;
-    b.querySelector('small').textContent=n+(n===1?' date':' dates')+' with matches';
+    b.querySelector('small').textContent=group.every(d=>d.early)?'Before monitoring':n+(n===1?' date':' dates')+' with matches';
   }
   const days=calendar(data,$('day').value,kind,$('name').value);
   const measured=days.filter(d=>d.row);
   const count=d=>d.matches?.length;
   const max=Math.max(1,...measured.map(count));
-  $('summary').textContent=measured.filter(d=>count(d)).length+' of '+measured.length+' released dates with a match · '+days[0].day+' to '+days.at(-1).day;
-  $('scale').textContent='Day of month · UTC · Select a column'+(measured.length<days.length?' · Dash means missing':'');
+  $('summary').textContent=measured.length?
+    measured.filter(d=>count(d)).length+' of '+measured.length+' measured dates with a match · '+measured[0].day+' to '+measured.at(-1).day:
+    'No measured dates for this pattern in the selected period.';
+  $('scale').textContent='Day of month · UTC · Select a column'+(measured.length<days.length?' · Dash means no measurement':'');
   const bars=$('bars');
   bars.replaceChildren();
   for(const day of days){

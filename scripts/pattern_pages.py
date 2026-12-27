@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from patterns import COMPARISONS
+from patterns import COMPARISONS, STUDIES
 from refresh import require
 
 # Only the builder imports this file. The rows come exclusively from a
@@ -18,21 +18,83 @@ TITLES = {
                         'nearly continuous requests coverage activity rates gaps rhythm'),
     'seranking': ('SERankingBacklinksBot', 'How long is a crawler’s coffee break?',
                   'meta-webindexer similar pauses gaps silence rhythm intervals'),
+    'seranking-errors': ('SERankingBacklinksBot · Error pauses', 'Where did the crawler pick up?',
+                         'backoff errors failures quiet pauses directory sorted URL sitemap order record'),
+    'mj12bot': ('MJ12bot', 'Does this crawler work in batches?',
+                'requests burst size similar batches fixed count busiest path'),
+    'ahrefsbot': ('AhrefsBot', 'What happened in the last second of each sitemap run?',
+                  'sitemap finishes same stopping point cutoff boundary index child sitemap limit ties'),
+    'keenable-redirects': ('KeenableBot · Redirects', 'Does one destination count twice?',
+                           'pairs trailing slash HTTP redirects follow-up requests'),
     'baiduspider': ('Baiduspider and Baiduspider-render', 'Who asked for the second half of the page?',
                     'pages and files JSON scripts JavaScript HTML assets rendering'),
 }
 
 
-def comparison(case, key):
-    first, second = case['series']
+def window(case):
     start, stop = (datetime.fromisoformat(case[field].replace('Z', '+00:00')) for field in ('from', 'until'))
     last = stop - timedelta(minutes=1)
-    window = f'<p class="quiet">From {start:%Y-%m-%d %H:%M} through {last:%Y-%m-%d %H:%M} UTC · All response codes</p>'
+    return f'<p class="quiet">From {start:%Y-%m-%d %H:%M} through {last:%Y-%m-%d %H:%M} UTC</p>'
+
+
+def study(case, key):
+    span = window(case)
+    if key == 'seranking-errors':
+        gaps = case['gaps']
+        long = [g for g in gaps if g['quiet'] >= 60]
+        errors = sum(g['status'] >= 400 for g in long)
+        adjacent = sum(g['adjacent'] is True for g in long)
+        return (f'<p>What happens when a crawler hits an error? Of {len(long)} pauses with at least an hour '
+                f'of silence, <b>{errors} followed a failed request</b>. The next request we saw after each '
+                f'long pause went to the same tool. In {adjacent} cases it went to the very next record '
+                'when the published addresses were sorted alphabetically.</p>' + span,
+                '<p>Try switching between sorted addresses and sitemap order. Two records can be neighbours '
+                'in one list and far apart in the other. Import Trail compares records for the same year. '
+                'We leave the position unknown when we cannot locate a record.</p>'
+                '<p>One group here combines requests sharing a second, path, response code, method and '
+                'reported software name. The timeline counts observed groups before weighting. We include '
+                'pauses of at least three minutes between observations and show fully quiet minutes. '
+                'A gap following an error could reflect a crawler waiting before it continues, but timing '
+                'cannot prove a policy or link two requests to one machine.</p>')
+    if key == 'mj12bot':
+        counts = [b['count'] for b in case['bursts']]
+        return (f'<p>Count the requests in each of <b>{len(counts)} bursts</b>. The smallest had '
+                f'{min(counts):,} and the largest had {max(counts):,}. Were the bursts this similar '
+                'because the same page was busy every time?</p>' + span,
+                '<p>Switch to the busiest path to see how much of each burst went to one destination. '
+                'We separate bursts when more than two minutes pass without another observed request. '
+                'A crawler working through fixed batches could leave this pattern. Several machines '
+                'sharing one name could also contribute. Different searches can share one path because '
+                'the chart omits query strings.</p>')
+    if key == 'ahrefsbot':
+        passes = case['passes']
+        return (f'<p>One child sitemap appeared in the final second of each of <b>{len(passes)} passes</b>. '
+                'It held the highest position reached in each version of the index. In the second pass, '
+                'two sitemaps shared that final second. We cannot tell which request came last. '
+                'Can you find how far the shared sitemap moved in the index?</p>' + span,
+                '<p>A sitemap index lists other sitemaps. Each position in the chart comes from the version '
+                'of the index published at the time. The totals count distinct child sitemaps within '
+                'each pass, excluding the index and robots.txt. An empty position could reflect missing '
+                'observations. More passes would help distinguish a recurring boundary from coincidence.</p>')
+    redirects = sum(group['redirects'] for group in case['groups'])
+    paired = sum(group['paired'] for group in case['groups'])
+    return (f'<p>One destination can generate two requests. A server can answer with directions to a second '
+            f'address that ends in a slash. We found a possible follow-up for <b>{paired:,} of '
+            f'{redirects:,} redirects</b> under the KeenableBot name.</p>' + span,
+            '<p>Compare the busiest intervals with the highest pairing rates. A matching GET must return '
+            '200 for the same path plus a slash, under the same name, in the same second or either of the '
+            'next two. We pair each request at most once. A shared name, sampling or different query strings '
+            'can make two unrelated requests look like one visit.</p>')
+
+
+def comparison(case, key):
+    first, second = case['series']
+    span = window(case)
     if key == 'meta-webindexer':
         minutes = case['ends'][-1]
         return (f'<p>Requests under meta-webindexer appeared in <b>{sum(first["active"]):,} of {minutes:,} minutes</b>. '
                 f'SemrushBot appeared in <b>{sum(second["active"]):,}</b>. How much traffic did each name need '
-                'to keep up that pace?</p>' + window,
+                'to keep up that pace?</p>' + span,
                 f'<p>At their busiest, the two names reached an estimated {first["peak"]:,} and '
                 f'{second["peak"]:,} requests in a minute respectively. Both a single request and a burst '
                 'count as one active minute. Choose “Same scale” to compare the rates directly.</p>'
@@ -44,7 +106,7 @@ def comparison(case, key):
         overlap = sum(max(0, min(a + n, b + m) - max(a, b))
                       for a, n in longest for b, m in second['gaps'])
         return (f'<p>The two longest breaks between requests carrying the SERankingBacklinksBot name lasted '
-                f'<b>{durations} minutes</b>. Zoom in on those gaps. Does meta-webindexer go quiet too?</p>' + window,
+                f'<b>{durations} minutes</b>. Zoom in on those gaps. Does meta-webindexer go quiet too?</p>' + span,
                 f'<p>Of the {sum(n for _, n in longest):,} minutes in those two gaps, <b>{overlap:,}</b> '
                 'also had no observed meta-webindexer request. A second name gives us a way to check whether '
                 'the whole site went quiet.</p>'
@@ -56,7 +118,7 @@ def comparison(case, key):
 
     return (f'<p>Page paths accounted for <b>{share(first["pageBand"])}</b> of Baiduspider requests. '
             f'Under Baiduspider-render, <b>{share(second["assetBand"])}</b> of requests went to JSON data '
-            'or scripts. Compare how often the names appeared on each type of file.</p>' + window,
+            'or scripts. Compare how often the names appeared on each type of file.</p>' + span,
             '<p>A page can ask for extra files to draw a chart or fill a table. Here a page path ends in a '
             'slash or .html, and a script ends in .js or .mjs. Shares use all requests under each name, '
             'including file types outside the chart. Small counts stay hidden.</p>'
@@ -67,6 +129,8 @@ def comparison(case, key):
 def narrative(case):
     """Provide a complete, readable summary even with JavaScript off."""
     key = case['id'][11:]
+    if key in STUDIES:
+        return study(case, key)
     if key in COMPARISONS:
         return comparison(case, key)
     if key == 'shapbot':
@@ -120,8 +184,10 @@ def narrative(case):
             'interval and includes the underlying data files.</p>')
 
 
-def assets(prefix, rhythms):
+def assets(prefix, rhythms, sequences):
     extra = f'<link rel="stylesheet" href="{prefix}rhythm-charts.css">\n' if rhythms else ''
+    if sequences:
+        extra += f'<link rel="stylesheet" href="{prefix}study-charts.css">\n'
     return (f'<link rel="stylesheet" href="{prefix}field-cases.css">\n{extra}'
             f'<script defer src="{prefix}field-cases.js"></script>\n')
 
@@ -155,7 +221,7 @@ The figures describe HTTP activity. They cannot establish an operator, intent or
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{name} · {title} · Robot Watch</title><link rel="canonical" href="{url}">
 <link rel="icon" href="../../favicon.svg"><link rel="stylesheet" href="../../style.css">
-{assets('../../', slug[11:] in COMPARISONS)}</head><body><main class="study-page box paper">
+{assets('../../', slug[11:] in COMPARISONS, slug[11:] in STUDIES)}</head><body><main class="study-page box paper">
 <a href="../../#{anchor}">Open this case in Robot Watch →</a>
 {heading}<h1>{title}</h1>
 {content('../../')}
@@ -184,7 +250,8 @@ def render(stage, page, field, origin, links, study_slugs):
         links.append(f'<li>{link} · Sitewide study</li>')
     if sections:
         rhythms = any(c['id'][11:] in COMPARISONS for c in field['cases'])
-        page = page.replace('</head>', assets('./', rhythms) + '</head>')
+        sequences = any(c['id'][11:] in STUDIES for c in field['cases'])
+        page = page.replace('</head>', assets('./', rhythms, sequences) + '</head>')
     for marker, replacement in [('<!-- reviewed field cases -->', '\n'.join(sections)),
                                 ('<!-- reviewed field links -->', release_links(releases))]:
         require(page.count(marker) == 1)
