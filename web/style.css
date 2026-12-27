@@ -29,6 +29,8 @@ a:hover{text-decoration-thickness:2px}
 .mastbar{padding:14px 0;border-bottom:1px solid #514961}
 .mastbar nav{font-size:14px;gap:18px;font-weight:590}
 .brand{font-size:18px;font-weight:800;letter-spacing:-.7px}
+/* Keep our own breadcrumb for print and if the shared finder fails to load. */
+@media screen{cc-finder:not([hidden]) ~ .masthead .mastbar .brand{display:none}}
 .brand a{gap:4px}.brand span{color:#a698e8}
 .hero{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 27%;gap:22px;padding:25px 0 32px}
 .mascot{width:100%;height:auto}
