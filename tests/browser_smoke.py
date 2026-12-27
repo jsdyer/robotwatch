@@ -152,7 +152,23 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#crawlers')).to_be_hidden()
         expect(page.locator('#requests')).to_be_hidden()
         expect(page.locator('#christmas-crawl')).to_be_hidden()
-        assert not requests and 'localtest' not in page.url
+        # These sub-threshold peaks share an active minute, but end two minutes apart.
+        custom={'name':'small.csv','mimeType':'text/csv','buffer':(
+            b'tool,minute,views,screened,flagged\nlocalone,2026-01-01T09:00Z,11,0,0'
+            b'\nlocaltwo,2026-01-01T09:00Z,5,0,0\nlocaltwo,2026-01-01T09:02Z,5,0,0')}
+        page.set_input_files('#load',custom)
+        expect(page.locator('#lab-msg')).to_contain_text('reached 100 views')
+        expect(page.locator('#name')).to_have_text('localtest')
+        page.fill('#minimum','10')
+        page.set_input_files('#load',custom)
+        expect(page.locator('#name')).to_have_text('localone')
+        expect(page.locator('#when')).to_contain_text('09:00 UTC')
+        page.select_option('#compare',index=1)
+        expect(page.locator('#difference')).to_contain_text('2 minutes apart')
+        expect(page.locator('#difference')).to_contain_text('1 shared minute')
+        expect(page.locator('#difference')).to_contain_text('09:02')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        assert not requests and 'local' not in page.url
         page.click('#reset')
         expect(page.locator('#crawlers')).to_be_visible()
         page.goto(base+'/cases/2026-12-25-christmas-crawl/')

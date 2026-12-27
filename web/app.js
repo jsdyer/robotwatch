@@ -120,6 +120,7 @@ function comparison(){
     const a=current,b=other;
     const t=makeTable('Side-by-side case totals',['Case',a.name,b.name],[
       ['Observed',pretty(a.day),pretty(b.day)],
+      ...(local?[['Peak ends (UTC)',localBursts.endTime(a),localBursts.endTime(b)]]:[]),
       ['Views',n(a.views),n(b.views)],['Minutes',n(a.duration),n(b.duration)],
       ['Busiest minute',n(a.peak1),n(b.peak1)],
       ['Five-minute peak',n(a.peak),n(b.peak)],['Estimated IPs',a.reach||'—',b.reach||'—'],
@@ -127,6 +128,12 @@ function comparison(){
     ]);
     t.tabIndex=0;
     $('difference').replaceChildren(t,el('p','Both charts use the same scale and align the busiest five minutes. Blocks need not coincide in real time.','quiet small'));
+    if(local){
+      const {gap,shared}=localBursts.overlap(a,b);
+      const timing=gap?'The two peaks ended '+n(gap)+(gap===1?' minute':' minutes')+' apart. ':'Both peaks ended in the same minute. ';
+      const overlap=shared?'Both peaks had views in '+n(shared)+(shared===1?' shared minute. ':' shared minutes. '):'The peaks had no active minutes in common. ';
+      $('difference').prepend(el('p',timing+overlap+'Timing alone cannot tell you whether the bursts had the same cause.'));
+    }
   }else $('difference').replaceChildren();
   draw();
 }
@@ -254,7 +261,7 @@ function story(){
   show('paper-copy',!local);
   if(local)$('paper-copy').removeAttribute('href');
   else $('paper-copy').href='./cases/'+r.id+'/';
-  text('when',pretty(r.day)+' UTC · Tool burst · '+n(r.duration)+' min');
+  text('when',pretty(r.day)+(local?' · Peak ending '+localBursts.endTime(r):'')+' UTC · Tool burst · '+n(r.duration)+' min');
   text('name',r.name);
   text('lead',n(r.peak)+' of '+n(r.views)+' pageviews arrived in '+(r.duration<5?'under five minutes':'a single five-minute block')+'. That’s '+pct(r.peak,r.views)+' of the burst.');
   const stats=[[n(r.views),'Burst views'],[n(r.peak),'Peak five minutes'],[n(r.peak1),'Peak minute'],[r.reach||'—','Estimated distinct IPs']];
@@ -273,8 +280,8 @@ function story(){
   const compare=$('compare');
   compare.replaceChildren(new Option('Just this case',''));
   const eligible=cases.filter(c=>c!==r);
-  for(const [i,c] of eligible.entries()){
-    const suffix=local?'#'+(i+1):'case '+c.id.split('-').pop();
+  for(const c of eligible){
+    const suffix=local?localBursts.endTime(c)+' UTC':'case '+c.id.split('-').pop();
     const label=caseTitle(c)+' · '+suffix;
     compare.add(new Option(label,c.id));
   }
@@ -305,6 +312,7 @@ function rebuild(){
   const list=$('cases');list.replaceChildren();
   show('no-matches',!found.length);
   let empty='No matching files.';
+  if(term&&!local&&filter==='all')empty+=' The archive lists bursts of 100 or more views in five minutes and selected studies. Smaller spikes can go unlisted.';
   if(filter==='agents'&&!cases.some(robotWatchAgents))empty='No case has a published user-agent breakdown yet. The original five cases predate these counts.';
   if(filter==='network'&&!cases.some(hasNetwork))empty='No published network checks yet. The original cases predate collection. New cases need a supported crawler name and complete results.';
   if(local&&['network','agents'].includes(filter))empty='Imported CSV files contain counts only.';
@@ -318,7 +326,7 @@ function rebuild(){
     const btn=el('button',null,'case');
     btn.dataset.case=r.id;btn.setAttribute('aria-pressed',String(current===r));
     const study=r.kind==='study';
-    btn.append(el('span',pretty(r.day)+' · '+(study?'Sitewide study':'Tool burst'),'stamp'),el('strong',r.name));
+    btn.append(el('span',pretty(r.day)+' · '+(local?localBursts.endTime(r)+' UTC':study?'Sitewide study':'Tool burst'),'stamp'),el('strong',r.name));
     if(study){
       btn.classList.add('study-entry');
       btn.append(el('small',r.title));
@@ -1293,62 +1301,13 @@ function library(entries){
     list.append(card);
   }
 }
-// Client-only analysis. No file, tool name or imported count goes into a URL.
-function detect(text){
- const lines=text.trim().replace(/^\uFEFF/,'').split(/\r?\n/);
- if(lines.shift()!=='tool,minute,views,screened,flagged'||!lines.length||lines.length>25000)throw Error('Use the exact five-column header and 1 to 25,000 data rows.');
- const series=new Map();
- for(const [i,line] of lines.entries()){
-  const [id,time,views,measured,flagged,...rest]=line.split(',');
-  const bad=()=>{throw Error('Check the format or totals on line '+(i+2)+'.')};
-  if(rest.length||!/^[a-z][a-z0-9-]{0,45}$/.test(id)||!/^20\d\d-\d\d-\d\dT\d\d:\d\dZ$/.test(time)||![views,measured,flagged].every(n=>/^\d{1,8}$/.test(n)))bad();
-  const t=Date.parse(time)/60000,v=Number(views),m=Number(measured),f=Number(flagged);
-  if(!Number.isInteger(t)||new Date(t*60000).toISOString().slice(0,16)+'Z'!==time||v<m||m<f||v===0)bad();
-  const group=id+'|'+time.slice(0,10);
-  if(!series.has(group))series.set(group,[]);
-  series.get(group).push({t,v,m,f});
- }
- const out=[];
- for(const [group,rows] of series){
-  const name=group.split("|")[0];
-  rows.sort((a,b)=>a.t-b.t);
-  let left=0,sum=0,run=null;
-  const groups=[];
-  for(let j=0;j<rows.length;j++){
-   const {t,v}=rows[j];if(j&&rows[j-1].t===t)throw Error('A tool has multiple rows in the same minute. Combine them before importing.');
-   sum+=v;while(rows[left].t<t-4)sum-=rows[left++].v;
-   if(sum<100)continue;
-   if(!run||t>rows[run.hi].t+5){run={lo:left,hi:j,peak:sum,a:t-4};groups.push(run)}
-   run.hi=j;
-   if(sum>run.peak){run.peak=sum;run.a=t-4}
-  }
-  let pos=0;
-  for(const g of groups){
-   const item={name,day:new Date(rows[g.lo].t*60000).toISOString().slice(0,10),duration:rows[g.hi].t-rows[g.lo].t+1,views:0,checked:0,flags:0,peak:g.peak,peak1:0,bins:{}};
-   for(let k=g.lo;k<=g.hi;k++){
-    const {v,m,f}=rows[k];item.views+=v;item.checked+=m;item.flags+=f;item.peak1=Math.max(v,item.peak1)
-   }
-   while(pos<rows.length&&rows[pos].t<g.a-25)pos++;
-   for(let i=pos;i<rows.length&&rows[i].t<g.a+20;i++){
-    const slot=Math.floor((rows[i].t-g.a)/5);
-    item.bins[slot]=(item.bins[slot]||0)+rows[i].v;
-   }
-   for(const slot of Object.keys(item.bins))if(item.bins[slot]<10)delete item.bins[slot];
-   item.kind=item.checked?'direct':'unknown';
-   item.id='local-'+out.length;
-   out.push(item);
-   if(out.length>300)throw Error('Over 300 bursts. Try a shorter period.');
-  }
- }
- return out.sort((a,b)=>b.peak-a.peak);
-}
-
 function imported(input,label){
   try{
-    const list=detect(input);
-    if(!list.length){text('lab-msg','No five-minute window reached 100 views. The previous report is unchanged.');return;}
+    const minimum=$('minimum').valueAsNumber;
+    const list=localBursts.detect(input,minimum);
+    if(!list.length){text('lab-msg','No five-minute window reached '+n(minimum)+' views. The previous report is unchanged.');return;}
     setHash('#archive');
-    useData(list,label+' · '+n(list.length)+(list.length===1?' burst':' bursts'));
+    useData(list,label+' · '+n(list.length)+(list.length===1?' burst':' bursts')+' · Minimum '+n(minimum)+' in 5 min');
     text('lab-msg','Local cases are shown in the replay above.');
     $('archive').scrollIntoView();
   }catch(error){text('lab-msg',error.message+' The previous report is unchanged.');}

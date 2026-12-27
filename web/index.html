@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#211f38">
-<title>Robot Watch · When robots attack? | CoolCode</title>
-<meta name="description" content="Explore daily crawlers and replay bursts on CoolCode. See which tools they opened and how often their networks matched their names. Explore library case studies or try your own counts.">
+<title>Compare web crawler traffic and bot spikes · Robot Watch</title>
+<meta name="description" content="Replay traffic spikes, compare web crawler activity and check the evidence behind a bot label. Try your own minute counts privately in your browser.">
 <link rel="canonical" href="https://coolcode.ca/robotwatch/">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="stylesheet" href="./style.css">
@@ -18,6 +18,7 @@
 <script defer src="./field-guide.js"></script>
 <script defer src="./patterns.js"></script>
 <script defer src="./casebook.js"></script>
+<script defer src="./local-bursts.js"></script>
 <script defer src="./app.js"></script>
 <link rel="stylesheet" href="./experiments.css">
 <script type="module" src="./experiments.mjs"></script>
@@ -34,7 +35,7 @@
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
 <h1>When robots attack<span>?</span></h1>
-<p class="deck">One crawler can look like a crowd. Open a case, <a href="#trends">compare spikes over time</a> or follow the files that <a href="#requests">crawlers request</a> on quieter days.</p>
+<p class="deck">One web crawler can look like a crowd. <a href="#lab">Check your own traffic</a>, <a href="#trends">compare spikes over time</a> or follow the files that <a href="#requests">crawlers request</a> on quieter days.</p>
 <a class="case-jump" href="#christmas-crawl">Christmas case · Why only 120 opens? ↓</a></div>
 <img src="./mast.svg" width="348" height="148" alt="" class="mascot">
 </div></div></header>
@@ -599,6 +600,9 @@
 example,2026-01-01T10:00Z,52,52,51
 example,2026-01-01T10:01Z,57,57,55</pre>
 <p class="quiet small">Plain comma-separated fields only. Up to 2 MB, 25,000 rows and 300 bursts. Missing rows count as idle minutes. Use a complete period to avoid cutting a burst short.</p></details>
+<label for="minimum">Minimum views in five minutes</label>
+<input id="minimum" type="number" min="10" max="499999995" value="100" required aria-describedby="lab-help">
+<p class="small quiet" id="lab-help">Try 10 for smaller spikes. Choose a file or run the example after each change. Compare two bursts to see when both tools were active. The public archive always uses 100.</p>
 <div class="actions lab-actions"><label>Choose aggregate CSV<input id="load" type="file" accept=".csv,text/csv"></label><button id="demo">Run example</button><button id="reset" hidden>Restore archive</button></div>
 <p id="lab-msg" role="status"></p>
 </div></section>

@@ -187,4 +187,13 @@ class RobotTests(unittest.TestCase):
             self.assertIn('Data Drawer',(output/'cases/2026-12-24-datadrawer-1/index.html').read_text())
             self.assertIn('application/ld+json',(output/'index.html').read_text())
             self.assertTrue((output/'libraries/index.html').is_file())
+            landing=(output/'index.html').read_text()
+            self.assertNotIn('data-no-coolcode-layout',landing)
+            self.assertEqual(landing.count('/assets/tool-metrics.js'),1)
+            self.assertIn('Compare web crawler traffic',landing)
+            for path in output.glob('cases/*/index.html'):
+                article=path.read_text()
+                self.assertEqual(article.count('<meta name="description"'),1)
+                self.assertEqual(article.count('rel="canonical"'),1)
+                self.assertIn('/assets/tool-finder.js',article)
             self.assertFalse((output/'worker').exists())

@@ -219,7 +219,9 @@ The figures describe HTTP activity. They cannot establish an operator, intent or
 <p class="print-link">{url}</p></section>"""
     article = f"""<!doctype html><html lang="en-CA"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{name} · {title} · Robot Watch</title><link rel="canonical" href="{url}">
+<title>{name} · {title} · Robot Watch</title>
+<meta name="description" content="{title} Explore the pattern in HTTP requests under {name} on {date} UTC and check the evidence in the published counts.">
+<link rel="canonical" href="{url}">
 <link rel="icon" href="../../favicon.svg"><link rel="stylesheet" href="../../style.css">
 {assets('../../', slug[11:] in COMPARISONS, slug[11:] in STUDIES)}</head><body><main class="study-page box paper">
 <a href="../../#{anchor}">Open this case in Robot Watch →</a>

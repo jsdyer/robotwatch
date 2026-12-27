@@ -205,7 +205,9 @@ def render(case, names, origin, replay=None, study=None, reviewed=None):
 <p class="print-link">{origin}cases/{SLUG}/</p></section>'''
     article = f'''<!doctype html><html lang="en-CA"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title} · Robot Watch</title><link rel="canonical" href="{origin}cases/{SLUG}/">
+<title>{title} · Robot Watch</title>
+<meta name="description" content="Explore requests under the MirendilBot name on December 25, 2026. Compare crawler activity in the server records with what a browser pageview counter can see.">
+<link rel="canonical" href="{origin}cases/{SLUG}/">
 <link rel="icon" href="../../favicon.svg"><link rel="stylesheet" href="../../style.css">{assets}</head>
 <body><main class="study-page box paper">
 <a href="../../#mirendilbot">Open this case in Robot Watch →</a>

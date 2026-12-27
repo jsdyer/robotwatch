@@ -143,7 +143,7 @@ def build(root=ROOT):
             ident=case['id']
             dest=stage/'cases'/ident
             dest.mkdir(parents=True)
-            title=escape(case['name'])+' · '+case['day']
+            title=escape(case['name'])+' traffic spike · '+case['day']+' · Case '+ident.rsplit('-',1)[-1]
             links.append(f'<li><a href="./cases/{ident}/">{title} · {case["views"]:,} views</a></li>')
             evidence='No reliable tool-level screening result is available for this burst.'
             if case['kind']=='context':
@@ -161,7 +161,9 @@ def build(root=ROOT):
             bars=''.join(f'<tr><th scope="row">{int(k)*5:+} min</th><td><span style="width:{v/case["peak"]*100:.2f}%"></span></td><td>{v:,}</td></tr>' for k,v in sorted(case['bins'].items(), key=lambda kv:int(kv[0])))
             url=origin+'cases/'+ident+'/'
             article=f"""<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Robot Watch</title><link rel="canonical" href="{url}"><link rel="icon" href="../../favicon.svg">
+<title>{title} · Robot Watch</title>
+<meta name="description" content="{title}. See how {case['views']:,} pageviews compare with a five-minute peak of {case['peak']:,}. Review the evidence for automation.">
+<link rel="canonical" href="{url}"><link rel="icon" href="../../favicon.svg">
 <style>body{{background:#faf7f0;color:#211f38;font:1.1rem/1.6 system-ui,sans-serif;max-width:43rem;margin:3em auto;padding:0 1em}}h1{{font-size:clamp(2rem,6vw,3rem);line-height:1.1;letter-spacing:-.04em}}a{{color:#4c338f}}th,td{{padding:.5rem 1rem;text-align:left;border-bottom:1px solid #b7b4c1}}table{{border-collapse:collapse;background:white;width:100%}}td:nth-child(2){{width:60%;padding-inline:0}}td span{{display:block;background:#47326e;min-width:2px;height:1rem;print-color-adjust:exact}}td:last-child{{text-align:right}}caption{{text-align:left;font-weight:700;margin-bottom:1em}}</style></head><body>
 <main><a href="../../#case={ident}">Open interactive replay →</a><h1>{title}</h1>
 <p>{case['views']:,} pageviews over {case['duration']} minutes. The busiest five-minute window held {case['peak']:,} views, peaking at {case['peak1']:,} in one minute. Dates are UTC.</p>
@@ -186,7 +188,9 @@ def build(root=ROOT):
         title='Christmas Day 2026 · Why only 120 opens?'
         (dest/'index.html').write_text(f"""<!doctype html><html lang="en-CA"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title} · Robot Watch</title><link rel="canonical" href="{origin}cases/{slug}/">
+<title>{title} · Robot Watch</title>
+<meta name="description" content="Why did a busy site show only 120 opens on Christmas Day? Compare browser pageviews with HTTP requests and see how a crawler can affect each count.">
+<link rel="canonical" href="{origin}cases/{slug}/">
 <link rel="icon" href="../../favicon.svg"><link rel="stylesheet" href="../../style.css"></head>
 <body><main class="study-page box paper">
 <a href="../../#christmas-crawl">Open the interactive study →</a>
