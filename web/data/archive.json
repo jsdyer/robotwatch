@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-26",
+  "updated": "2026-12-27",
   "cases": [
     {
       "name": "Data Drawer",
@@ -136,6 +136,575 @@
       "day": "2026-12-24",
       "family": "OAI-SearchBot",
       "views": 1039
+    },
+    {
+      "day": "2026-12-25",
+      "family": "Headless browser",
+      "views": 13
+    },
+    {
+      "day": "2026-12-25",
+      "family": "OAI-SearchBot",
+      "views": 1319,
+      "tools": [
+        {
+          "tool": "analogbench",
+          "name": "Analog Bench"
+        },
+        {
+          "tool": "anycastcompass",
+          "name": "Anycast Compass"
+        },
+        {
+          "tool": "bankrates",
+          "name": "BankRate Lab"
+        },
+        {
+          "tool": "basketmath",
+          "name": "Basket Math"
+        },
+        {
+          "tool": "bcplacenames",
+          "name": "BC Place Names Explorer"
+        },
+        {
+          "tool": "beachsheet",
+          "name": "Beach Sheet"
+        },
+        {
+          "tool": "bidwindow",
+          "name": "Bid Window"
+        },
+        {
+          "tool": "bikecounts",
+          "name": "Bike Counts"
+        },
+        {
+          "tool": "billclock",
+          "name": "Bill Clock"
+        },
+        {
+          "tool": "blockedorgone",
+          "name": "Blocked or Gone?"
+        },
+        {
+          "tool": "bookgraveyard",
+          "name": "Book Graveyard"
+        },
+        {
+          "tool": "borderpulse",
+          "name": "Border Pulse"
+        },
+        {
+          "tool": "breachledger",
+          "name": "Breach Ledger Canada"
+        },
+        {
+          "tool": "broadbandatlas",
+          "name": "Broadband Atlas"
+        },
+        {
+          "tool": "budgetmirror",
+          "name": "Budget Mirror"
+        },
+        {
+          "tool": "businessbench",
+          "name": "Business Bench"
+        },
+        {
+          "tool": "businesssurvival",
+          "name": "Business Survival"
+        },
+        {
+          "tool": "campcalendar",
+          "name": "Camp Calendar"
+        },
+        {
+          "tool": "benefitcalendar",
+          "name": "Canada Benefit Payment Dates"
+        },
+        {
+          "tool": "canadaboard",
+          "name": "Canada Board"
+        },
+        {
+          "tool": "parcelbench",
+          "name": "Canada Post Shipping Calculator & Parcel Tracker"
+        },
+        {
+          "tool": "canadaanalytics",
+          "name": "Canada.ca Pulse"
+        },
+        {
+          "tool": "priceatlas",
+          "name": "Canadian Grocery Price Comparison"
+        },
+        {
+          "tool": "outagescope",
+          "name": "Canadian Internet Outage Check"
+        },
+        {
+          "tool": "radarscope",
+          "name": "Canadian Internet Traffic & Outage History"
+        },
+        {
+          "tool": "salestax",
+          "name": "Canadian Sales Tax Calculator"
+        },
+        {
+          "tool": "cardchronicle",
+          "name": "Card Chronicle"
+        },
+        {
+          "tool": "carecompass",
+          "name": "Care Compass"
+        },
+        {
+          "tool": "carehomeatlas",
+          "name": "CareHomeAtlas"
+        },
+        {
+          "tool": "ccts-ledger",
+          "name": "CCTS Ledger"
+        },
+        {
+          "tool": "certtrail",
+          "name": "Certificate Trail"
+        },
+        {
+          "tool": "charityflows",
+          "name": "Charity Flows"
+        },
+        {
+          "tool": "charttimemachine",
+          "name": "Chart Time Machine"
+        },
+        {
+          "tool": "cinematrail",
+          "name": "Cinema Trail"
+        },
+        {
+          "tool": "cloud-ledger",
+          "name": "Cloud Ledger"
+        },
+        {
+          "tool": "collisionledger",
+          "name": "Collision Ledger"
+        },
+        {
+          "tool": "committeereceipt",
+          "name": "Committee Receipt"
+        },
+        {
+          "tool": "commonslens",
+          "name": "Commons Lens"
+        },
+        {
+          "tool": "consolechronicle",
+          "name": "Console Chronicle"
+        },
+        {
+          "tool": "consultationwatch",
+          "name": "Consultation Watch"
+        },
+        {
+          "tool": "contractpatterns",
+          "name": "Contract Patterns"
+        },
+        {
+          "tool": "cratershelf",
+          "name": "Crater Shelf"
+        },
+        {
+          "tool": "fxreceipt",
+          "name": "Currency Converter & Card Charge Comparison"
+        },
+        {
+          "tool": "datadrawer",
+          "name": "Data Drawer"
+        },
+        {
+          "tool": "depotfinder",
+          "name": "Depot Finder"
+        },
+        {
+          "tool": "dincompare",
+          "name": "DIN Compare"
+        },
+        {
+          "tool": "dispatchledger",
+          "name": "Dispatch Ledger"
+        },
+        {
+          "tool": "documenttrail",
+          "name": "Document Trail"
+        },
+        {
+          "tool": "domainalmanac",
+          "name": "Domain Market Almanac"
+        },
+        {
+          "tool": "drawledger",
+          "name": "Draw Ledger"
+        },
+        {
+          "tool": "drivecohort",
+          "name": "Drive Cohort"
+        },
+        {
+          "tool": "dutycheck",
+          "name": "Duty Check"
+        },
+        {
+          "tool": "eidesk",
+          "name": "EI Desk"
+        },
+        {
+          "tool": "enforcementledger",
+          "name": "Enforcement Ledger"
+        },
+        {
+          "tool": "ephemeraatlas",
+          "name": "Ephemera Atlas"
+        },
+        {
+          "tool": "expensereceipt",
+          "name": "Expense Receipt"
+        },
+        {
+          "tool": "exploitgraveyard",
+          "name": "Exploit Graveyard"
+        },
+        {
+          "tool": "exportneighbours",
+          "name": "Export Neighbours"
+        },
+        {
+          "tool": "ferryrecord",
+          "name": "Ferry Record"
+        },
+        {
+          "tool": "firefootprints",
+          "name": "Fire Footprints"
+        },
+        {
+          "tool": "translink",
+          "name": "Fleet Sheet"
+        },
+        {
+          "tool": "flybyfiles",
+          "name": "Flyby Files"
+        },
+        {
+          "tool": "foodaccessatlas",
+          "name": "Food Access Atlas"
+        },
+        {
+          "tool": "fuelwindow",
+          "name": "Fuel Window"
+        },
+        {
+          "tool": "gamblingregulatorwatch",
+          "name": "Gambling Regulator Watch"
+        },
+        {
+          "tool": "ghostlinks",
+          "name": "Ghost Links"
+        },
+        {
+          "tool": "granttrail",
+          "name": "Grant Trail"
+        },
+        {
+          "tool": "gridpulse",
+          "name": "Grid Pulse"
+        },
+        {
+          "tool": "halifaxnext",
+          "name": "Halifax Next"
+        },
+        {
+          "tool": "hansardlines",
+          "name": "Hansard Lines"
+        },
+        {
+          "tool": "harbournow",
+          "name": "Harbour Now"
+        },
+        {
+          "tool": "hotspotledger",
+          "name": "Hotspot Ledger"
+        },
+        {
+          "tool": "housing-pulse",
+          "name": "Housing Pulse"
+        },
+        {
+          "tool": "importtrail",
+          "name": "Import Trail"
+        },
+        {
+          "tool": "insolvencyatlas",
+          "name": "Insolvency Atlas"
+        },
+        {
+          "tool": "inspectiontrail",
+          "name": "Inspection Trail"
+        },
+        {
+          "tool": "ipsnapshot",
+          "name": "IP Snapshot"
+        },
+        {
+          "tool": "processinghistory",
+          "name": "IRCC Processing Time History"
+        },
+        {
+          "tool": "lakeprofiles",
+          "name": "Lake Profiles"
+        },
+        {
+          "tool": "lastrefill",
+          "name": "Last Refill"
+        },
+        {
+          "tool": "lmiatrail",
+          "name": "LMIA Trail"
+        },
+        {
+          "tool": "mainstreetcensus",
+          "name": "Main Street Census"
+        },
+        {
+          "tool": "malwarelineage",
+          "name": "Malware Lineage"
+        },
+        {
+          "tool": "maplelabel",
+          "name": "Maple Label"
+        },
+        {
+          "tool": "marketshadows",
+          "name": "Market Shadows"
+        },
+        {
+          "tool": "mealreceipt",
+          "name": "Meal Receipt"
+        },
+        {
+          "tool": "municipalballot",
+          "name": "Municipal Ballot"
+        },
+        {
+          "tool": "namewaves",
+          "name": "Name Waves"
+        },
+        {
+          "tool": "oldnews-oddities",
+          "name": "Old News Oddities"
+        },
+        {
+          "tool": "openseed",
+          "name": "Open Seed"
+        },
+        {
+          "tool": "orbitalcensus",
+          "name": "Orbital Census"
+        },
+        {
+          "tool": "pantryprices",
+          "name": "Pantry Prices"
+        },
+        {
+          "tool": "parkready",
+          "name": "Park Ready"
+        },
+        {
+          "tool": "parkingledger",
+          "name": "Parking Ledger"
+        },
+        {
+          "tool": "patchsignal",
+          "name": "Patch Signal"
+        },
+        {
+          "tool": "paygrid",
+          "name": "Pay Grid"
+        },
+        {
+          "tool": "pickupday",
+          "name": "Pickup Day"
+        },
+        {
+          "tool": "planetpapers",
+          "name": "Planet Papers"
+        },
+        {
+          "tool": "scorecard",
+          "name": "Policy Rate Scorecard"
+        },
+        {
+          "tool": "programshelf",
+          "name": "Program Shelf"
+        },
+        {
+          "tool": "publicservicepulse",
+          "name": "Public Service Pulse"
+        },
+        {
+          "tool": "puzzlepress",
+          "name": "Puzzle Press"
+        },
+        {
+          "tool": "rackexpiry",
+          "name": "Rack Expiry"
+        },
+        {
+          "tool": "radarscenes",
+          "name": "Radar Scenes"
+        },
+        {
+          "tool": "radonregions",
+          "name": "Radon Regions"
+        },
+        {
+          "tool": "recallradar",
+          "name": "Recall Radar"
+        },
+        {
+          "tool": "recipemath",
+          "name": "RecipeMath"
+        },
+        {
+          "tool": "registrationcheck",
+          "name": "Registration Check"
+        },
+        {
+          "tool": "releasereceipt",
+          "name": "Release Receipt"
+        },
+        {
+          "tool": "researchledger",
+          "name": "Research Ledger"
+        },
+        {
+          "tool": "respiratoryseasons",
+          "name": "Respiratory Seasons"
+        },
+        {
+          "tool": "riverpulse",
+          "name": "River Pulse"
+        },
+        {
+          "tool": "roadpulse",
+          "name": "Road Pulse"
+        },
+        {
+          "tool": "routearchaeologist",
+          "name": "Route Archaeologist"
+        },
+        {
+          "tool": "satpasses",
+          "name": "Satellite Pass"
+        },
+        {
+          "tool": "schoolorbus",
+          "name": "School or Bus?"
+        },
+        {
+          "tool": "schoolcompass",
+          "name": "SchoolCompass"
+        },
+        {
+          "tool": "sciencearcade",
+          "name": "Science Arcade"
+        },
+        {
+          "tool": "skygeometry",
+          "name": "Sky Geometry"
+        },
+        {
+          "tool": "snowcourses",
+          "name": "Snow Courses"
+        },
+        {
+          "tool": "soldfor",
+          "name": "Sold For"
+        },
+        {
+          "tool": "statusledger",
+          "name": "Status Ledger"
+        },
+        {
+          "tool": "strikewatch",
+          "name": "Strike Watch Canada"
+        },
+        {
+          "tool": "sunshineledger",
+          "name": "Sunshine Ledger"
+        },
+        {
+          "tool": "takedown-watcher",
+          "name": "Takedown Watcher"
+        },
+        {
+          "tool": "tariffbench",
+          "name": "Tariff Bench"
+        },
+        {
+          "tool": "terminalpulse",
+          "name": "Terminal Pulse"
+        },
+        {
+          "tool": "tradelicence",
+          "name": "TradeLicence"
+        },
+        {
+          "tool": "trademarktrail",
+          "name": "Trademark Trail"
+        },
+        {
+          "tool": "transitreceipt",
+          "name": "Transit Receipt"
+        },
+        {
+          "tool": "tuitiontrail",
+          "name": "Tuition Trail"
+        },
+        {
+          "tool": "vacancywindow",
+          "name": "Vacancy Window"
+        },
+        {
+          "tool": "wagewindow",
+          "name": "Wage Window"
+        },
+        {
+          "tool": "waitatlas",
+          "name": "Wait Atlas"
+        },
+        {
+          "tool": "waternotice",
+          "name": "Water Notice"
+        },
+        {
+          "tool": "weatherarchive",
+          "name": "Weather Archive"
+        },
+        {
+          "tool": "domain-biography",
+          "name": "Website History & Domain Check"
+        },
+        {
+          "tool": "yesterdaysgroceries",
+          "name": "Yesterday’s Groceries"
+        }
+      ]
+    },
+    {
+      "day": "2026-12-25",
+      "family": "Other crawler",
+      "views": 21
     }
   ],
   "health": [
@@ -144,6 +713,13 @@
       "samples": 46,
       "failures": 0,
       "slow": 0,
+      "medianMs": 250
+    },
+    {
+      "day": "2026-12-25",
+      "samples": 288,
+      "failures": 0,
+      "slow": 1,
       "medianMs": 250
     }
   ],
@@ -159,6 +735,17 @@
     {
       "day": "2026-12-24",
       "minutes": 1440
+    },
+    {
+      "day": "2026-12-25",
+      "minutes": 1440,
+      "comparison": {
+        "requests": 386053,
+        "named": 332834,
+        "sampled": true,
+        "views": 1371,
+        "opens": 85
+      }
     }
   ]
 }
