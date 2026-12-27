@@ -29,6 +29,30 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         # Pin the two historic dates so an expanding archive cannot move
         # this comparison off page one.
         launch=dict(data,cases=[r for r in data['cases'] if r['day']<='2026-12-24'])
+        # Start from the live-shaped public data before pinning the historical
+        # comparison. The first example and controls fit on a phone screen.
+        page.route('**/data/archive.json',lambda r:r.fulfill(json=launch),times=1)
+        page.goto(base+'/')
+        expect(page.locator('#spike-intro')).to_contain_text('355 pageviews in five minutes')
+        expect(page.locator('#spike-intro')).to_contain_text('24 Dec 2026 UTC')
+        expect(page.locator('#name')).to_have_text('Planet Papers')
+        expect(page.locator('.case-jump')).to_be_in_viewport(ratio=1)
+        page.click('.more-sections summary')
+        expect(page.locator('.more-sections a[href="#behaviour"]')).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.click('.more-sections summary')
+        page.click('.case-jump')
+        expect(page.locator('#name')).to_be_focused()
+        expect(page.locator('#lead')).to_contain_text('355 of 442')
+        assert page.url.endswith('#case=2026-12-24-planetpapers-1')
+        page.click('#http-jump')
+        expect(page.locator('#request-name')).to_be_in_viewport(ratio=1)
+        expect(page.locator('#request-summary')).to_be_in_viewport(ratio=1)
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.select_option('#request-name','ShapBot')
+        expect(page.locator('#request-status')).to_contain_text('ShapBot')
+        page.click('#request-clear')
+        expect(page.locator('#request-name')).to_have_value('all')
         page.route('**/data/archive.json',lambda r:r.fulfill(json=launch),times=1)
         page.goto(base+'/#case=2026-12-24-datadrawer-1')
         expect(page.locator('#name')).to_have_text('Data Drawer')
@@ -162,6 +186,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#software')).to_be_hidden()
         expect(page.locator('#crawlers')).to_be_hidden()
         expect(page.locator('#requests')).to_be_hidden()
+        expect(page.locator('#http-jump')).to_be_hidden()
+        expect(page.locator('.case-jump')).to_be_hidden()
+        expect(page.locator('#spike-intro')).to_contain_text('your own counts')
         expect(page.locator('#christmas-crawl')).to_be_hidden()
         # These sub-threshold peaks share an active minute, but end two minutes apart.
         custom={'name':'small.csv','mimeType':'text/csv','buffer':(

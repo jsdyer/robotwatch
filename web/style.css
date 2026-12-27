@@ -291,7 +291,26 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
 }
 
 /* Published daily labels have independent coverage from the burst replay. */
-.masthead .deck a{color:var(--sea);text-decoration:underline}
+.mastbar .more-sections{margin:0;padding:0;border:0}
+.mastbar .more-sections summary{color:var(--gold)}
+.mastbar nav:has(details[open]){flex:1 0 100%}
+.more-sections[open]{display:contents}
+.more-sections[open] summary{display:list-item}
+.more-sections>div{flex:1 0 100%;display:flex;gap:12px 22px;flex-wrap:wrap;padding-block:4px}
+.hero .deck b{color:var(--sea)}
+.hero-actions{display:flex;gap:8px 22px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.hero-actions a{font-size:16px;font-weight:720;line-height:1.35;text-decoration:underline}
+.masthead a.case-jump{display:inline-block;border-radius:7px;color:var(--navy);background:var(--gold);padding:11px 16px;text-decoration:none}
+.masthead a.case-jump:hover{background:#ffe3a3;text-decoration:none}
+@media(max-width:690px){
+ .hero-actions{gap:8px 14px}
+ .hero-actions a{font-size:14px}
+ .masthead a.case-jump{padding:11px 12px}
+ .hero .deck{max-width:36ch}
+ .hero h1{max-width:calc(100% - 115px)}
+ .hero .mascot{width:30%;max-width:112px;top:45px}
+}
+@media(max-width:360px){.hero h1{max-width:68%}}
 .masthead nav a[href="#crawlers"]{color:var(--gold)}
 #crawlers{scroll-margin-top:18px}
 #crawlers .crawl-panel{border-top:5px solid var(--green)}
@@ -379,7 +398,16 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
 #request-results>h3{margin-bottom:8px}
 #requests details{margin-block:15px}
 #request-peak{margin-top:12px}
-#request-key{margin-top:16px}
+#requests .intro{margin-top:6px}
+#request-key{margin-top:12px;font-size:14px}
+#request-summary b{font-size:clamp(22px,3vw,37px)}
+@media(max-width:700px){
+ #request-status{padding:9px 12px;font-size:14px}
+ #request-status strong{font-size:15px}
+ #request-filters:not([hidden])+#request-status{margin-block:12px}
+ #request-summary{padding:12px;gap:12px}
+ #request-summary span{line-height:1.28}
+}
 #request-key b{color:#994107}
 #requests .track .request-404{background:#bf500b;border-radius:0}
 #shapbot{margin:0 0 18px}
@@ -401,7 +429,6 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
 @media(max-width:900px){#request-signals{grid-template-columns:minmax(0,1fr);gap:18px}}
 
 /* Keep the two observation systems on separate scales. */
-.masthead a.case-jump{display:inline-block;color:var(--gold);font-size:15px;font-weight:700;line-height:1.4;margin-top:14px}
 .crawl-story,.comparison-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
 .crawl-story>div:first-child>p:first-child{font-size:clamp(18px,2vw,23px);letter-spacing:-.025em;line-height:1.35}
 .crawl-story>div:first-child>p:first-child b{color:var(--violet)}

@@ -31,12 +31,15 @@
 <a class="skip" href="#archive">Skip to the cases</a>
 <header class="masthead" id="top"><div class="wrap">
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
-<nav aria-label="Robot Watch"><a href="#archive">Case files</a><a href="#experiments">Experiments</a><a href="#behaviour">Behaviour</a><a href="#patterns">Patterns</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#crawlers">Everyday crawlers</a><a href="#requests">HTTP requests</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#lab">Try your data</a><a href="#method">Methods</a></nav></div>
+<nav aria-label="Robot Watch">
+<a href="#archive">Case files</a><a href="#lab">Try your data</a>
+<details class="more-sections"><summary>More sections</summary><div><a href="#experiments">Experiments</a><a href="#behaviour">Behaviour</a><a href="#patterns">Patterns</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#trends">Spike history</a><a href="#crawlers">Everyday crawlers</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#method">Methods</a></div></details>
+</nav></div>
 <div class="hero">
-<div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; Traffic archive</p>
-<h1>When robots attack<span>?</span></h1>
-<p class="deck">One web crawler can look like a crowd. <a href="#lab">Check your own traffic</a>, <a href="#trends">compare spikes over time</a> or follow the files that <a href="#requests">crawlers request</a> on quieter days.</p>
-<a class="case-jump" href="#christmas-crawl">Christmas case · Why only 120 opens? ↓</a></div>
+<div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; CoolCode traffic</p>
+<h1>Was that a bot<span>?</span></h1>
+<p class="deck" id="spike-intro">Explore a spike in pageviews and check the evidence for automation.</p>
+<div class="hero-actions"><a class="case-jump" href="#archive">Browse case files ↓</a><a id="http-jump" href="#requests">Explore HTTP requests ↓</a></div></div>
 <img src="./mast.svg" width="348" height="148" alt="" class="mascot">
 </div></div></header>
 <main id="main" class="wrap" data-no-coolcode-discovery>
@@ -489,11 +492,32 @@
 </div>
 </section>
 <section class="chapter" id="requests" aria-labelledby="requests-title">
-<p class="eyebrow">Everyday crawlers · HTTP requests</p>
-<div class="section-head"><h2 id="requests-title">What did the robots ask for?</h2>
-<a href="#crawlers">Compare browser reports ↑</a></div>
-<p class="intro">A crawler can ask for a page, a map and a data file. That makes <b>three requests</b>, even if it never runs the page’s code. Cloudflare can see all three. The browser counter might see none. <a href="#christmas-crawl">Read the Christmas case study</a>.</p>
+<p class="eyebrow">CoolCode · HTTP requests</p>
+<h2 id="requests-title">Explore crawler requests</h2>
+<p class="intro">Filter by name or date to see which tools crawlers requested. Each file counts separately.</p>
 <div class="box paper crawl-panel">
+<div id="request-filters" class="crawl-filters" hidden>
+<label>Crawler name or company<select id="request-name" aria-controls="request-status request-results request-summary crawler-runs request-verification"><option value="all">All published names</option></select></label>
+<label>UTC period<select id="request-day" aria-controls="request-status request-results request-summary crawler-runs request-signals"><option value="all">All published dates</option><option value="7">Latest 7 calendar days</option><option value="30">Latest 30 calendar days</option></select></label>
+<button id="request-clear">Reset</button>
+<button id="request-csv" disabled>CSV by name</button>
+</div>
+<div id="request-status" role="status" aria-atomic="true">Reading published HTTP requests…</div>
+<div class="crawl-summary" id="request-summary" hidden></div>
+<div id="request-results" hidden>
+<p id="request-key" class="quiet"><b>Orange</b> shows published 404 responses within the request total. A dash means no published count. Names need ten requests in one UTC day.</p>
+<div class="crawl-pair">
+<div><h3>Which names appeared?</h3><p class="quiet">Choose a name to explore its requests.</p>
+<div id="request-labels" class="crawl-list"></div></div>
+<div><h3>When did they show up?</h3><p class="quiet">Choose a day for its breakdown.</p>
+<div id="request-dates" class="crawl-list"></div></div></div>
+<h3>Which tools drew requests?</h3>
+<p class="quiet">Includes tool pages and their files. We show up to 30 tools per eligible crawler name each UTC day. Each needs ten requests under that name. User-triggered fetches have no tool list.</p>
+<div id="request-tools" class="crawl-list"></div>
+</div>
+<details><summary>Why are there more requests than pageviews?</summary>
+<p>A crawler can ask for a page, a map and a data file. Cloudflare sees three requests. If the crawler never runs the page’s code, the browser counter sees none. <a href="#crawlers">Compare browser reports</a> or <a href="#christmas-crawl">read the Christmas case study</a>.</p>
+</details>
 <details id="shapbot"><summary>What is ShapBot? Why so many requests?</summary>
 <p><a href="#field-guide">Look up bot names in the field guide</a></p>
 <p><a href="https://parallel.ai/parallel-web-systems-bots" rel="noreferrer">Parallel describes ShapBot</a> as the crawler that builds and refreshes its search index. One run can follow thousands of links. Each dead end still counts as a request, even when nobody opened a working tool.</p>
@@ -505,14 +529,6 @@
 <p><a href="#downloads">Compare our checks with a crawler by request count and data transferred</a></p>
 <button id="show-checks" hidden>Explore CoolCode checks</button>
 </details>
-<div id="request-filters" class="crawl-filters" hidden>
-<label>Company or declared name<select id="request-name" aria-controls="request-status request-results request-summary crawler-runs request-verification"><option value="all">All published names</option></select></label>
-<label>UTC period<select id="request-day" aria-controls="request-status request-results request-summary crawler-runs request-signals"><option value="all">All published dates</option><option value="7">Latest 7 calendar days</option><option value="30">Latest 30 calendar days</option></select></label>
-<button id="request-clear">Reset</button>
-<button id="request-csv" disabled>CSV by name</button>
-</div>
-<div id="request-status" role="status" aria-atomic="true">Reading published HTTP requests…</div>
-<div class="crawl-summary" id="request-summary" hidden></div>
 <section id="crawler-runs" aria-labelledby="runs-title">
 <p class="eyebrow">Crawler runs · automatic observations</p>
 <div class="pattern-head"><h3 id="runs-title">Did a crawler work its way down a list?</h3>
@@ -554,17 +570,6 @@
 <p class="quiet"><a href="https://developers.cloudflare.com/waf/analytics/security-events/" rel="noreferrer">Cloudflare’s event log</a> can record several events for one request. A match needn’t mean a block or an attack. Reading the log changes no rules.</p>
 <div id="firewall-data"></div>
 </div>
-</div>
-<div id="request-results" hidden>
-<p id="request-key" class="quiet">In the name and date lists below, <b>orange</b> marks published 404s within each request bar. Some 404 counts stay private.</p>
-<div class="crawl-pair">
-<div><h3>Which names appeared?</h3><p class="quiet">Choose a name to explore its requests.</p>
-<div id="request-labels" class="crawl-list"></div></div>
-<div><h3>When did they show up?</h3><p class="quiet">Choose a day for its breakdown.</p>
-<div id="request-dates" class="crawl-list"></div></div></div>
-<h3>Which tools drew requests?</h3>
-<p class="quiet">Includes tool pages and their files. We show up to 30 tools per eligible crawler name each UTC day. Each needs ten requests under that name. User-triggered fetches have no tool list.</p>
-<div id="request-tools" class="crawl-list"></div>
 </div>
 <details><summary>How can a large file get a request without a download?</summary>
 <p>A crawler can ask for just the file’s size or modification date with a <code>HEAD</code> request. The reply carries no file contents. A <code>GET</code> can also return only part of a file or an error. We count each request, including checks for <a href="https://github.com/jsdyer/jsdyer.github.io/blob/main/services/cloudflare-edge/generate_inventory.py" rel="noreferrer">selected large datasets and their smaller copies</a>.</p>

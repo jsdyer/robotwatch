@@ -1,4 +1,4 @@
-# Robot Watch · When Robots Attack?
+# Robot Watch · Was that a bot?
 
 By Jeffrey Dyer
 
@@ -58,6 +58,8 @@ The airport comparison uses a fixed, dated directory and its smaller sitemap. Ea
 Five comparisons use [public study cards](https://coolcode.ca/crawl-study/). Look for different discovery routes, list order, weekly editions versus stable cards, HTML versus JSON, and requests to allowed versus excluded paths. Order means how often the first recorded minutes of two different cards agree with that list. Ties are excluded. A score needs at least ten different cards and ten comparable pairs. These observations cannot tell us exactly how a link was discovered or whether the crawler had the current rules. Coverage can be partial or sampled. No public figure means unavailable or withheld. A measured zero means the sample showed none.
 
 ## Reading the time capsule
+
+**Inspect this spike** opens a published case with tool screening, preferring the most recent UTC date. If none have screening, it uses the latest available burst. The example shows the peak pageview count from that case. Select **Explore HTTP requests** to compare file requests by declared crawler name or date. Names can be copied and a single page load can request multiple files.
 
 [Case files](https://coolcode.ca/robotwatch/#archive) combines automatically detected tool bursts with manually written sitewide studies. Search for a tool, date or study keyword such as ShapBot. The Christmas entry has a [permanent page](https://coolcode.ca/robotwatch/cases/2026-12-25-christmas-crawl/) and the original interactive link. Studies have no single-tool peak, so sorting by a burst measurement lists studies last. The burst detector, downloads, coverage record, tool comparisons and trend counts still include only measured bursts. A local CSV opens a separate set of replays.
 

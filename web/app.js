@@ -367,6 +367,41 @@ async function copyCase(){
   }catch{if(r===current)feedback.textContent=canonical(r);}
 }
 for(const button of document.querySelectorAll('#copy, [data-study-copy]'))button.onclick=copyCase;
+// Prefer a recent case with direct screening so the visitor can test the
+// headline against the recorded evidence. Never use a local import here.
+function featureCase(){
+  const jump=document.querySelector('.case-jump');
+  jump.hidden=local;
+  show('http-jump',!local);
+  if(local){
+    text('spike-intro','You’re looking at your own counts. They stay in this browser.');
+    return;
+  }
+  const featured=robotCasebook.directory(cases,[],'','direct','day')[0] ||
+    robotCasebook.directory(cases,[],'','bursts','day')[0];
+  if(!featured){
+    text('spike-intro','Explore case files and check the evidence for automation.');
+    return;
+  }
+  if(!current&&!location.hash)current=featured;
+  const span=featured.duration<5?'under five minutes':'five minutes';
+  $('spike-intro').replaceChildren(featured.name+' logged ',el('b',n(featured.peak)+' pageviews in '+span),
+    ' on '+pretty(featured.day)+' UTC.');
+  jump.href=idLink(featured);
+  jump.textContent='Inspect this spike ↓';
+  jump.onclick=event=>{
+    if(local||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.button)return;
+    event.preventDefault();
+    clear();
+    current=featured;
+    other=null;
+    warn('');
+    setHash(idLink(featured));
+    rebuild();
+    $('story').scrollIntoView({block:'start'});
+    $('name').focus({preventScroll:true});
+  };
+}
 function useData(list,label='',focus=''){
   local=Boolean(label);cases=list;
   // Leave the study readable in the static document if loading the archive fails.
@@ -380,7 +415,7 @@ function useData(list,label='',focus=''){
   show('crawlers',!local&&Boolean(archive));
   show('experiments',!local);show('behaviour',!local);show('requests',!local);show('downloads',!local);show('field-guide',!local);
   for(const feedback of document.querySelectorAll('[data-study-feedback]'))feedback.textContent='';
-  document.querySelector('.case-jump').hidden=local;
+  featureCase();
   text('archive-status',local?label:n(cases.length)+(cases.length===1?' tool burst':' tool bursts')+' · '+
     n(studies.length)+(studies.length===1?' sitewide study':' sitewide studies')+' · Dates in UTC');
   show('load-error',false);
@@ -1093,12 +1128,11 @@ function requestActivity(data){
     }
     const summary=$('request-summary');
     summary.replaceChildren();
-    for(const [value,unit] of [[view.total,'Requests under published names'],[view.active,'Days with a count'],
-      [view.missing,'Published 404 responses'],[view.large,'Published requests for watched files']]){
+    for(const [value,unit] of [[view.total,'Named requests'],[view.active,'Days with counts'],
+      [view.missing,'404 responses'],[view.large,'Watched file requests']]){
       const cell=el('div');
       cell.append(el('b',n(value)),el('span',unit));summary.append(cell);
     }
-    status.append(el('p','Each name needs ten requests in a UTC day. A dash means no published count. Watched files include smaller copies of large datasets.'));
     const peak=view.peak;
     if(peak){
       show('request-peak',when.value!==peak.day||who.value!==peak.family);
