@@ -190,7 +190,7 @@ class RobotTests(unittest.TestCase):
             landing=(output/'index.html').read_text()
             self.assertNotIn('data-no-coolcode-layout',landing)
             self.assertEqual(landing.count('/assets/tool-metrics.js'),1)
-            self.assertIn('Compare web crawler traffic',landing)
+            self.assertIn('<title>Compare web crawler traffic · Robot Watch · CoolCode</title>',landing)
             for path in output.glob('cases/*/index.html'):
                 article=path.read_text()
                 self.assertEqual(article.count('<meta name="description"'),1)
