@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-27",
+  "updated": "2026-12-28",
   "cases": [
     {
       "name": "Data Drawer",
@@ -129,6 +129,45 @@
       "id": "2026-12-22-planetpapers-1",
       "kind": "unknown",
       "health": null
+    },
+    {
+      "id": "2026-12-26-planetpapers-1",
+      "tool": "planetpapers",
+      "name": "Planet Papers",
+      "day": "2026-12-26",
+      "duration": 9,
+      "views": 784,
+      "peak": 569,
+      "peak1": 125,
+      "checked": 784,
+      "flags": 784,
+      "kind": "direct",
+      "reach": null,
+      "peakReach": "200–224",
+      "across": 828,
+      "bins": {
+        "0": 569,
+        "1": 103,
+        "-1": 112
+      },
+      "all": null,
+      "matched": null,
+      "health": {
+        "samples": 1,
+        "failures": 0,
+        "slow": 0,
+        "medianMs": 200
+      },
+      "agents": [
+        {
+          "family": "OAI-SearchBot",
+          "views": 784,
+          "network": {
+            "match": 784,
+            "outside": 0
+          }
+        }
+      ]
     }
   ],
   "bots": [
@@ -705,6 +744,11 @@
       "day": "2026-12-25",
       "family": "Other crawler",
       "views": 21
+    },
+    {
+      "day": "2026-12-26",
+      "family": "OAI-SearchBot",
+      "views": 1851
     }
   ],
   "health": [
@@ -720,6 +764,13 @@
       "samples": 288,
       "failures": 0,
       "slow": 1,
+      "medianMs": 250
+    },
+    {
+      "day": "2026-12-26",
+      "samples": 288,
+      "failures": 0,
+      "slow": 0,
       "medianMs": 250
     }
   ],
@@ -745,6 +796,17 @@
         "sampled": true,
         "views": 1371,
         "opens": 85
+      }
+    },
+    {
+      "day": "2026-12-26",
+      "minutes": 1440,
+      "comparison": {
+        "requests": 230058,
+        "named": 176438,
+        "sampled": true,
+        "views": 2098,
+        "opens": 197
       }
     }
   ]
