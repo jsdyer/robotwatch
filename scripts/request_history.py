@@ -286,8 +286,15 @@ def catalogue_names(required, saved):
             tool = read(f'https://coolcode.ca/api/v1/tools/{slug}.json')
             require(tool['id'] == slug and tool['access'] == 'browser')
             host = re.fullmatch(r'https://coolcode[.]ca/([a-z0-9-]+)/' + re.escape(slug) + '/', tool['url'])
-            require(host and host[1] in active and host[1] not in EXCLUDED_TOOLS)
-            require(tool['source'] == active[host[1]]['source'].rstrip('/') + '/tree/main/merged/' + slug)
+            require(host and host[1] not in EXCLUDED_TOOLS)
+            # Community Directory is an editorial section of the main site.
+            # Mirror the catalogue's single allowed section/alias pair.
+            if (host[1], slug) == ('directory', 'doctorcompass'):
+                source = 'https://github.com/jsdyer/jsdyer.github.io'
+            else:
+                require(host[1] in active)
+                source = active[host[1]]['source'].rstrip('/')
+            require(tool['source'] == source + '/tree/main/merged/' + slug)
         title = tool['title']
         require(isinstance(title, str) and 0 < len(title) <= 200 and title.isprintable())
         names[slug] = title

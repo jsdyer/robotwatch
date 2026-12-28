@@ -204,6 +204,17 @@ class TestMergedToolNames(unittest.TestCase):
             self.assertEqual(catalogue_names({'old-tool', 'robotwatch'}, labels), {})
             self.assertEqual(fetch.call_count, 2)
 
+    def test_directory_section_requires_exact_tool_and_site_source(self):
+        record = dict(id='doctorcompass', title='Doctor Compass', access='browser',
+                      url='https://coolcode.ca/directory/doctorcompass/',
+                      source='https://github.com/jsdyer/jsdyer.github.io/tree/main/merged/doctorcompass')
+        with patch('request_history.read', side_effect=[self.public, record]):
+            self.assertEqual(catalogue_names({'doctorcompass'}, {}), {'doctorcompass': 'Doctor Compass'})
+        other = {k: v.replace('doctorcompass', 'another') for k, v in record.items()}
+        for bad in (other, dict(record, source=record['source'].replace('jsdyer.github.io', 'directory'))):
+            with patch('request_history.read', side_effect=[self.public, bad]), self.assertRaises(ValueError):
+                catalogue_names({bad['id']}, {})
+
     def test_reject_unverified_aliases(self):
         for change in [dict(id='another'), dict(access='install'), dict(title=''),
                        dict(title='Hidden\ncharacters'), dict(url='https://other.example/host/old-tool/'),
