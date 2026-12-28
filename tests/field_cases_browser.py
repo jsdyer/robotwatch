@@ -16,7 +16,24 @@ def check_field_cases(page, base, cases):
                 return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1
             }""")
         bars = frame.locator('.fc-chart button')
-        if slug.endswith(('-seranking-errors', '-mj12bot', '-ahrefsbot', '-keenable-redirects')):
+        controls = {'airport-gap': 'Lake Profiles', 'ix-ledger': 'All site requests',
+                    'sitemap-clock': 'AhrefsBot', 'browser-tasks': 'Data transfer'}
+        if slug[11:] in controls:
+            chart = frame.locator('figure.watch-chart')
+            expect(chart).to_be_visible()
+            switch = chart.get_by_role('button', name=controls[slug[11:]], exact=True)
+            switch.press('Enter')
+            expect(switch).to_have_attribute('aria-pressed', 'true')
+            if slug.endswith('-browser-tasks'):
+                chart.get_by_role('button', name='Time of day', exact=True).click()
+            if slug.endswith(('-sitemap-clock', '-browser-tasks')):
+                label = 'Sitemap pass' if slug.endswith('-sitemap-clock') else 'Browser task window'
+                slider = chart.get_by_role('slider', name=label)
+                slider.press('Home')
+                expect(slider).to_have_value(slider.get_attribute('min'))
+                slider.press('End')
+                expect(slider).to_have_value(slider.get_attribute('max'))
+        elif slug.endswith(('-seranking-errors', '-mj12bot', '-ahrefsbot', '-keenable-redirects')):
             chart = frame.locator('figure.study-chart')
             expect(chart).to_be_visible()
             buttons = chart.locator('.sc-choices button')

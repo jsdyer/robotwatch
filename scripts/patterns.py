@@ -4,10 +4,11 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import re
 
 from behaviour import DIRECTORIES
 from refresh import ROOT, day, integer, keys, require
-from request_history import START, read
+from request_history import JOBS, MAX_BYTES, START, read
 from studies import FAMILIES
 
 FEED = 'https://coolcode-edge-history.jeffdyer.workers.dev/public/patterns'
@@ -18,7 +19,11 @@ SITE_FAMILIES = FAMILIES | {'meta-webindexer', 'SERankingBacklinksBot', 'Baidusp
 SEQUENCE_RULES = ('backoff', 'batches', 'cutoff', 'redirect')
 SEQUENCE_FAMILIES = SITE_FAMILIES | {'MJ12bot', 'AhrefsBot'}
 SEQUENCE_START = '2026-12-27'
-RULES = ('boundary', 'sitemap', 'rhythm', 'split') + SITE_RULES + SEQUENCE_RULES
+WATCH = ('airport-gap', 'ix-ledger', 'sitemap-clock', 'browser-tasks')
+WATCH_RULES = ('outside', 'focus', 'clock', 'self')
+WATCH_START = '2026-12-28'
+WATCH_FAMILIES = SEQUENCE_FAMILIES | {'SeltzSitemapFetcher'}
+RULES = ('boundary', 'sitemap', 'rhythm', 'split') + SITE_RULES + SEQUENCE_RULES + WATCH_RULES
 STUDIES = {
     'seranking-errors': 'gaps',
     'mj12bot': 'bursts',
@@ -44,6 +49,10 @@ DIGESTS = {
     '2026-12-26-mj12bot': '4eb7c2983294c5d98042a83d29d1a5fe4902eeae44fb0b9201ad96ed76dd585a',
     '2026-12-26-ahrefsbot': '07d1de0e25b9128e04289562d0664f1b150907bc193b0bf7707cda8e22a94007',
     '2026-12-26-keenable-redirects': '11ed66391e32c028c99e04917768a972e22118baeab321aff0b8ebfaac208faf',
+    '2026-12-28-airport-gap': '0cc8a613aa7cc299f02eea2b584195f0d04cf9b768d7b591426f0c6b3547afcc',
+    '2026-12-27-ix-ledger': '061631071a6a4652351450c1a412fce9e2ce93afb68f5b3a29b0d79df4f567b9',
+    '2026-12-28-sitemap-clock': '5ec9a9a9a240abc3c04802dd32680c3924bf0f14d5477cf5bd3469eec6ad7d66',
+    '2026-12-27-browser-tasks': '0f64979ac326c4f3203ff32f29c69ee4376d6ed39591c0e5578cba4daad849a1',
 }
 
 
@@ -66,12 +75,35 @@ def check_day(row, latest):
         keys(hit, 'kind family other tool volume metric')
         kind, tool, family, other = hit['kind'], hit['tool'], hit['family'], hit['other']
         require(kind in RULES and (isinstance(tool, str) or tool is None))
-        if kind in SEQUENCE_RULES:
+        volume, metric = hit['volume'], hit['metric']
+        if kind in WATCH_RULES:
+            require(row['day'] >= WATCH_START and other is None)
+            if kind == 'outside':
+                name(family, WATCH_FAMILIES)
+                require(tool in DIRECTORIES)
+                available = DIRECTORIES[tool][1]
+                integer(volume, 100, available)
+                band(metric)
+                require(metric == volume * 10 // available * 10)
+            elif kind == 'focus':
+                name(family)
+                require(tool and re.fullmatch('[a-z0-9][a-z0-9-]{0,79}', tool))
+                integer(volume, 1000)
+                band(metric, 80)
+            elif kind == 'clock':
+                name(family, WATCH_FAMILIES)
+                require(tool is None)
+                integer(volume, 3)
+                integer(metric, 5, 720)
+            else:
+                require(family == 'CoolCode checks' and tool is None)
+                integer(volume, 10000)
+                band(metric, 40)
+        elif kind in SEQUENCE_RULES:
             require(row['day'] >= SEQUENCE_START and tool is None and other is None)
             name(family, SEQUENCE_FAMILIES)
         else:
             name(family, SITE_FAMILIES if kind in SITE_RULES else FAMILIES)
-        volume, metric = hit['volume'], hit['metric']
         if kind == 'backoff':
             integer(volume, 20)
             integer(metric, 900, 21600)
@@ -103,7 +135,7 @@ def check_day(row, latest):
             require(family != other and tool in SPLIT_TOOLS)
             integer(volume, 100)
             band(metric, 30)
-        else:
+        elif kind not in WATCH_RULES:
             require(other is None)
             if kind == 'rhythm':
                 require(tool is None)
@@ -248,6 +280,95 @@ def check_study(case, key):
         require(previous_end == minutes)
 
 
+def visible(value, limit=10**12):
+    if value is not None:
+        integer(value, 0, limit)
+        require(value == 0 or value >= 10)
+
+
+def check_watch(case, key):
+    """Check the structure as well as the exact digest before generating HTML."""
+    if key in ('airport-gap', 'sitemap-clock'):
+        stop = datetime.strptime(case['until'], '%Y-%m-%dT%H:%M:00Z')
+        require(stop.date() == day(case['day']))
+    if key == 'airport-gap':
+        keys(case, 'id day until rows')
+        expected = {(stamp, family, tool)
+                    for stamp, family in [(START, 'MirendilBot'), ('2026-12-27', 'SERankingBacklinksBot'),
+                                          (case['day'], 'SERankingBacklinksBot')]
+                    for tool in DIRECTORIES}
+        require(isinstance(case['rows'], list))
+        for row in case['rows']:
+            keys(row, 'day family tool listed unlisted')
+            k = row['day'], row['family'], row['tool']
+            require(k in expected)
+            expected.remove(k)
+            for col, size in zip(('listed', 'unlisted'), DIRECTORIES[row['tool']]):
+                visible(row[col], size)
+            if row['tool'] == 'flightweather' and row['day'] != '2026-12-27':
+                require(row['listed'] == 0)
+                integer(row['unlisted'], 100)
+        require(not expected)
+    elif key == 'sitemap-clock':
+        keys(case, 'id day until passes')
+        finishes = {'SeltzSitemapFetcher': 'importtrail', 'AhrefsBot': 'openseed'}
+        require(isinstance(case['passes'], list))
+        last = {}
+        for row in case['passes']:
+            keys(row, 'family day start duration seen finish tied')
+            family = row['family']
+            name(family, finishes)
+            require(row['finish'] == finishes[family] and type(row['tied']) is bool)
+            require(row['day'] in ('2026-12-27', case['day']))
+            integer(row['start'], 0, 86399)
+            integer(row['duration'], 0, 86399)
+            integer(row['seen'], 20, 50000)
+            start = datetime.fromisoformat(row['day']) + timedelta(seconds=row['start'])
+            end = start + timedelta(seconds=row['duration'])
+            require(end < stop and (family not in last or start - last[family] > timedelta(seconds=120)))
+            last[family] = end
+        require(set(last) == set(finishes))
+    else:
+        focus = key == 'ix-ledger'
+        keys(case, 'id day days' + (' tool family' if focus else ' windows'))
+        if focus:
+            require(case['tool'] == 'ix-ledger' and case['family'] == 'GPTBot')
+        else:
+            require(isinstance(case['windows'], list) and case['windows'])
+            stop = -2
+            for item in case['windows']:
+                keys(item, 'start end requests')
+                integer(item['start'], stop + 2, 1439)
+                integer(item['end'], item['start'] + 1, 1440)
+                integer(item['requests'], 10)
+                stop = item['end']
+        require(isinstance(case['days'], list) and len(case['days']) == 2)
+        for row, stamp in zip(case['days'], ('2026-12-26', case['day'])):
+            keys(row, 'day site ' + ('toolTotal familyTotal paired opens' if focus else 'jobs'))
+            require(row['day'] == stamp)
+            integer(row['site'], 10)
+            if focus:
+                for field in ('toolTotal', 'familyTotal'):
+                    integer(row[field], 10, row['site'])
+                visible(row['paired'], min(row['toolTotal'], row['familyTotal']))
+                visible(row['opens'])
+                if stamp == case['day']:
+                    integer(row['paired'], 1000)
+                    require(100 * row['paired'] >= 80 * row['familyTotal'])
+            else:
+                require(isinstance(row['jobs'], list))
+                pending = set(JOBS)
+                requests = 0
+                for item in row['jobs']:
+                    keys(item, 'job requests bytes')
+                    require(item['job'] in pending)
+                    pending.remove(item['job'])
+                    integer(item['requests'], 10)
+                    integer(item['bytes'], 0, MAX_BYTES)
+                    requests += item['requests']
+                require(not pending and requests <= row['site'])
+
+
 def check_case(case, latest):
     require(isinstance(case, dict))
     slug = case.get('id')
@@ -256,7 +377,9 @@ def check_case(case, latest):
     require(case.get('day') == slug[:10] and day(case['day']) <= latest)
     raw = json.dumps(case, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
     require(hashlib.sha256(raw.encode()).hexdigest() == DIGESTS[slug])
-    if slug[11:] in STUDIES:
+    if slug[11:] in WATCH:
+        check_watch(case, slug[11:])
+    elif slug[11:] in STUDIES:
         check_study(case, slug[11:])
     elif slug[11:] in COMPARISONS:
         check_comparison(case, slug[11:])

@@ -1,0 +1,207 @@
+/* Both the private dashboard and public case files set the column width. */
+figure.watch-chart {
+  --wc-ink: #141e36;
+  --wc-panel: #223452;
+  --wc-muted: #cfdbef;
+  --wc-mint: #79eada;
+  --wc-gold: #ffce79;
+  --wc-line: #526b8e;
+  min-width: 0;
+  container-type: inline-size;
+  margin: 0;
+  padding: clamp(12px, 3%, 24px);
+  border-radius: 13px;
+  background: var(--wc-ink);
+  color: white;
+  font: 15px/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+figure.watch-chart figcaption {
+  font-size: clamp(18px, 3.7cqi, 24px);
+  line-height: 1.2;
+  font-weight: 760;
+  letter-spacing: -.024em;
+  color: white;
+}
+figure.watch-chart p { margin: 8px 0 0; max-width: none; font-size: 14px; color: var(--wc-muted) }
+figure.watch-chart p.wc-source { font-size: 13px; border-top: 1px solid var(--wc-line); padding-top: 10px; margin-top: 15px }
+.watch-chart .wc-modes { display: flex; gap: 7px; margin: 14px 0; flex-wrap: wrap }
+figure.watch-chart button[type=button] {
+  min-width: 0;
+  min-height: 44px;
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid #94a9c8;
+  color: white;
+  background: var(--wc-panel);
+  cursor: pointer;
+  font: 670 14px/1.3 system-ui, sans-serif;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+figure.watch-chart button[type=button]:hover { background: #305074 }
+figure.watch-chart button[type=button][aria-pressed=true] {
+  background: var(--wc-gold);
+  border-color: var(--wc-gold);
+  color: var(--wc-ink);
+}
+figure.watch-chart button[type=button][aria-pressed=true]:hover { background: #ffe4a9 }
+figure.watch-chart :focus-visible { outline: 3px solid white; outline-offset: 2px }
+.watch-chart .wc-pair {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  font-size: 14px;
+}
+.watch-chart .wc-pair b { font-weight: 720 }
+.watch-chart .wc-track {
+  height: 14px;
+  margin: 5px 0;
+  background: #435878;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.watch-chart .wc-track i { display: block; height: 100%; background: var(--wc-mint) }
+.watch-chart .wc-track i.wc-gold { background: var(--wc-gold) }
+.watch-chart .wc-result {
+  background: var(--wc-panel);
+  padding: clamp(10px, 2.1cqi, 16px);
+  margin-top: 14px;
+  font-size: 14px;
+  border-radius: 9px;
+}
+.watch-chart .wc-result p { color: white; margin-top: 5px }
+.watch-chart .wc-label { color: var(--wc-muted); display: block; font-size: 14px }
+.watch-chart .wc-label + .wc-modes { margin-top: 6px }
+.watch-chart .wc-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.watch-chart .wc-card { padding: 12px; background: var(--wc-ink); border-radius: 6px }
+.watch-chart .wc-name { display: block; color: var(--wc-mint); font-size: 16px }
+.watch-chart .wc-period, .watch-chart .wc-count { color: var(--wc-muted); font-size: 13px }
+.watch-chart .wc-measure { margin-top: 13px }
+.watch-chart .wc-measure b { font-weight: 760; font-size: 16px }
+.watch-chart .wc-hidden-value {
+  height: 14px;
+  margin: 5px 0;
+  background: repeating-linear-gradient(-45deg, #435878 0 4px, #8498ba 4px 6px);
+  border-radius: 3px;
+}
+.watch-chart .wc-big {
+  display: block;
+  margin-top: 8px;
+  color: white;
+  font: 760 clamp(24px, 5cqi, 35px)/1.15 system-ui, sans-serif;
+}
+.watch-chart .wc-foot {
+  margin-top: 14px;
+  padding-top: 9px;
+  border-top: 1px solid var(--wc-line);
+  color: var(--wc-gold);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  justify-content: space-between;
+}
+.watch-chart .wc-clock {
+  display: grid;
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  gap: 16px;
+  align-items: center;
+}
+.watch-chart .wc-face {
+  width: 100%;
+  max-width: 340px;
+  justify-self: center;
+  display: block;
+  height: auto;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.watch-chart .wc-face text { font: 600 15px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; fill: #e8efff }
+.watch-chart .wc-face text.wc-time { font: bold 19px ui-monospace, monospace; fill: var(--wc-gold) }
+.watch-chart .wc-dot { fill: var(--wc-mint); stroke: var(--wc-ink); stroke-width: 1.8 }
+.watch-chart .wc-current { fill: var(--wc-gold); stroke: #fff; stroke-width: 3 }
+.watch-chart .wc-detail .wc-result { margin: 0 }
+.watch-chart .wc-detail .wc-period { margin-bottom: 9px; color: white }
+.watch-chart .wc-detail .wc-pair { border-top: 1px solid var(--wc-line); padding: 5px 0 }
+.watch-chart .wc-detail .wc-pair b { color: var(--wc-gold) }
+.watch-chart .wc-detail .wc-result p { color: var(--wc-muted) }
+figure.watch-chart input[type=range] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  margin: 5px 0 0;
+  padding: 0;
+  accent-color: var(--wc-gold);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.watch-chart .wc-job {
+  display: grid;
+  grid-template-columns: minmax(0, 23%) minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 12px;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--wc-line);
+}
+.watch-chart .wc-job b { grid-row: 1 / 3; font-size: 14px }
+.watch-chart .wc-line {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr) 6.5em;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.watch-chart .wc-line span:last-child { text-align: right }
+.watch-chart .wc-line .wc-track { height: 11px; margin: 0 }
+.watch-chart[data-watch=self] .wc-result .wc-pair { margin-top: 9px }
+.watch-chart[data-watch=self] .wc-result p { color: var(--wc-muted); margin-top: 2px }
+@container (max-width: 530px) {
+  .watch-chart .wc-clock { grid-template-columns: minmax(0, 1fr); gap: 6px }
+  .watch-chart .wc-job { grid-template-columns: minmax(0, 1fr) }
+  .watch-chart .wc-job b { grid-row: auto }
+}
+@container (max-width: 465px) {
+  .watch-chart .wc-grid { grid-template-columns: minmax(0, 1fr) }
+  .watch-chart .wc-card { padding: 10px }
+}
+@media print {
+  figure.watch-chart { print-color-adjust: exact; break-inside: avoid }
+  figure.watch-chart input[type=range] { display: none }
+}
+.watch-chart .wc-hours {
+  height: clamp(115px, 21cqi, 145px);
+  position: relative;
+  margin-top: 10px;
+  background:
+    repeating-linear-gradient(90deg, #49678e 0 1px, transparent 1px 25%),
+    repeating-linear-gradient(0deg, #405a7e 0 1px, transparent 1px 25%),
+    #253753;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.watch-chart .wc-hours i {
+  position: absolute;
+  bottom: 0;
+  min-height: 2px;
+  min-width: 2px;
+  background: var(--wc-mint);
+}
+.watch-chart .wc-hours .wc-selected {
+  background: var(--wc-gold);
+  outline: 1px solid white;
+  z-index: 1;
+}
+.watch-chart .wc-ticks { display: flex; justify-content: space-between; font: 13px/1.8 ui-monospace, monospace }
+.watch-chart[data-watch=self] .wc-hours ~ .wc-result { margin-top: 4px }

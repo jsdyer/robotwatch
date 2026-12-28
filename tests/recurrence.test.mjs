@@ -61,3 +61,27 @@ test('sequence rules explain units and exclude dates before automatic monitoring
   }
   assert.match(explain(signal('redirect',99,100))[1],/100% with/);
 });
+test('outside, focus, clock and self use separate units and a December 28 start',()=>{
+  const hit=(kind,family,tool,volume,metric)=>({kind,family,tool,volume,metric,other:null});
+  const examples=[
+    [hit('outside','MirendilBot','lakeprofiles',100,50),/100 of 192 records/,
+      [{metric:40},{volume:99},{volume:193},{tool:'planetpapers'},{family:'Unreviewed'}]],
+    [hit('focus','GPTBot','new-id',1300,90),/1,300 requests to this tool/,
+      [{volume:999},{tool:null},{tool:'../foo'},{tool:'a'.repeat(81)},{metric:85},{family:'SeltzSitemapFetcher'}]],
+    [hit('clock','SeltzSitemapFetcher',null,3,180),/3 consecutive passes/,
+      [{volume:2},{metric:4},{metric:721},{tool:'lakeprofiles'},{family:'CoolCode checks'}]],
+    [hit('self','CoolCode checks',null,10000,40),/40% to under 50%/,
+      [{volume:9999},{metric:39},{metric:110},{metric:45},{family:'GPTBot'},{tool:'ix-ledger'}]]
+  ];
+  const series=(item,date='2026-12-28')=>index({...packet,days:[day('2026-12-27'),day(date,[item])]},now);
+  for(const [item,label,invalid] of examples){
+    assert.match(explain(item)[1],label);
+    const days=calendar(series(item),'2026-12-28',item.kind,item.family);
+    assert.equal(days[0].early,true);
+    assert.deepEqual(days[1].matches,[item]);
+    assert.throws(()=>index({...packet,days:[day('2026-12-27',[item])]},now));
+    for(const change of [...invalid,{other:'GPTBot'},{metric:2.5}])
+      assert.throws(()=>series({...item,...change}));
+  }
+  assert.match(explain(examples[1][0])[0],/new-id$/);
+});

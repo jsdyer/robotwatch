@@ -1,13 +1,22 @@
 """Render reviewed editorial studies as casebook and standalone pages."""
 from datetime import datetime, timedelta
 from pathlib import Path
+from statistics import median
 
-from patterns import COMPARISONS, STUDIES
+from patterns import COMPARISONS, DIRECTORIES, STUDIES, WATCH
 from refresh import require
 
 # Only the builder imports this file. The rows come exclusively from a
 # successful release check. The source template contains no saved observations.
 TITLES = {
+    'airport-gap': ('MirendilBot and SERankingBacklinksBot', 'Two crawlers, the same missing airports?',
+                    'Flight Weather airport directory outside sitemap SE Ranking Lake Profiles Gambling Regulator Watch'),
+    'ix-ledger': ('GPTBot · IX Ledger', 'What makes a tool look popular?',
+                  'requests filtered opens browser counter query strings concentration GPTBot IX Ledger'),
+    'sitemap-clock': ('SeltzSitemapFetcher and AhrefsBot', 'Can you predict the next sitemap pass?',
+                      'sitemap clock interval regular cadence Import Trail OpenSeed'),
+    'browser-tasks': ('CoolCode checks', 'How much traffic comes from testing our own site?',
+                      'browser tasks automation checks jobs data transfer bandwidth requests'),
     'shapbot': ('ShapBot', 'Did a sitemap shape this crawl?', 'Lake Profiles stocking directories 404s redirects'),
     'perplexitybot': ('PerplexityBot', 'Why stop at the provincial border?',
                       'Lake Profiles stocking Manitoba Ontario records links Adair Dam 44 Trout Pond'),
@@ -126,9 +135,71 @@ def comparison(case, key):
             'or tell whether any script ran.</p>')
 
 
+def watch(case, key):
+    if key == 'airport-gap':
+        counts = {row['family']: row['unlisted'] for row in case['rows']
+                  if row['tool'] == 'flightweather' and row['day'] in ('2026-12-25', case['day'])}
+        listed, outside = DIRECTORIES['flightweather']
+        return (f'<p><a href="/flightweather/">Flight Weather</a> has a directory of {listed + outside:,} airports. '
+                f'The December 25 <a href="/flightweather/sitemap.xml">sitemap</a> listed {listed:,}. '
+                'In the samples below, neither crawler name appeared on a successful request for any of those '
+                f'{listed:,} records. Outside that list, MirendilBot reached <b>{counts["MirendilBot"]:,}</b> '
+                f'and SE Ranking reached <b>{counts["SERankingBacklinksBot"]:,}</b> of {outside:,} airports.</p>',
+                '<p>Try <a href="/lakeprofiles/stocking/">Lake Profiles</a> to see how the balance changed '
+                'between days. The bars count each record once per name and UTC date against a fixed December 25 '
+                'reference. Both the first and last observation days are partial. A missing request cannot tell us '
+                'whether the crawler read the sitemap, obtained links elsewhere or had already fetched a page.</p>')
+    if key == 'ix-ledger':
+        current = case['days'][-1]
+        share = 100 * current['paired'] / current['familyTotal']
+        opens = current['opens']
+        caption = ('The filtered count was withheld.' if opens is None else
+                   f'The browser counter recorded <b>{opens:,} filtered opens</b> of the tool.')
+        return (f'<p>Of {current["familyTotal"]:,} requests carrying the GPTBot name across CoolCode, '
+                f'<b>{current["paired"]:,} ({share:.1f}%)</b> went to <a href="/ix-ledger/">IX Ledger</a>. '
+                f'{caption} Switch the denominator to see how large the same burst looks across the site.</p>',
+                '<p>One saved link can open a tool with different settings. This archive counts requests '
+                'across all paths under the tool and discards query strings. It cannot count distinct searches. '
+                'The <a href="/about/#counting">filtered counter</a> needs a JavaScript report and excludes '
+                'detected automation, reloads and unknown navigation types. It cannot tell us how many people visited.</p>')
+    if key == 'sitemap-clock':
+        passes = [row for row in case['passes'] if row['family'] == 'SeltzSitemapFetcher']
+        starts = [row['start'] % 3600 for row in passes]
+
+        def offset(t):
+            return f'{t // 60:02d} min {t % 60:02d} s'
+
+        return (f'<p>Each of the <b>{len(passes):,} passes</b> under the SeltzSitemapFetcher name began between '
+                f'{offset(min(starts))} and {offset(max(starts))} past the hour. How evenly were they spaced? '
+                'Switch to AhrefsBot to see whether two crawlers can have similar finishes and different schedules.</p>',
+                '<p>We start a pass at the <a href="/sitemap.xml">root sitemap</a> and count different recognized '
+                'child sitemaps, even if a file appears several times. A file in the final second may share that second '
+                'with others. This case spans dates. The automatic clock check compares intervals between starts '
+                'within one UTC date. A pattern in this sample cannot guarantee another visit.</p>')
+    earlier, current = case['days']
+    first, last = [next(j['requests'] for j in row['jobs'] if j['job'] == 'Browser tasks')
+                   for row in (earlier, current)]
+    total = sum(j['requests'] for j in current['jobs'])
+    windows = case['windows']
+    middle = median(w['requests'] for w in windows)
+    return (f'<p>Browser checks can load a page, its scripts, pictures and data. Requests labelled as browser '
+            f'tasks rose from <b>{first:,} to {last:,}</b> in a day. That second figure accounts for '
+            f'{100 * last / total:.1f}% of our checks and {100 * last / current["site"]:.1f}% of all site requests.</p>',
+            f'<p>In a separate sample for {current["day"]} UTC we found <b>{len(windows):,} waves</b> '
+            f'with a median of {middle:,.0f} requests. A single browser test can fetch dozens of files. '
+            'Our <a href="https://github.com/jsdyer/jsdyer.github.io/blob/8120a579109f5fe0ef32f5555352ef5ab040db7a/scripts/replay_litmus.py#L2497">checks</a> '
+            'open fresh phone and desktop sessions for each example. Try switching to data transfer to see which '
+            'jobs fetched the most bytes.</p>'
+            '<p>Changes to the <a href="https://github.com/jsdyer/jsdyer.github.io/actions/workflows/service-monitor.yml">monitor</a> '
+            'and forced reruns can start more checks. Several runs can share a wave. A run can also cross midnight. '
+            'The software labels and timing do not identify the exact run behind a request.</p>')
+
+
 def narrative(case):
     """Provide a complete, readable summary even with JavaScript off."""
     key = case['id'][11:]
+    if key in WATCH:
+        return watch(case, key)
     if key in STUDIES:
         return study(case, key)
     if key in COMPARISONS:
@@ -184,8 +255,10 @@ def narrative(case):
             'interval and includes the underlying data files.</p>')
 
 
-def assets(prefix, rhythms, sequences):
+def assets(prefix, rhythms, sequences, watches):
     extra = f'<link rel="stylesheet" href="{prefix}rhythm-charts.css">\n' if rhythms else ''
+    if watches:
+        extra += f'<link rel="stylesheet" href="{prefix}watch-charts.css">\n'
     if sequences:
         extra += f'<link rel="stylesheet" href="{prefix}study-charts.css">\n'
     return (f'<link rel="stylesheet" href="{prefix}field-cases.css">\n{extra}'
@@ -205,7 +278,7 @@ def render_case(case, origin):
 {note}
 <p class="quiet">Source · <a href="{prefix}data/patterns.json">CoolCode’s delayed Cloudflare observations</a>.
 Names come from user agents and can be copied. Sampling can miss pages and inflate request estimates.
-The figures describe HTTP activity. They cannot establish an operator, intent or an outage.</p>
+The observations cannot establish an operator, intent or an outage.</p>
 <p><a href="{prefix}#patterns">Look for similar patterns</a> · <a href="/observatory/#patterns">Compare across dates in Observatory</a></p>"""
 
     heading = f'<p class="eyebrow">{date} UTC · {name}</p>'
@@ -223,7 +296,7 @@ The figures describe HTTP activity. They cannot establish an operator, intent or
 <meta name="description" content="{title} Explore the pattern in HTTP requests under {name} on {date} UTC and check the evidence in the published counts.">
 <link rel="canonical" href="{url}">
 <link rel="icon" href="../../favicon.svg"><link rel="stylesheet" href="../../style.css">
-{assets('../../', slug[11:] in COMPARISONS, slug[11:] in STUDIES)}</head><body><main class="study-page box paper">
+{assets('../../', slug[11:] in COMPARISONS, slug[11:] in STUDIES, slug[11:] in WATCH)}</head><body><main class="study-page box paper">
 <a href="../../#{anchor}">Open this case in Robot Watch →</a>
 {heading}<h1>{title}</h1>
 {content('../../')}
@@ -253,7 +326,8 @@ def render(stage, page, field, origin, links, study_slugs):
     if sections:
         rhythms = any(c['id'][11:] in COMPARISONS for c in field['cases'])
         sequences = any(c['id'][11:] in STUDIES for c in field['cases'])
-        page = page.replace('</head>', assets('./', rhythms, sequences) + '</head>')
+        watches = any(c['id'][11:] in WATCH for c in field['cases'])
+        page = page.replace('</head>', assets('./', rhythms, sequences, watches) + '</head>')
     for marker, replacement in [('<!-- reviewed field cases -->', '\n'.join(sections)),
                                 ('<!-- reviewed field links -->', release_links(releases))]:
         require(page.count(marker) == 1)

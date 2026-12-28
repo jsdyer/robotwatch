@@ -253,7 +253,7 @@
 <p class="eyebrow">Automatic checks · HTTP traffic</p>
 <div class="section-head"><h2 id="rp-title">Did it happen again?</h2><a href="/observatory/#patterns">Follow patterns in Observatory →</a></div>
 <div class="box paper">
-<p>At the end of each UTC day we check for eleven patterns in requests to CoolCode. Choose a pattern to see how often it appeared. A case file takes a separate review.</p>
+<p>At the end of each UTC day we check for fifteen patterns in requests to CoolCode. Choose a pattern to see how often it appeared. A case file takes a separate review.</p>
 <!-- reviewed field links -->
 <div class="rp-rules" role="group" aria-label="Which pattern to investigate">
 <button type="button" value="boundary" aria-pressed="true">Provincial border</button>
@@ -267,6 +267,10 @@
 <button type="button" value="batches" aria-pressed="false">Similar batches</button>
 <button type="button" value="cutoff" aria-pressed="false">Sitemap finishes</button>
 <button type="button" value="redirect" aria-pressed="false">Slash redirects</button>
+<button type="button" value="outside" aria-pressed="false">Outside the sitemap</button>
+<button type="button" value="focus" aria-pressed="false">One-tool concentration</button>
+<button type="button" value="clock" aria-pressed="false">Sitemap clock</button>
+<button type="button" value="self" aria-pressed="false">Browser task share</button>
 </div>
 <div id="rp-guides">
 <p><b>Provincial border.</b> Did a name reach at least 80% of Manitoba’s 594 stocking pages and at most 5% of Ontario’s 2,125? Related records in <a href="/lakeprofiles/stocking/">Lake Profiles</a> link within a province. Those links alone could explain a boundary.</p>
@@ -280,6 +284,10 @@
 <p><b>Similar batches.</b> Look for at least three bursts separated by more than two minutes of silence. Each must reach 40 requests. The largest in the group must be no more than 10% larger than the smallest. We show the group with the most bursts, breaking ties by total requests.</p>
 <p><b>Sitemap finishes.</b> Which sitemaps did a crawler reach just before going quiet? A pass starts with a successful GET for the sitemap index and needs successful GETs for at least 20 distinct child sitemaps. We close it after more than two minutes without a sitemap request. At least two passes must have a child sitemap in common in their final second. Requests within that second can tie.</p>
 <p><b>Slash redirects.</b> A redirect can turn one destination into two requests. We need at least 50 GET redirects from tool paths without a final slash. For at least 80%, the same name must fetch the path with a slash and get a 200 in the same second or either of the next two. Two programs sharing a name can produce an apparent pair.</p>
+<p><b>Outside the sitemap.</b> Did one name reach at least 100 different records outside a directory’s sitemap without reaching any listed record in that directory? We compare successful GETs with the fixed December 25 lists for <a href="/flightweather/">airports</a>, <a href="/gamblingregulatorwatch/">gambling operators</a> and <a href="/lakeprofiles/stocking/">stocking records</a>. Only observed requests count.</p>
+<p><b>One-tool concentration.</b> When does one tool draw most of a crawler’s requests? It needs at least 1,000 estimated requests from one reported name and at least 80% of that name’s sitewide requests. This includes files and repeated requests. We cannot infer how many people opened the tool.</p>
+<p><b>Sitemap clock.</b> Compare three or more consecutive passes on the same UTC date. Each pass starts with the root sitemap, reaches at least 20 different child sitemaps and ends after more than two minutes without sitemap requests. Each start interval must be within 60 seconds of the same whole number of minutes, from five minutes to 12 hours.</p>
+<p><b>Browser task share.</b> How much of our own traffic comes from loading pages in automated browser tests? Look for at least 10,000 browser task requests accounting for at least 40% of all requests labelled as CoolCode checks. The count includes supporting files. One test can make many requests.</p>
 </div>
 <p id="rp-status" role="status">Checks appear after the day ends and at least another 24 hours pass.</p>
 <button type="button" id="rp-retry" hidden>Retry pattern archive</button>
@@ -297,6 +305,7 @@
 </div>
 <details><summary>How to read these matches</summary>
 <p>Monitoring of errors, batches, sitemap finishes and slash redirects began partway through December 27, 2026 UTC. The case studies can cover earlier dates. We count slash redirects before sample weighting, matching each request only once.</p>
+<p>The outside and clock checks cover December 28, 2026 UTC onward. Monitoring of one-tool concentration and browser task share began partway through the same day. Older case files may use earlier observations.</p>
 <p>The bars count matches for each date. Select a date to inspect the evidence. A blank in coverage is different from a day with no published match. Never sum the volumes across rules, tools or pairs. The same requests can contribute to more than one match.</p>
 <p>For the first two patterns we count different records reached by successful GETs in the December 25, 2026 directory snapshots. Different routes also covers Planet Papers, Import Trail and Lightkeeper. Requests for the front page can represent different views because we omit query strings.</p>
 <p>The continuous activity, pause comparison and file type checks include all response codes. Page paths end in a slash or .html and script paths end in .js or .mjs. We group differences in shares into bands ten percentage points wide. A reported name can be copied or shared. Sampling can hide pages, create apparent gaps and change counts. The reviewed cases can cover different hours from the daily checks.</p>

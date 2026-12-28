@@ -187,7 +187,8 @@ def check(data, latest, *, stored=False):
                 slug = tool['tool']
                 require(isinstance(slug,str) and len(slug)<=100 and SLUG.fullmatch(slug) and slug not in seen)
                 seen.add(slug)
-                used.add(slug)
+                if label in TOOL_FAMILIES:
+                    used.add(slug)
                 integer(tool['requests'],10)
                 total += tool['requests']
             require(total <= bot['requests'])
@@ -210,7 +211,7 @@ def merge(old, new, latest, names):
     check(old,latest,stored=True)
     check(new,latest)
     packets = {p['day']:p for p in old['days']}
-    titles = {**old['names'],**names}
+    titles = {**names, **old['names']}
     for packet in new['days']:
         stamp = packet['day']
         previous = packets.get(stamp,{})
@@ -265,6 +266,34 @@ def read(url):
     return json.loads(raw)
 
 
+def catalogue_names(required, saved):
+    """Retain old labels. Resolve a first appearance even after a tool moved."""
+    needed = required - set(saved) - EXCLUDED_TOOLS
+    if not needed:
+        return {}
+    public = read(CATALOGUE)
+    require(public['schema'] == 'coolcode.catalogue.v1' and len(public['tools']) == public['count'])
+    active = {t['id']: t for t in public['tools']
+              if t['access'] == 'browser' and t['url'] == 'https://coolcode.ca/' + t['id'] + '/'}
+    names = {}
+    for slug in sorted(needed):
+        require(isinstance(slug, str) and len(slug) <= 100 and SLUG.fullmatch(slug))
+        if slug in active:
+            tool = active[slug]
+        else:
+            # The directory lists only hosts. Its public per-tool API retains
+            # aliases at /<host>/<original-id>/, including after a merger.
+            tool = read(f'https://coolcode.ca/api/v1/tools/{slug}.json')
+            require(tool['id'] == slug and tool['access'] == 'browser')
+            host = re.fullmatch(r'https://coolcode[.]ca/([a-z0-9-]+)/' + re.escape(slug) + '/', tool['url'])
+            require(host and host[1] in active and host[1] not in EXCLUDED_TOOLS)
+            require(tool['source'] == active[host[1]]['source'].rstrip('/') + '/tree/main/merged/' + slug)
+        title = tool['title']
+        require(isinstance(title, str) and 0 < len(title) <= 200 and title.isprintable())
+        names[slug] = title
+    return names
+
+
 def import_http(check_only):
     path = ROOT/'web/data/requests.json'
     old = json.loads(path.read_text())
@@ -273,12 +302,7 @@ def import_http(check_only):
     companions = {key: old.pop(key) for key in ('studies', 'behaviour', 'comparison', 'patterns') if key in old}
     new = read(FEED)
     latest = datetime.now(timezone.utc).date() - timedelta(days=2)
-    names = {}
-    if check(new,latest) - set(old['names']) - EXCLUDED_TOOLS:
-        public = read(CATALOGUE)
-        require(public['schema']=='coolcode.catalogue.v1' and len(public['tools'])==public['count'])
-        names = {t['id']:t['title'] for t in public['tools']
-                 if t['access']=='browser' and t['url']=='https://coolcode.ca/'+t['id']+'/'}
+    names = catalogue_names(check(new, latest), old['names'])
     result = merge(old,new,latest,names)
     print('Validated public HTTP days',len(result['days']),'through',result['through'])
     if not check_only and result != old:

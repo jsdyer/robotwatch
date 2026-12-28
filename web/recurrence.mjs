@@ -11,7 +11,7 @@ function select(day){
   for(const b of $('bars').children)b.setAttribute('aria-pressed',String(b.value===day.day));
   const target=$('selected'),row=day.row;
   const summary=[day.day+' UTC'];
-  if(day.early)summary.push('This check began on December 27, 2026 UTC');
+  if(day.early)summary.push('This check began on '+day.begins+' UTC');
   else if(!row)summary.push('No release for this date');
   else{
     summary.push(matches(day.matches.length));
@@ -45,7 +45,7 @@ function render(reset){
   for(const day of days){
     const b=document.createElement('button'),n=count(day);
     b.type='button';b.value=day.day;
-    b.setAttribute('aria-label',day.day+' · '+(day.row?matches(n):'Missing'));
+    b.setAttribute('aria-label',day.day+' · '+(day.row?matches(n):day.early?'Before monitoring':'Missing'));
     const bar=el('i','');bar.style.height=day.row?Math.round(n/max*64)+'px':'0';
     b.append(el('b',n??'—'),bar,el('span',day.day.slice(-2)));
     b.onclick=()=>select(day);bars.append(b);

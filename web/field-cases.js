@@ -413,6 +413,14 @@
         case 'shapbot': chart = sitemap(c); break;
         case 'riverbot': chart = rhythm(c); break;
         case 'planet-papers': chart = papers(c); break;
+        case 'airport-gap':
+        case 'ix-ledger':
+        case 'sitemap-clock':
+        case 'browser-tasks': {
+          const {renderWatch} = await import('./watch-charts.mjs');
+          renderWatch(root, c);
+          return;
+        }
         case 'seranking-errors':
         case 'mj12bot':
         case 'ahrefsbot':

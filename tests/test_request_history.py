@@ -1,9 +1,10 @@
 from copy import deepcopy
 from datetime import date
 from pathlib import Path
+from unittest.mock import call, patch
 import sys, unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from request_history import merge,START
+from request_history import CATALOGUE, catalogue_names, merge, START
 
 class TestRequestHistory(unittest.TestCase):
     def setUp(self):
@@ -33,6 +34,16 @@ class TestRequestHistory(unittest.TestCase):
         self.day['day']=self.data['through']='2027-01-02'
         self.day['bots']=[]
         self.assertEqual(self.ingest(updated)['days'],updated['days']+[self.day])
+
+    def test_keep_original_labels_and_counts_when_catalogue_changes(self):
+        saved=self.ingest()
+        self.day['day']=self.data['through']='2027-01-02'
+        self.names.update({'new-tool':'Different title', 'host':'New home'})
+        self.row['tools']=[dict(tool='host', requests=50), dict(tool='new-tool', requests=30)]
+        result=self.ingest(saved)
+        self.assertEqual(result['names'], {'new-tool':'New Tool', 'host':'New home'})
+        self.assertEqual(result['days'][0], saved['days'][0])
+        self.assertEqual(result['days'][1]['bots'][0]['tools'], self.row['tools'])
 
     def test_incomplete_name_retry_can_supply_a_missing_security_day(self):
         self.day['partial']=False
@@ -173,3 +184,34 @@ class TestRequestHistory(unittest.TestCase):
         self.assertEqual(saved,self.ingest(saved))
         self.row['tools']=[]
         self.assertNotIn('trails',self.ingest(saved)['days'][0])
+
+
+class TestMergedToolNames(unittest.TestCase):
+    def setUp(self):
+        self.active = dict(id='host', title='Host tool', access='browser',
+                           source='https://github.com/jsdyer/host', url='https://coolcode.ca/host/')
+        self.public = dict(schema='coolcode.catalogue.v1', count=1, tools=[self.active])
+        self.alias = dict(id='old-tool', title='Historical title', access='browser',
+                          source='https://github.com/jsdyer/host/tree/main/merged/old-tool',
+                          url='https://coolcode.ca/host/old-tool/')
+
+    def test_resolve_only_missing_labels_preserve_history_and_distinct_ids(self):
+        with patch('request_history.read', side_effect=[self.public, self.alias]) as fetch:
+            labels = catalogue_names({'host', 'old-tool', 'saved', 'robotwatch'}, {'saved': 'Old title'})
+            self.assertEqual(labels, {'host': 'Host tool', 'old-tool': 'Historical title'})
+            self.assertEqual(fetch.call_args_list, [call(CATALOGUE),
+                             call('https://coolcode.ca/api/v1/tools/old-tool.json')])
+            self.assertEqual(catalogue_names({'old-tool', 'robotwatch'}, labels), {})
+            self.assertEqual(fetch.call_count, 2)
+
+    def test_reject_unverified_aliases(self):
+        for change in [dict(id='another'), dict(access='install'), dict(title=''),
+                       dict(title='Hidden\ncharacters'), dict(url='https://other.example/host/old-tool/'),
+                       dict(url='https://coolcode.ca/missing/old-tool/'), dict(source='https://other.example'),
+                       dict(url='https://coolcode.ca/host/elsewhere/')]:
+            with self.subTest(change=change), patch('request_history.read',
+                    side_effect=[self.public, dict(self.alias, **change)]), self.assertRaises(ValueError):
+                catalogue_names({'old-tool'}, {})
+        with patch('request_history.read', side_effect=[self.public]) as fetch, self.assertRaises(ValueError):
+            catalogue_names({'../bad'}, {})
+        self.assertEqual(fetch.call_count, 1)

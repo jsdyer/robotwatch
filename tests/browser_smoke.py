@@ -631,7 +631,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
                 dict(kind='backoff',family='Googlebot',other=None,tool=None,volume=210,metric=1065),
                 dict(kind='batches',family='MJ12bot',other=None,tool=None,volume=318,metric=3),
                 dict(kind='cutoff',family='AhrefsBot',other=None,tool=None,volume=188,metric=3),
-                dict(kind='redirect',family='KeenableBot',other=None,tool=None,volume=98,metric=80)]),
+                dict(kind='redirect',family='KeenableBot',other=None,tool=None,volume=98,metric=80),
+                dict(kind='outside',family='MirendilBot',other=None,tool='lakeprofiles',volume=104,metric=50),
+                dict(kind='focus',family='GPTBot',other=None,tool='another-tool',volume=2040,metric=90),
+                dict(kind='clock',family='SeltzSitemapFetcher',other=None,tool=None,volume=6,metric=94),
+                dict(kind='self',family='CoolCode checks',other=None,tool=None,volume=35031,metric=60)]),
             dict(day='2027-01-05',sampled=False,partial=False,signals=[])])
         page.route('**/data/patterns.json',lambda r:r.fulfill(json=flags))
         page.goto(base+'/?fixture=signals#patterns')
@@ -646,7 +650,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
             expect(page.locator('#rp-guides p:visible b')).to_have_text(button.evaluate('b=>b.firstChild.textContent')+'.')
             for kind, label in [('continuous', '6 without'), ('pauses', '3 min difference'), ('render', '206 combined requests'),
                                 ('backoff', '17 min 45 s'), ('batches', '3 bursts'), ('cutoff', '3 passes'),
-                                ('redirect', '80 to under 90%')]:
+                                ('redirect', '80 to under 90%'), ('outside', '104 of 192 records'),
+                                ('focus', '2,040 requests'), ('clock', '94 minutes apart'), ('self', '35,031 browser task')]:
                 if button.get_attribute('value') == kind:
                     expect(page.locator('#rp-selected')).to_contain_text(label)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
