@@ -179,6 +179,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.fill('#search','zzyzx')
         expect(page.locator('#no-matches')).to_be_visible()
         page.click('#clear')
+        # Clearing the search can select a public study. Finish its lazy
+        # chart import before measuring the local CSV's network activity.
+        chart=page.locator('.study:not([hidden]) [data-field-case]')
+        if chart.count():
+            chart.evaluate("node=>node.scrollIntoView({block:'center'})")
+            expect(chart.locator('figure')).to_be_visible()
         requests.clear()
         page.set_input_files('#load',{'name':'example.csv','mimeType':'text/csv','buffer':b'tool,minute,views,screened,flagged\nlocaltest,2026-01-01T00:03Z,104,96,78'})
         expect(page.locator('#name')).to_have_text('localtest')
@@ -206,7 +212,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#difference')).to_contain_text('1 shared minute')
         expect(page.locator('#difference')).to_contain_text('09:02')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-        assert not requests and 'local' not in page.url
+        assert not requests,requests
+        assert page.url==base+'/#archive',page.url
         page.click('#reset')
         expect(page.locator('#crawlers')).to_be_visible()
         page.goto(base+'/cases/2026-12-25-christmas-crawl/')
