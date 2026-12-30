@@ -6,6 +6,22 @@ import json,threading
 from playwright.sync_api import sync_playwright,expect
 from field_cases_browser import check_field_cases
 
+def check_study_search(page, term):
+    # New releases can contribute more studies of a crawler. Check the
+    # exact set of matching IDs, including the absence of duplicate hits.
+    expected = []
+    for section in page.locator('.study[data-day]').all():
+        fields = ('data-name', 'data-day', 'data-keywords')
+        if any(term.lower() in (section.get_attribute(f) or '').lower() for f in fields):
+            expected.append(section.get_attribute('id'))
+    assert expected, term
+    page.fill('#search', term)
+    results = page.locator('#cases .study-entry')
+    expect(results).to_have_count(len(expected))
+    actual = [button.get_attribute('data-case') for button in results.all()]
+    assert sorted(actual) == sorted(expected), (term, actual, expected)
+
+
 root=Path(__file__).resolve().parents[1]
 out=root/'browser-checks'
 out.mkdir(exist_ok=True)
@@ -75,12 +91,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('#story')).to_be_hidden()
         expect(page.locator('#christmas-crawl .actions a')).to_have_attribute('href','./cases/2026-12-25-christmas-crawl/')
         assert page.url.endswith('#christmas-crawl')
-        page.fill('#search','shapbot')
-        matching=sum('shapbot' in section.get_attribute('data-name').lower() or
-                     'shapbot' in section.get_attribute('data-keywords').lower()
-                     for section in page.locator('.study[data-day]').all())
-        assert matching >= 1
-        expect(page.locator('#cases .study-entry')).to_have_count(matching)
+        check_study_search(page, 'shapbot')
         page.fill('#search','')
         page.select_option('#filter','bursts')
         expect(page.locator('#cases .study-entry')).to_have_count(0)
@@ -88,15 +99,15 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.select_option('#filter','study')
         expect(page.locator('#cases button')).to_have_count(study_count)
         if page.locator('#mirendilbot').count():
-            page.fill('#search','MirendilBot')
-            expect(page.locator('#cases button')).to_have_count(1)
-            page.locator('[data-case="mirendilbot"]').click()
+            check_study_search(page, 'MirendilBot')
+            expect(page.locator('#cases button:not(.study-entry)')).to_have_count(0)
+            page.locator('#cases [data-case="mirendilbot"]').click()
             expect(page.locator('#mirendilbot')).to_be_visible()
             expect(page.locator('#story')).to_be_hidden()
             expect(page.locator('#christmas-crawl')).to_be_hidden()
             assert page.url.endswith('#mirendilbot')
-            if page.locator('[data-airport-replay]').count():
-                chart=page.locator('[data-airport-replay]')
+            chart=page.locator('#mirendilbot [data-airport-replay]')
+            if chart.count():
                 expect(chart).to_be_visible()
                 assert chart.locator('.replay-plot circle').count()>=150
                 chart.locator('[data-replay-play]').click()
