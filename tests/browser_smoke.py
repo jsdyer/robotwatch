@@ -10,7 +10,10 @@ def check_study_search(page, term):
     # New releases can contribute more studies of a crawler. Check the
     # exact set of matching IDs, including the absence of duplicate hits.
     expected = []
-    for section in page.locator('.study[data-day]').all():
+    selector = '.study[data-day]'
+    if page.locator('#filter').input_value() == 'study':
+        selector += ':not([data-auto])'
+    for section in page.locator(selector).all():
         fields = ('data-name', 'data-day', 'data-keywords')
         if any(term.lower() in (section.get_attribute(f) or '').lower() for f in fields):
             expected.append(section.get_attribute('id'))
@@ -27,6 +30,7 @@ out=root/'browser-checks'
 out.mkdir(exist_ok=True)
 data=json.loads((root/'dist/data/archive.json').read_text())
 released=json.loads((root/'dist/data/patterns.json').read_text())
+automatic=json.loads((root/'dist/data/http-cases.json').read_text())['cases']
 with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root/'dist'))) as http,sync_playwright() as p:
     threading.Thread(target=http.serve_forever,daemon=True).start()
     base='http://127.0.0.1:'+str(http.server_port)
@@ -96,8 +100,36 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.select_option('#filter','bursts')
         expect(page.locator('#cases .study-entry')).to_have_count(0)
         expect(page.locator('#cases button')).to_have_count(len(launch['cases']))
+        page.select_option('#filter','http')
+        expect(page.locator('#cases button')).to_have_count(len(automatic))
+        if automatic:
+            page.select_option('#sort','requests')
+            largest=max(c['requests'] for c in automatic)
+            expect(page.locator('#cases button').first).to_contain_text(f'{largest:,} requests')
+            page.select_option('#sort','day')
+            item=next((c for c in automatic if c['gap']),automatic[-1])
+            slug=item['id']
+            page.fill('#search',item['family'])
+            page.locator(f'[data-case="auto-{slug}"]').click()
+            case=page.locator('#auto-'+slug)
+            expect(case).to_be_visible()
+            expect(page.locator('#story')).to_be_hidden()
+            expect(case.locator('.actions a')).to_have_attribute('href',f'./cases/{slug}/')
+            chart=case.locator('figure.http-case')
+            expect(chart).to_be_visible()
+            if item['bins'] and any(item['bins']):
+                chart.locator('input[type=range]').press('End')
+                expect(chart.locator('input[type=range]')).to_have_value('95')
+                chart.get_by_role('button',name='Jump to peak').click()
+            if item['gap']:
+                chart.get_by_role('button',name='After redirect').click()
+                expect(chart.locator('.hc-result')).to_contain_text('/series/')
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            page.fill('#search','')
+        else:
+            expect(page.locator('#no-match-note')).to_contain_text('publication delay')
         page.select_option('#filter','study')
-        expect(page.locator('#cases button')).to_have_count(study_count)
+        expect(page.locator('#cases button')).to_have_count(study_count-len(automatic))
         if page.locator('#mirendilbot').count():
             check_study_search(page, 'MirendilBot')
             expect(page.locator('#cases button:not(.study-entry)')).to_have_count(0)
@@ -192,7 +224,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         page.click('#clear')
         # Clearing the search can select a public study. Finish its lazy
         # chart import before measuring the local CSV's network activity.
-        chart=page.locator('.study:not([hidden]) [data-field-case]')
+        chart=page.locator('.study:not([hidden]) :is([data-field-case],[data-http-case])')
         if chart.count():
             chart.evaluate("node=>node.scrollIntoView({block:'center'})")
             expect(chart.locator('figure')).to_be_visible()
@@ -207,6 +239,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(page.locator('.case-jump')).to_be_hidden()
         expect(page.locator('#spike-intro')).to_contain_text('your own counts')
         expect(page.locator('#christmas-crawl')).to_be_hidden()
+        expect(page.locator('[data-auto="http"]:visible')).to_have_count(0)
         # These sub-threshold peaks share an active minute, but end two minutes apart.
         custom={'name':'small.csv','mimeType':'text/csv','buffer':(
             b'tool,minute,views,screened,flagged\nlocalone,2026-01-01T09:00Z,11,0,0'

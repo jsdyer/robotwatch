@@ -4,11 +4,12 @@ const robotCasebook=(()=>{
   function directory(bursts,studies,term,filter,sort){
     const query=term.trim().toLocaleLowerCase('en-CA');
     const matches=r=>[r.name,r.day,r.keywords].join(' ').toLocaleLowerCase('en-CA').includes(query);
-    const has=r=>filter==='all'||filter===r.kind||filter==='bursts'&&r.kind!=='study'||
+    const has=r=>filter==='all'||filter===(r.auto||r.kind)||filter==='bursts'&&r.kind!=='study'||
       filter==='agents'&&r.agents?.length||filter==='network'&&r.agents?.some(a=>a.network);
     const newest=(a,b)=>b.day.localeCompare(a.day);
     return [...bursts,...studies].filter(r=>has(r)&&matches(r)).sort((a,b)=>{
       if(sort==='day')return newest(a,b);
+      if(filter==='http')return (b[sort]??-1)-(a[sort]??-1)||newest(a,b);
       if(a.kind==='study'||b.kind==='study')return Number(a.kind==='study')-Number(b.kind==='study')||newest(a,b);
       return b[sort]-a[sort]||newest(a,b);
     });

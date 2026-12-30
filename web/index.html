@@ -48,9 +48,11 @@
 <div class="section-head"><h2 id="archiveHeading">Case files</h2><p id="archive-status" role="status">Reading the public archive…</p></div>
 <details class="case-guide" id="case-guide"><summary>Which events become case files?</summary>
 <p><b>Tool bursts</b> appear automatically when one eligible tool reports at least 100 pageviews in five rolling minutes. The count includes automation and refreshes. It can also catch a popular link. <a href="#method">What the detector sees</a></p>
+<p><b>Automatic HTTP cases</b> flag unusually busy days under one crawler name. They can catch large waves of requests, redirects or missing pages even when the crawler never runs our page counter. <a href="#http-method">See the six rules</a></p>
 <p><b>Sitewide studies</b> explain unusual patterns across tools. We write these separately and keep them out of the burst graphs. A robot can request thousands of files without running the page counter. <a href="#patterns">See which patterns we look for automatically</a>. <a href="#requests">Follow HTTP requests</a></p>
 <p>Automated records wait at least 24 hours after the UTC day closes. The archive checks for releases every six hours. <a href="#sources">Sources and downloads</a></p>
 <p id="collector-status"></p></details>
+<!-- latest HTTP case -->
 <div id="load-error" class="box" hidden><h3>Archive unavailable</h3><p>Check the <a href="./data/archive.json">data file</a> or try again later. You can still <a href="#lab">use a local CSV</a>.</p></div>
 <div id="archive-ready" hidden>
 <button id="go-back" hidden>Restore public archive</button>
@@ -60,11 +62,12 @@
 <div class="flex"><h3>Browse files</h3><span class="mono" id="case-count"></span></div>
 <div class="filters">
 <label>Show<select id="filter">
-<option value="all">All files</option><option value="bursts">Tool bursts</option><option value="study">Sitewide studies</option><option value="direct">Tool screening</option><option value="agents">With user agents</option><option value="network">Network checks</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
+<option value="all">All files</option><option value="bursts">Tool bursts</option><option value="http">Automatic HTTP cases</option><option value="study">Sitewide studies</option><option value="direct">Tool screening</option><option value="agents">With user agents</option><option value="network">Network checks</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
 </select></label>
-<label>Sort by<select id="sort"><option value="day">Most recent</option><option value="peak">Highest peak</option><option value="views">Most views</option><option value="duration">Longest</option></select></label>
+<label>Sort by<select id="sort"><option value="day">Most recent</option><option value="peak">Highest peak</option><option value="views">Most views</option><option value="duration">Longest</option>
+<option value="requests" hidden disabled>Most requests</option><option value="missing" hidden disabled>Most 404s</option><option value="redirects" hidden disabled>Most redirects</option></select></label>
 </div>
-<label class="search-field">Find a tool or study<input type="search" id="search" placeholder="Search the cases" maxlength="80" autocomplete="off" spellcheck="false"></label>
+<label class="search-field">Find a tool, crawler or study<input type="search" id="search" placeholder="Search the cases" maxlength="80" autocomplete="off" spellcheck="false"></label>
 <div id="cases" class="cases" aria-label="Available cases"></div>
 <div id="no-matches" hidden><p class="quiet" id="no-match-note">No matching files.</p><button id="clear">Clear filters</button></div>
 <p class="quiet small nonempty">Bars compare the busiest five minutes of each tool burst. <span class="touch-hint">Scroll sideways for more cases.</span></p>
@@ -177,6 +180,7 @@
 </section>
 <!-- released HTTP study -->
 <!-- reviewed field cases -->
+<!-- automatic HTTP cases -->
 <section id="experiments" class="chapter" aria-labelledby="experiment-title">
 <p class="eyebrow">Field experiments · HTTP requests</p>
 <div class="section-head"><h2 id="experiment-title">Which paths do robots take?</h2><a href="/observatory/#experiments">Follow one name over time →</a></div>
@@ -623,6 +627,13 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 <section id="method" class="chapter" aria-labelledby="how-title">
 <p class="eyebrow">Methods and sources</p><h2 id="how-title">What counts as a burst?</h2>
 <div class="box paper methods">
+<details id="http-method"><summary>When does a crawler get an automatic HTTP case?</summary>
+<p>Cloudflare sees requests for pages and files, even when the browser counter never runs. We group them by the crawler name in the user agent. One name can cover many machines, and anyone can claim a name. A high count alone cannot prove an attack.</p>
+<p>One recognised name earns one case per UTC day if it crosses any of these thresholds. A single request can contribute to several rules.</p>
+<ul><li>2,000 requests in five rolling minutes</li><li>50,000 requests in the day</li><li>1,000 missing pages or files (HTTP 404)</li><li>5,000 redirects</li><li>5,000 requests to one tool, with tool counts available for the period</li>
+<li>100 distinct <a href="/salmonlines/">Salmon Lines</a> records in the reference sitemap returned a 404 at addresses missing <code>/series/</code>. We also look for successful requests to the listed addresses under the same name that day. We cannot tell which came first.</li></ul>
+<p>Days can have partial coverage. Sampled counts are estimates. The chart uses fixed 15-minute intervals, so it cannot identify the exact five-minute peak. Blank intervals mean unavailable or withheld counts. Small groups and some additional values stay hidden to protect counts below ten.</p>
+<p>The public archive checks every six hours for releases at least 24 hours after the UTC day ends. These files stay out of the pageview charts. <a href="./data/http-cases.json">Download automatic cases</a> · <a href="#archive">Browse case files</a></p></details>
 <p>A tool qualifies at <b>100 reported pageviews in five minutes</b>. Each active UTC minute closes a rolling five-minute window. We merge overlapping or touching qualifying windows, count each view once and trim quiet edges. Tied peaks use the first window. Scanning starts over each UTC day. A burst spanning midnight can split or go undetected. The threshold can miss slow crawls and catch popular links.</p>
 <details><summary>What do the evidence labels mean?</summary><p><b>Tool screening.</b> A filter examined at least part of the burst for signs of automation, including declared crawlers, link previews, scripts and headless browsers. An unflagged load could still be automated. Any unscreened views remain unknown.</p>
 <p><b>Indirect evidence.</b> In the early Data Drawer case, the separate all-tool count and crawler or preview tally matched in every minute. That supports an inference for the burst. The tool itself had no screening result then.</p>
@@ -644,7 +655,7 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 <details id="sources"><summary>Download and cite the archive</summary>
 <p>CoolCode compiles the burst archive from its own counters and homepage checks. Automated releases wait at least 24 hours after the UTC day ends. The first five cases were reviewed separately at launch. Dates describe the observations in UTC. Coverage may be partial. The numbers only describe the activity CoolCode can measure. Automated scans include eligible public browser tools. They exclude Robot Watch itself, site pages, Notice Guide and Password Exposure Check.</p>
 <p id="updated"></p>
-<p><a href="./data/archive.json">Download archive JSON</a> · <a href="./data/patterns.json">Recurring patterns and case data</a> · <a href="./libraries.json">Library references</a> · <a href="https://github.com/jsdyer/robotwatch">Source and documentation</a> · <a href="https://github.com/jsdyer/robotwatch/commits/main/">Revision history</a></p>
+<p><a href="./data/archive.json">Download archive JSON</a> · <a href="./data/http-cases.json">Automatic HTTP cases</a> · <a href="./data/patterns.json">Recurring patterns and case data</a> · <a href="./libraries.json">Library references</a> · <a href="https://github.com/jsdyer/robotwatch">Source and documentation</a> · <a href="https://github.com/jsdyer/robotwatch/commits/main/">Revision history</a></p>
 <p>When citing a case, include CoolCode, the tool name, the UTC date and the case link. Refer to the original publishers for the terms governing library material.</p></details>
 </div></section>
 <!-- common-use-links -->

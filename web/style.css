@@ -460,7 +460,7 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
  .crawl-demo{padding:14px}
 }
 
-/* One directory, two types of case. */
+/* Tool bursts, reviewed studies and automatic HTTP cases share one directory. */
 .case-guide{border:0;margin:-8px 0 16px;padding:0;font-size:15px;color:var(--quiet)}
 .case-guide summary{color:var(--violet)}
 #collector-status{font-size:14px}
@@ -488,6 +488,14 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
 .trail-chart p{margin-bottom:0}
 .study-entry{border:1px solid #e3bf66;background:#fff6da}
 .study-entry[aria-pressed=true] .stamp{color:var(--gold)}
+#recent-http{font-size:15px;margin:0 0 16px;overflow-wrap:anywhere;max-width:none}
+#recent-http a{font-weight:700;margin-inline-end:6px}
+.http-entry,.study[data-auto=http] .badge{color:#105145;border-color:#85c9b7;background:#e2f6f0}
+.http-entry[aria-pressed=true] .stamp{color:var(--sea)}
+.study[data-auto=http]{border-top-color:var(--green)}
+.study[data-auto=http],.http-entry,.study-page:has([data-http-case]){overflow-wrap:anywhere}
+.eyebrow time{white-space:nowrap}
+[data-http-case]{margin-block:1em;min-height:1px}
 .case .stamp{line-height:1.4}
 .study-page{max-width:720px;margin:clamp(12px,6vw,72px) auto;font-size:17px}
 .study-page h2{font-size:23px;margin:1em 0 .4em}
@@ -519,7 +527,7 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
  .profile-controls{gap:8px}
 }
 @media print{
- .case-guide,.crawl-demo,[data-study-feedback],#comparison-choice,#comparison-jump{display:none!important}
+ .case-guide,.crawl-demo,[data-study-feedback],#recent-http,#comparison-choice,#comparison-jump{display:none!important}
  .study{border:0;box-shadow:none}
 }
 #field-log{margin-bottom:28px;scroll-margin-top:16px;border-top:5px solid var(--violet)}

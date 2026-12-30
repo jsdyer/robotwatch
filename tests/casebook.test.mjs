@@ -14,6 +14,19 @@ test('the study is searchable and selectable but never ranked by views',()=>{
   assert.deepEqual(find('','all','peak'),[b,a,study]);
   assert.deepEqual(model.directory([a,b,{...a,id:'x',day:'2027-04-06'}],[study],'','all','day').map(r=>r.id),['x',study.id,b.id,a.id]);
 });
+test('automatic HTTP files can be found by name, date or rule without entering burst rankings',()=>{
+  const daily={...study,id:'auto-1',name:'ShapBot',auto:'http',keywords:'redirect missing 404',requests:'9000'};
+  const older={...daily,id:'auto-2',day:'2026-12-24',requests:'10000',redirects:'0'};
+  const find=(q='',filter='all',sort='day')=>model.directory([b],[study,older,daily],q,filter,sort);
+  assert.deepEqual(find('shapbot'),[study,daily,older]);
+  assert.deepEqual(find('404','http'),[daily,older]);
+  assert.deepEqual(find('','http','requests'),[older,daily]);
+  assert.deepEqual(find('','http','redirects'),[older,daily]);
+  assert.deepEqual(find('2026-12-24','http'),[older]);
+  assert.deepEqual(find('','study'),[study]);
+  assert.deepEqual(find('','bursts'),[b]);
+  assert.deepEqual(find('','all','views'),[b,study,daily,older]);
+});
 test('coverage, daily ties and paging never create a false comparison',()=>{
   const rows=[a,b];
   const {shown,pair,scale}=model.profiles(rows,'all','minute');

@@ -89,7 +89,7 @@ def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime, timezone, timedelta
     from request_history import check
-    import mirendil, studies, behaviour, comparison, patterns, pattern_pages
+    import mirendil, studies, behaviour, comparison, patterns, pattern_pages, http_cases, http_case_pages
     tool=metadata(root)
     output=root/'dist'
     web=root/'web'
@@ -102,6 +102,7 @@ def build(root=ROOT):
     experiments = studies.check(requests.pop('studies', studies.EMPTY), today)
     observations = behaviour.check(requests.pop('behaviour', behaviour.EMPTY), today)
     field = patterns.check(requests.pop('patterns', patterns.EMPTY), today)
+    automatic = http_cases.check(json.loads((web/'data/http-cases.json').read_text()), today)
     reviewed = requests.pop('comparison', None)
     if reviewed is not None:
         comparison.check(reviewed, today)
@@ -226,6 +227,7 @@ def build(root=ROOT):
             links.insert(1,f'<li><a href="./cases/{mirendil.SLUG}/">{names} · {mirendil.DAY} · Sitewide study</a></li>')
         page=page.replace('<!-- released HTTP study -->',section)
         page=pattern_pages.render(stage, page, field, origin, links, study_slugs)
+        page=http_case_pages.render(stage, page, automatic, origin, links, study_slugs)
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)
         checked=escape(status['checked_at'][:16].replace('T',' '))

@@ -51,6 +51,7 @@ const studies=[...document.querySelectorAll('.study[data-day]')].map(section=>({
   id:section.id,kind:'study',...section.dataset,
   title:section.querySelector('h3').textContent
 }));
+const httpCount=studies.filter(s=>s.auto==='http').length;
 const idLink = r => r.kind==='study'?'#'+r.id:'#case='+encodeURIComponent(r.id);
 const canonical = r => 'https://coolcode.ca/robotwatch/'+idLink(r);
 const setHash = value => history.replaceState(null,'',location.pathname+location.search+value);
@@ -302,9 +303,19 @@ function choose(r,writeLink=true){
   for(const btn of $('cases').children)btn.setAttribute('aria-pressed',String(btn.dataset.case===current.id));
   story();
 }
+const httpSorts={requests:'requests',missing:'404s',redirects:'redirects'};
 function rebuild(){
   const term=$('search').value.trim().toLocaleLowerCase('en-CA');
-  const filter=$('filter').value,sort=$('sort').value;
+  const filter=$('filter').value;
+  const menu=$('sort');
+  for(const option of menu.options){
+    if(option.value==='day')continue;
+    const unavailable=filter==='study'||(filter==='http')!==Object.hasOwn(httpSorts,option.value);
+    if(unavailable&&option.selected)menu.value='day';
+    option.disabled=option.hidden=unavailable;
+  }
+  menu.disabled=filter==='study';
+  const sort=menu.value;
   const extras=local?[]:studies;
   const found=robotCasebook.directory(cases,extras,term,filter,sort);
   text('case-count',n(found.length)+' / '+n(cases.length+extras.length));
@@ -312,7 +323,8 @@ function rebuild(){
   const list=$('cases');list.replaceChildren();
   show('no-matches',!found.length);
   let empty='No matching files.';
-  if(term&&!local&&filter==='all')empty+=' The archive lists bursts of 100 or more views in five minutes and selected studies. Smaller spikes can go unlisted.';
+  if(term&&!local&&filter==='all')empty+=' The archive covers qualifying pageview bursts, automatic HTTP cases and selected studies. Smaller spikes can go unlisted.';
+  if(filter==='http'&&!httpCount)empty='No automatic HTTP cases have cleared the publication delay yet.';
   if(filter==='agents'&&!cases.some(robotWatchAgents))empty='No case has a published user-agent breakdown yet. The original five cases predate these counts.';
   if(filter==='network'&&!cases.some(hasNetwork))empty='No published network checks yet. The original cases predate collection. New cases need a supported crawler name and complete results.';
   if(local&&['network','agents'].includes(filter))empty='Imported CSV files contain counts only.';
@@ -326,10 +338,14 @@ function rebuild(){
     const btn=el('button',null,'case');
     btn.dataset.case=r.id;btn.setAttribute('aria-pressed',String(current===r));
     const study=r.kind==='study';
-    btn.append(el('span',pretty(r.day)+' · '+(local?localBursts.endTime(r)+' UTC':study?'Sitewide study':'Tool burst'),'stamp'),el('strong',r.name));
+    btn.append(el('span',pretty(r.day)+' · '+(local?localBursts.endTime(r)+' UTC':r.auto==='http'?'HTTP case':study?'Sitewide study':'Tool burst'),'stamp'),el('strong',r.name));
     if(study){
       btn.classList.add('study-entry');
+      if(r.auto==='http')btn.classList.add('http-entry');
       btn.append(el('small',r.title));
+      if(filter==='http'&&httpSorts[sort]){
+        btn.append(el('small',(r[sort]==null?'Unknown':n(Number(r[sort])))+' '+httpSorts[sort]));
+      }
     }else{
       const agents=robotWatchAgents(r);
       btn.append(track(r.peak,max),el('small',n(r.peak)+' in 5 min · '+n(r.views)+' total'),el('small',labels[r.kind]+
@@ -408,16 +424,18 @@ function useData(list,label='',focus=''){
   for(const study of studies)$('story').parentNode.append($(study.id));
   current=(local?cases:[...cases,...studies]).find(r=>r.id===focus)||null;
   show('case-guide',!local);
-  const studyOption=$('filter').querySelector('[value="study"]');
-  studyOption.hidden=studyOption.disabled=local;
+  if($('recent-http'))show('recent-http',!local);
+  for(const option of $('filter').querySelectorAll('[value="study"],[value="http"]'))option.hidden=option.disabled=local;
   other=null;clear();show('archive-ready',true);show('reset',local);show('go-back',local&&Boolean(archive));
   show('trends',!local&&Boolean(archive));
   show('crawlers',!local&&Boolean(archive));
   show('experiments',!local);show('behaviour',!local);show('requests',!local);show('downloads',!local);show('field-guide',!local);
   for(const feedback of document.querySelectorAll('[data-study-feedback]'))feedback.textContent='';
   featureCase();
+  const written=studies.length-httpCount;
   text('archive-status',local?label:n(cases.length)+(cases.length===1?' tool burst':' tool bursts')+' · '+
-    n(studies.length)+(studies.length===1?' sitewide study':' sitewide studies')+' · Dates in UTC');
+    (httpCount?n(httpCount)+(httpCount===1?' HTTP case':' HTTP cases')+' · ':'')+
+    n(written)+(written===1?' sitewide study':' sitewide studies')+' · Dates in UTC');
   show('load-error',false);
   warn(local?'Local results only. '+(archive?'This view cannot be shared by link.':'The public archive is currently unavailable.'):focus&&current?.id!==focus?'That case is unavailable. Showing the latest archive instead.':'');
   rebuild();
@@ -429,7 +447,7 @@ function route(){
     useData(archive.cases,'',study?.id||id);
     $(study?study.id:'archive').scrollIntoView();
   }
-  if(['#sources','#agent-method','#crawl-method','#coolcode-checks'].includes(location.hash))$(location.hash.slice(1)).open=true;
+  if(['#sources','#agent-method','#crawl-method','#http-method','#coolcode-checks'].includes(location.hash))$(location.hash.slice(1)).open=true;
 }
 window.addEventListener('hashchange',route);
 // These are documented examples. No question depends on an observed case or a visitor.
@@ -1387,8 +1405,8 @@ async function start(){
     if(location.hash.startsWith('#case='))$('archive').scrollIntoView();
     else if(location.hash){
       const id=location.hash.slice(1);
-      if(['sources','agent-method','crawl-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['ledger','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['sources','agent-method','crawl-method','http-method','coolcode-checks'].includes(id))$(id).open=true;
+      if(['ledger','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','http-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

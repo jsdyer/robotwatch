@@ -27,6 +27,9 @@ def build_fixture(root, data, instant='2026-12-27T00:00:00+00:00'):
             return datetime.fromisoformat(instant).astimezone(tz)
     destination = root / 'web/data/requests.json'
     destination.write_text(json.dumps(data))
+    # These fixtures rewind the clock to a reviewed study's original release.
+    # Keep newer automatic observations out of that simulated snapshot.
+    destination.with_name('http-cases.json').write_text(json.dumps(dict(version=1, cases=[])))
     with patch('datetime.datetime', Clock):
         build(root)
 

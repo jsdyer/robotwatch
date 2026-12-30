@@ -1,0 +1,191 @@
+/* Reusable inside narrow case cards and across all three site themes. */
+figure.http-case {
+  --hc-ink: #101f38;
+  --hc-panel: #1c3556;
+  --hc-sub: #c8d9ed;
+  --hc-line: #516e8c;
+  --hc-mint: #78ead2;
+  --hc-gold: #ffcf73;
+  --hc-coral: #ffac93;
+  display: block;
+  container-type: inline-size;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(12px, 3%, 24px);
+  color: #fff;
+  background: var(--hc-ink);
+  border-radius: 13px;
+  overflow-wrap: anywhere;
+  font: 15px/1.48 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+}
+figure.http-case * { box-sizing: border-box; min-width: 0 }
+figure.http-case figcaption {
+  font-weight: 760;
+  line-height: 1.18;
+  font-size: clamp(20px, 4cqi, 26px);
+  letter-spacing: -.025em;
+  color: white;
+}
+figure.http-case p { color: var(--hc-sub); font-size: 14px; margin: 8px 0 0; max-width: 80ch }
+figure.http-case button[type=button] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid #90a7c1;
+  margin: 0;
+  padding: 8px 12px;
+  color: white;
+  background: var(--hc-panel);
+  border-radius: 7px;
+  white-space: normal;
+  font: 650 14px/1.3 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  text-align: center;
+}
+figure.http-case button[type=button]:hover { background: #2d5177; filter: none }
+figure.http-case button[type=button][aria-pressed=true] {
+  color: var(--hc-ink);
+  background: var(--hc-gold);
+  border-color: var(--hc-gold);
+}
+figure.http-case :focus-visible { outline: 3px solid white; outline-offset: 3px }
+.http-case .hc-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.http-case .hc-options > button { flex: 1 1 auto }
+.http-case .hc-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.http-case .hc-metric { border-left: 3px solid var(--hc-mint); padding-left: 12px }
+.http-case .hc-number {
+  color: var(--hc-mint);
+  line-height: 1.13;
+  letter-spacing: -.025em;
+  font-size: clamp(21px, 4cqi, 28px);
+  font-weight: 740;
+}
+.http-case .hc-label { color: var(--hc-sub); font-size: 14px }
+.http-case .hc-mix {
+  margin-top: 16px;
+  display: flex;
+  height: 12px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.http-case .hc-missing { --tone: var(--hc-coral) }
+.http-case .hc-redirect { --tone: var(--hc-gold) }
+.http-case .hc-other { --tone: var(--hc-mint) }
+.http-case .hc-mix span, .http-case .hc-labels span::before { background: var(--tone) }
+.http-case .hc-labels { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 8px 0; font-size: 14px }
+.http-case .hc-labels span::before {
+  display: inline-block;
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 5px;
+}
+.http-case .hc-lab, .http-case .hc-timeline {
+  padding-top: 16px;
+  margin-top: 18px;
+  border-top: 1px solid var(--hc-line);
+}
+.http-case .hc-title { font-weight: 750; line-height: 1.26; font-size: 18px; color: white }
+.http-case .hc-steps {
+  background: var(--hc-panel);
+  padding: 14px;
+  border-radius: 8px;
+  display: grid;
+  gap: 9px;
+}
+.http-case .hc-step { display: grid; grid-template-columns: 8em 1fr; align-items: baseline; gap: 4px }
+.http-case .hc-steps code {
+  white-space: normal;
+  padding: 0;
+  font: 640 15px/1.4 ui-monospace, monospace;
+  color: white;
+  background: none;
+}
+.http-case .hc-steps .hc-result { color: var(--hc-coral) }
+.http-case .hc-correct .hc-result { color: var(--hc-mint) }
+figure.http-case p.hc-why { margin: 0; border-top: 1px solid var(--hc-line); padding-top: 10px; color: white }
+.http-case .hc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 10px }
+.http-case .hc-scale, .http-case .hc-ticks, .http-case .hc-clock { color: var(--hc-sub); font-size: 14px }
+.http-case .hc-graph {
+  height: clamp(88px, 20cqi, 145px);
+  margin: 14px 0 0;
+  border-bottom: 1px solid var(--hc-line);
+  display: flex;
+  background:
+    linear-gradient(to bottom, var(--hc-line) 1px, transparent 1px) 0 0 / 100% 50%,
+    linear-gradient(to right, var(--hc-line) 1px, transparent 1px) 0 0 / 25% 100%;
+  cursor: crosshair;
+}
+.http-case .hc-graph > span {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  align-items: end;
+}
+.http-case .hc-gap { background: repeating-linear-gradient(-45deg, #6783a7 0 2px, transparent 2px 5px) }
+.http-case .hc-bar {
+  width: 100%;
+  min-height: 2px;
+  margin-inline-end: 1px;
+  background: var(--hc-mint);
+  border-radius: 2px 2px 0 0;
+}
+.http-case .hc-selected { outline: 1px solid var(--hc-gold); outline-offset: -1px; z-index: 1 }
+.http-case .hc-selected .hc-bar { background: var(--hc-gold) }
+.http-case .hc-selected::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-bottom: 0;
+  border-top: 7px solid var(--hc-gold);
+}
+.http-case .hc-ticks { display: flex; justify-content: space-between; margin-top: 5px }
+figure.http-case input.hc-time[type=range] {
+  display: block;
+  margin: 0;
+  padding: 0;
+  height: 42px;
+  width: 100%;
+  border: none;
+  accent-color: var(--hc-gold);
+  cursor: pointer;
+  background: transparent;
+}
+.http-case .hc-value { color: var(--hc-gold); font-size: 17px; font-weight: 710; line-height: 1.3 }
+.http-case .hc-reading { display: grid; gap: 3px }
+@container (max-width: 455px) {
+  .http-case .hc-step { grid-template-columns: minmax(0,1fr); gap: 0 }
+  .http-case .hc-row button { flex: 1 1 auto }
+  .http-case .hc-stats { grid-template-columns: minmax(0,1fr) }
+  .http-case .hc-metric { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap }
+  .http-case .hc-bar { margin-inline-end: 0; border-radius: 0 }
+}
+@media (forced-colors: active) {
+  .http-case .hc-bar { background: LinkText }
+  .http-case .hc-selected .hc-bar { background: Highlight }
+  .http-case .hc-selected { outline: 2px solid CanvasText }
+  .http-case .hc-gap { background: GrayText }
+  .http-case [aria-pressed=true] { outline: 2px solid Highlight }
+}
+@media print {
+  figure.http-case { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  figure.http-case input.hc-time[type=range], figure.http-case .hc-row button[type=button] { display: none }
+}

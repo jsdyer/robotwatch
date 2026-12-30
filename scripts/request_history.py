@@ -320,12 +320,13 @@ def import_http(check_only):
 
 
 def main(check_only):
-    import behaviour, patterns, studies
+    import behaviour, http_cases, patterns, studies
     # Each import replaces the snapshot atomically. An outage in one feed
     # leaves its previous section intact and still allows the others to run.
     failed = []
     for label, fetch in [('HTTP history', import_http), ('crawler experiments', studies.main),
-                         ('crawler behaviour', behaviour.main), ('crawler patterns', patterns.main)]:
+                         ('crawler behaviour', behaviour.main), ('crawler patterns', patterns.main),
+                         ('automatic HTTP cases', http_cases.main)]:
         try:
             fetch(check_only)
         except Exception as error:
