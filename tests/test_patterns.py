@@ -239,7 +239,7 @@ class TestPatterns(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(patterns, 'ROOT', Path(tmp)), \
                 patch.object(request_history, 'ROOT', Path(tmp)), patch.object(patterns, 'datetime', Clock), \
                 patch.object(patterns, 'read', return_value=self.data) as read, patch('studies.main'), \
-                patch('behaviour.main'), patch('http_cases.main'), redirect_stdout(StringIO()):
+                patch('behaviour.main'), patch('http_cases.main'), patch('distributed_cases.main'), redirect_stdout(StringIO()):
             file = Path(tmp)/'web/data/requests.json'
             file.parent.mkdir(parents=True)
             file.write_text(json.dumps(self.base))

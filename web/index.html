@@ -53,6 +53,7 @@
 <p>Automated records wait at least 24 hours after the UTC day closes. The archive checks for releases every six hours. <a href="#sources">Sources and downloads</a></p>
 <p id="collector-status"></p></details>
 <!-- latest HTTP case -->
+<!-- latest distributed case -->
 <div id="load-error" class="box" hidden><h3>Archive unavailable</h3><p>Check the <a href="./data/archive.json">data file</a> or try again later. You can still <a href="#lab">use a local CSV</a>.</p></div>
 <div id="archive-ready" hidden>
 <button id="go-back" hidden>Restore public archive</button>
@@ -62,7 +63,7 @@
 <div class="flex"><h3>Browse files</h3><span class="mono" id="case-count"></span></div>
 <div class="filters">
 <label>Show<select id="filter">
-<option value="all">All files</option><option value="bursts">Tool bursts</option><option value="http">Automatic HTTP cases</option><option value="study">Sitewide studies</option><option value="direct">Tool screening</option><option value="agents">With user agents</option><option value="network">Network checks</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
+<option value="all">All files</option><option value="bursts">Tool bursts</option><option value="http">Automatic HTTP cases</option><option value="distributed">Distributed opens</option><option value="study">Sitewide studies</option><option value="direct">Tool screening</option><option value="agents">With user agents</option><option value="network">Network checks</option><option value="context">Indirect evidence</option><option value="unknown">Unresolved</option>
 </select></label>
 <label>Sort by<select id="sort"><option value="day">Most recent</option><option value="peak">Highest peak</option><option value="views">Most views</option><option value="duration">Longest</option>
 <option value="requests" hidden disabled>Most requests</option><option value="missing" hidden disabled>Most 404s</option><option value="redirects" hidden disabled>Most redirects</option></select></label>
@@ -181,6 +182,7 @@
 <!-- released HTTP study -->
 <!-- reviewed field cases -->
 <!-- automatic HTTP cases -->
+<!-- distributed cases -->
 <section id="experiments" class="chapter" aria-labelledby="experiment-title">
 <p class="eyebrow">Field experiments · HTTP requests</p>
 <div class="section-head"><h2 id="experiment-title">Which paths do robots take?</h2><a href="/observatory/#experiments">Follow one name over time →</a></div>
@@ -627,6 +629,10 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 <section id="method" class="chapter" aria-labelledby="how-title">
 <p class="eyebrow">Methods and sources</p><h2 id="how-title">What counts as a burst?</h2>
 <div class="box paper methods">
+<details id="distributed-method"><summary>How can a slow crawl get past a burst check?</summary>
+<p>The growth report first removes recognised automation, reloads and short suspicious bursts. The next check looks across tools. It looks for at least 60 remaining opens sharing one browser family on at least 30 networks over 20 minutes or more. A gap of more than eight minutes breaks the sequence. The check starts fresh each UTC day.</p>
+<p>At least three tools must each have ten or more opens across eight active minutes and eight networks. Two of those tools must have at least 20 opens each. Recorded first presses and meaningful actions protect nearby activity on that tool. Incomplete tracking and shared links can still produce false alarms. The growth report retains the original counts.</p>
+<p>Each case combines qualifying opens for one UTC day. A browser label can be imitated, and a network can serve many people. These are browser reports, separate from the HTTP request cases. Only closed dates at least 24 hours past UTC midnight can appear here. The six-hour import hides small groups and sometimes another count to prevent subtraction. <a href="./data/distributed-cases.json">Download released summaries</a> · <a href="#archive">Browse case files</a></p></details>
 <details id="http-method"><summary>When does a crawler get an automatic HTTP case?</summary>
 <p>Cloudflare sees requests for pages and files, even when the browser counter never runs. We group them by the crawler name in the user agent. One name can cover many machines, and anyone can claim a name. A high count alone cannot prove an attack.</p>
 <p>One recognised name earns one case per UTC day if it crosses any of these thresholds. A single request can contribute to several rules.</p>

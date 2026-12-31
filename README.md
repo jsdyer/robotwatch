@@ -6,7 +6,20 @@ By Jeffrey Dyer
 
 <!-- coolcode:guide -->
 Try Sitemap gaps to spot crawlers that reached pages outside a sitemap. Look for returning patterns across dates, then open a reviewed case to replay the evidence.
+Choose Distributed opens to see when a slow wave of browser reports crossed many networks and why those opens were set aside in the growth chart.
 <!-- /coolcode:guide -->
+
+## Distributed tool opens
+
+[Choose Distributed opens under Case files](https://coolcode.ca/robotwatch/#archive) to see flagged opens by tool or UTC hour. The first check recognises declared automation and short bursts. The second looks for sustained groups across many networks. For example, even a slow stream with only two opens a minute could reach 60 opens after 30 minutes. To qualify it must meet the [other checks](https://coolcode.ca/robotwatch/#distributed-method) as well. A shared link could qualify. Original traffic totals remain available, and network counts cannot identify visitors.
+
+The archive keeps one delayed case per qualifying UTC date. The [public file](https://coolcode.ca/robotwatch/data/distributed-cases.json) contains dates, totals, network counts, tool counts and hourly counts. Small groups and counts that could expose them by subtraction are withheld. The [Observatory](https://coolcode.ca/observatory/#patterns) reads that same release. The files are separate from automatic HTTP cases and five-minute burst statistics.
+
+### Refresh and publish distributed cases
+
+1. Use `python3 scripts/distributed_cases.py --check-only` to validate the [visitor service release](https://coolcode-visitor-api.jeffdyer.workers.dev/public/distributed-cases). Omit the flag to merge. The existing six-hour `scripts/request_history.py` job runs this step independently and preserves released cases in the distributed section of `web/data/requests.json`. An unreachable feed leaves saved files intact. A changed historical case, an early date or an unrecognised field fails validation.
+2. The Worker releases closed dates no earlier than 24 hours after UTC day end. The importer, offline build and browser each enforce the date limit. No Admin key or live counter call from the browser is needed. Keep new public fields consistent across `scripts/distributed_cases.py`, `scripts/distributed_pages.py` and the shared `distributed-case.mjs` and CSS in Robot Watch, Observatory and Admin. Never copy private input into a public fixture.
+3. Run the tests and build below, then push main or dispatch the existing Pages workflow. Check `data/distributed-cases.json` and the generated `cases/YYYY-MM-DD-distributed-opens/` page, record and sitemap for each newly released date. Without eligible cases the public file has an empty case list.
 
 ## Automatic HTTP cases
 

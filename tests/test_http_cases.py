@@ -74,7 +74,7 @@ class Cases(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(http_cases, 'ROOT', Path(tmp)), \
                 patch.object(http_cases, 'datetime', Time), patch.object(http_cases, 'read') as read, \
                 patch('request_history.import_http') as companion, patch('behaviour.main'), \
-                patch('studies.main'), patch('patterns.main'):
+                patch('studies.main'), patch('patterns.main'), patch('distributed_cases.main'):
             path = Path(tmp)/'web/data/http-cases.json'
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps(packet(first)))

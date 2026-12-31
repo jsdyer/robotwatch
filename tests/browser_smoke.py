@@ -30,6 +30,7 @@ out=root/'browser-checks'
 out.mkdir(exist_ok=True)
 data=json.loads((root/'dist/data/archive.json').read_text())
 released=json.loads((root/'dist/data/patterns.json').read_text())
+distributed=json.loads((root/'dist/data/distributed-cases.json').read_text())['cases']
 automatic=json.loads((root/'dist/data/http-cases.json').read_text())['cases']
 with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root/'dist'))) as http,sync_playwright() as p:
     threading.Thread(target=http.serve_forever,daemon=True).start()
@@ -128,8 +129,19 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
             page.fill('#search','')
         else:
             expect(page.locator('#no-match-note')).to_contain_text('publication delay')
+        page.select_option('#filter','distributed')
+        expect(page.locator('#cases button')).to_have_count(len(distributed))
+        if distributed:
+            page.locator('#cases button').first.click()
+            chart=page.locator('[data-auto="distributed"]:visible').locator('figure.dc-chart')
+            expect(chart).to_be_visible()
+            chart.get_by_role('button',name='By hour').click()
+            expect(chart.locator('.dc-note')).to_contain_text('UTC')
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        else:
+            expect(page.locator('#no-match-note')).to_contain_text('publication delay')
         page.select_option('#filter','study')
-        expect(page.locator('#cases button')).to_have_count(study_count-len(automatic))
+        expect(page.locator('#cases button')).to_have_count(study_count-len(automatic)-len(distributed))
         if page.locator('#mirendilbot').count():
             check_study_search(page, 'MirendilBot')
             expect(page.locator('#cases button:not(.study-entry)')).to_have_count(0)

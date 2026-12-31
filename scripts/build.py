@@ -89,6 +89,7 @@ def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime, timezone, timedelta
     from request_history import check
+    import distributed_cases, distributed_pages
     import mirendil, studies, behaviour, comparison, patterns, pattern_pages, http_cases, http_case_pages
     tool=metadata(root)
     output=root/'dist'
@@ -102,6 +103,7 @@ def build(root=ROOT):
     experiments = studies.check(requests.pop('studies', studies.EMPTY), today)
     observations = behaviour.check(requests.pop('behaviour', behaviour.EMPTY), today)
     field = patterns.check(requests.pop('patterns', patterns.EMPTY), today)
+    distributed = distributed_cases.check(requests.pop('distributed', distributed_cases.EMPTY), today)
     automatic = http_cases.check(json.loads((web/'data/http-cases.json').read_text()), today)
     reviewed = requests.pop('comparison', None)
     if reviewed is not None:
@@ -125,7 +127,7 @@ def build(root=ROOT):
     with tempfile.TemporaryDirectory(prefix='robotwatch-') as tmp:
         stage=Path(tmp)/'site'
         shutil.copytree(web,stage)
-        outputs = [('requests', requests), ('studies', experiments), ('behaviour', observations), ('patterns', field)]
+        outputs = [('requests', requests), ('distributed-cases', distributed), ('studies', experiments), ('behaviour', observations), ('patterns', field)]
         # Only a validated case may publish the optional comparison file.
         (stage/'data/comparison.json').unlink(missing_ok=True)
         if reviewed is not None:
@@ -228,6 +230,7 @@ def build(root=ROOT):
         page=page.replace('<!-- released HTTP study -->',section)
         page=pattern_pages.render(stage, page, field, origin, links, study_slugs)
         page=http_case_pages.render(stage, page, automatic, origin, links, study_slugs)
+        page=distributed_pages.render(stage, page, distributed, origin, links, study_slugs)
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)
         checked=escape(status['checked_at'][:16].replace('T',' '))
