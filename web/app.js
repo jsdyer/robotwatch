@@ -800,7 +800,7 @@ function compareDays(http){
     network.replaceChildren(el('span','Cloudflare','eyebrow'),el('b',n(r.requests)+' HTTP requests'),
       track(r.named,r.requests),el('p',n(r.named)+' ('+pct(r.named,r.requests)+') carried published crawler names or automation signals. The rest can include bots too.'));
     browser.replaceChildren(el('span','CoolCode counter','eyebrow'),el('b',n(r.views)+' reported pageviews'),
-      track(r.opens,r.views),el('p',n(r.opens)+' ('+pct(r.opens,r.views)+') counted as filtered opens. '+
+      track(r.opens,r.views),el('p',n(r.opens)+' ('+pct(r.opens,r.views)+') counted as filtered opens before burst and distributed crawl checks. '+
         (r.flagged===undefined?'The split for automation is unavailable.':n(r.flagged)+' pageviews showed signs of automation.')+
         ' Refreshes and unknown navigation types also stay out of opens.'));
     show('comparison-clue',Boolean(lead));

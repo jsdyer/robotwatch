@@ -101,6 +101,15 @@ class DistributedCases(unittest.TestCase):
             self.assertIn('data-auto="distributed"', (output/'index.html').read_text())
             folder = output/'cases'/slug
             self.assertEqual(json.loads((folder/'record.json').read_text()), item)
+            for html in [output/'index.html', folder/'index.html']:
+                page = html.read_text()
+                self.assertIn('Tool Growth and the homepage counter set these opens aside', page)
+                self.assertIn('This case covers distributed tool opens only', page)
+                self.assertIn('private Admin reports', page)
+                self.assertNotIn('They count on the homepage', page)
+            christmas = (output/'cases/2026-12-25-christmas-crawl/index.html').read_text()
+            self.assertIn('000120', christmas)
+            self.assertIn('This reading predates', christmas)
             for text in ['125 opens across 70 networks', 'demo-one', 'distributed-replay.mjs', '/assets/tool-finder.js',
                          'demo-one and demo-two together accounted for 105', 'at least 2 UTC hours',
                          '70, starting at 08:00 UTC', 'What raised suspicion?', '../../#tactics']:
