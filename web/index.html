@@ -39,7 +39,7 @@
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; CoolCode traffic</p>
 <h1>Was that a bot<span>?</span></h1>
 <p class="deck" id="spike-intro">Explore a spike in pageviews and check the evidence for automation.</p>
-<div class="hero-actions"><a class="case-jump" href="#archive">Browse case files ↓</a><a id="http-jump" href="#requests">Explore HTTP requests ↓</a></div></div>
+<div class="hero-actions"><a class="case-jump" href="#archive">Browse case files ↓</a><a id="http-jump" href="#requests">Explore HTTP requests ↓</a><a href="#tactics">Did a crawler cross a line? ↓</a></div></div>
 <img src="./mast.svg" width="348" height="148" alt="" class="mascot">
 </div></div></header>
 <main id="main" class="wrap" data-no-coolcode-discovery>
@@ -48,6 +48,7 @@
 <div class="section-head"><h2 id="archiveHeading">Case files</h2><p id="archive-status" role="status">Reading the public archive…</p></div>
 <details class="case-guide" id="case-guide"><summary>Which events become case files?</summary>
 <p><b>Tool bursts</b> appear automatically when one eligible tool reports at least 100 pageviews in five rolling minutes. The count includes automation and refreshes. It can also catch a popular link. <a href="#method">What the detector sees</a></p>
+<p><b>Distributed opens</b> can arrive slowly across tools and networks. They count on the homepage but the growth report sets them aside. <a href="#tactics">Read the evidence</a></p>
 <p><b>Automatic HTTP cases</b> flag unusually busy days under one crawler name. They can catch large waves of requests, redirects or missing pages even when the crawler never runs our page counter. <a href="#http-method">See the six rules</a></p>
 <p><b>Sitewide studies</b> explain unusual patterns across tools. We write these separately and keep them out of the burst graphs. A robot can request thousands of files without running the page counter. <a href="#patterns">See which patterns we look for automatically</a>. <a href="#requests">Follow HTTP requests</a></p>
 <p>Automated records wait at least 24 hours after the UTC day closes. The archive checks for releases every six hours. <a href="#sources">Sources and downloads</a></p>
@@ -183,6 +184,40 @@
 <!-- reviewed field cases -->
 <!-- automatic HTTP cases -->
 <!-- distributed cases -->
+<section id="tactics" class="chapter" aria-labelledby="tactics-title">
+<p class="eyebrow">Crawler behaviour · Evidence and limits</p>
+<div class="section-head"><h2 id="tactics-title">Did a crawler cross a line?</h2><a href="#experiments">Explore all six experiments ↓</a></div>
+<div class="tactic-grid">
+<article class="box paper">
+<h3>Did it visit pages we asked it to skip?</h3>
+<p>We published two matching sets of test pages. Our <a href="/robots.txt">robots.txt</a> asks crawlers to skip one set. Both sets are public.</p>
+<!-- crawl comparison -->
+<details><summary>What would make this a stronger finding?</summary>
+<p>Repeated visits after a crawler has refreshed its rules would be more concerning. We can’t see the copy it used. Anyone can send a request under another crawler’s name.</p>
+<p>The <a href="https://www.rfc-editor.org/rfc/rfc9309.html#section-2.4">crawler standard</a> allows caching and generally recommends refreshing within 24 hours. A crawler that successfully fetches the rules must follow the ones it can parse.</p>
+</details>
+</article>
+<article class="box paper">
+<h3>What else can look suspicious?</h3>
+<p>These examples come from separate records. We can’t tie them to the same visitor.</p>
+<details open><summary>Browser traffic that slips past a burst check</summary>
+<!-- distributed example -->
+<p>A browser can load pages and run the counter without anyone touching a control. Spread those opens across several tools and each tool may look quiet.</p>
+<p>The homepage counts eligible page loads, including repeat visits. The growth report checks tools again across networks and sets suspicious groups aside. That leaves the original count intact.</p>
+<p>Deliberately disguising a crawler to evade a site’s rules would be misleading. A common browser name and many networks alone can’t establish disguise, proxy use or intent.</p>
+<p><a href="#distributed-method">See the growth checks</a> · <a href="/about/#counting">How opens count</a></p>
+</details>
+<details><summary>Large numbers of missing pages</summary>
+<!-- missing example -->
+<p>One broken link template can produce thousands of different wrong addresses. A high 404 count alone doesn’t show someone was probing for private files or repeatedly trying the same page.</p>
+</details>
+<details><summary>Finding pages outside a sitemap</summary>
+<p>A crawler can follow an ordinary link to a page we left out of the sitemap. A sitemap lists places to look. An exclusion in robots.txt specifically asks crawlers to stay away.</p>
+<p><a href="#experiments">Compare listed and unlisted airport pages</a></p>
+</details>
+</article>
+</div>
+</section>
 <section id="experiments" class="chapter" aria-labelledby="experiment-title">
 <p class="eyebrow">Field experiments · HTTP requests</p>
 <div class="section-head"><h2 id="experiment-title">Which paths do robots take?</h2><a href="/observatory/#experiments">Follow one name over time →</a></div>

@@ -101,7 +101,9 @@ class DistributedCases(unittest.TestCase):
             self.assertIn('data-auto="distributed"', (output/'index.html').read_text())
             folder = output/'cases'/slug
             self.assertEqual(json.loads((folder/'record.json').read_text()), item)
-            for text in ['125 opens across 70 networks', 'demo-one', 'distributed-replay.mjs', '/assets/tool-finder.js']:
+            for text in ['125 opens across 70 networks', 'demo-one', 'distributed-replay.mjs', '/assets/tool-finder.js',
+                         'demo-one and demo-two together accounted for 105', 'at least 2 UTC hours',
+                         '70, starting at 08:00 UTC', 'What raised suspicion?', '../../#tactics']:
                 self.assertIn(text, (folder/'index.html').read_text())
             path.write_text(json.dumps(dict(source_data, distributed=packet(example('2098-06-04')))))
             with patch('datetime.datetime', Clock), self.assertRaises(ValueError):

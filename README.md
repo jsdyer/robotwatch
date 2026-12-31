@@ -222,6 +222,12 @@ GitHub checks the feed every six hours and on manual dispatch. Validated summari
 
 ## Expand or customize
 
+### Explain what a crawler did
+
+[Did a crawler cross a line?](https://coolcode.ca/robotwatch/#tactics) compares distinct pages reached under each reported name on the most recent released UTC date with paired allowed and excluded counts. It links to the most recent published distributed case and the most recent HTTP case that met the missing-page threshold. Each example stands on its own. Labels are claims. On December 26 the study and exclusion [launched together](https://github.com/jsdyer/jsdyer.github.io/commit/0ac535dd36fe59ef767787bd5cf270849eab5bf1), so a crawler could have cached an earlier rule.
+
+Edit the explanations in `web/index.html`, the example selection in `scripts/tactics.py` and the permanent growth case notes in `scripts/distributed_pages.py`. Keep observations separate from inferences about intent. The existing six-hour import updates the examples from the same validated, delayed files. For a manual refresh run `python3 scripts/request_history.py`, review the data changes, run the tests and `python3 scripts/build.py`, then push to main. Check the published comparison and case links. This section needs no new visitor reports, database reads or collection job.
+
 ### Compare smaller spikes in your own counts
 
 In [Try your data](https://coolcode.ca/robotwatch/#lab), choose a minimum of at least ten views in five minutes before selecting a CSV. The default is 100. Open a burst and use **Compare with** to check the last UTC minute of each peak and the count of minutes with activity in both peak windows. The earliest tied window wins. A timing match alone cannot identify a common source. Missing minutes count as idle. Import a complete day of anonymous minute totals where possible.

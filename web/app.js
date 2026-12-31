@@ -451,7 +451,7 @@ function route(){
     useData(archive.cases,'',study?.id||id);
     $(study?study.id:'archive').scrollIntoView();
   }
-  if(['#sources','#agent-method','#crawl-method','#http-method','#coolcode-checks'].includes(location.hash))$(location.hash.slice(1)).open=true;
+  if(['#sources','#agent-method','#crawl-method','#distributed-method','#http-method','#coolcode-checks'].includes(location.hash))$(location.hash.slice(1)).open=true;
 }
 window.addEventListener('hashchange',route);
 // These are documented examples. No question depends on an observed case or a visitor.
@@ -1410,7 +1410,7 @@ async function start(){
     else if(location.hash){
       const id=location.hash.slice(1);
       if(['sources','agent-method','crawl-method','distributed-method','http-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['ledger','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','distributed-method','http-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['ledger','tactics','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','distributed-method','http-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

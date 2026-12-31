@@ -549,3 +549,34 @@ pre{font:14px var(--mono);background:#eeedf4;color:var(--navy);padding:15px;over
 
 #minimum{width:10rem;max-width:100%;margin-left:.5rem}
 @media(max-width:620px){#minimum{display:block;margin:.4rem 0}}
+
+/* Every strip counts distinct test cards. The adjacent numbers also work in print. */
+.tactic-grid{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tactic-grid .paper{overflow-wrap:anywhere}
+.tactic-grid summary{color:var(--deep);line-height:1.4;padding:4px 0}
+.rule-plot{margin:18px 0 14px;padding:18px;border-radius:10px;background:var(--navy);color:white}
+.rule-plot figcaption{display:grid;gap:2px}
+.rule-plot figcaption span{color:#dfd8fb;font-size:14px}
+.rule-plot summary{color:var(--gold)}
+.rule-pair{padding-top:12px;margin-top:12px;border-top:1px solid #554c72}
+.rule-pair h4{font-size:16px;margin-bottom:8px}
+.rule-row{display:grid;grid-template-columns:5em 1fr 5em;align-items:center;gap:9px;margin-top:5px;font-size:14px}
+.rule-row b{text-align:right}
+.rule-strip{display:flex;gap:2px}
+.rule-strip i{flex:1;background:var(--sea);height:16px;border-radius:2px}
+.excluded .rule-strip i{background:var(--gold)}
+.rule-strip i.unseen{background:transparent;border:1px solid #958eb2}
+.rule-caution,.tactic-example{padding:11px 13px;border-left:4px solid var(--gold);background:#fff3d7}
+.tactic-example{border-color:var(--green);background:#e2f4ee}
+@media(max-width:880px){.tactic-grid{grid-template-columns:1fr}}
+@media(max-width:490px){
+ .rule-plot{padding:12px}
+ .rule-row{grid-template-columns:1fr auto;gap:4px;margin-top:9px}
+ .rule-strip{grid-column:1/-1;grid-row:2}
+ .rule-strip i{height:13px}
+}
+@media print{
+ main:has(#tactics:target)>:not(#tactics),#tactics:target .section-head a{display:none!important}
+ #tactics:target,#tactics:target .section-head,.tactic-grid{display:block!important}
+ .rule-plot{print-color-adjust:exact;break-inside:avoid}
+}

@@ -89,7 +89,7 @@ def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime, timezone, timedelta
     from request_history import check
-    import distributed_cases, distributed_pages
+    import distributed_cases, distributed_pages, tactics
     import mirendil, studies, behaviour, comparison, patterns, pattern_pages, http_cases, http_case_pages
     tool=metadata(root)
     output=root/'dist'
@@ -231,6 +231,7 @@ def build(root=ROOT):
         page=pattern_pages.render(stage, page, field, origin, links, study_slugs)
         page=http_case_pages.render(stage, page, automatic, origin, links, study_slugs)
         page=distributed_pages.render(stage, page, distributed, origin, links, study_slugs)
+        page=tactics.render(page, experiments, automatic, distributed)
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)
         checked=escape(status['checked_at'][:16].replace('T',' '))

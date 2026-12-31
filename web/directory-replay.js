@@ -177,7 +177,16 @@
     window.addEventListener('beforeprint', stop);
     root.querySelector('figure').hidden = false;
     selectTool();
-    new ResizeObserver(() => { if (grid.clientWidth) paint(); else stop(); }).observe(root);
+    // Painting changes the canvas height. Avoid resizing the observed case
+    // during delivery, and ignore height-only changes caused by that paint.
+    let lastWidth = grid.clientWidth;
+    new ResizeObserver(() => {
+      const width = grid.clientWidth;
+      if (width === lastWidth) return;
+      lastWidth = width;
+      if (width) requestAnimationFrame(paint);
+      else stop();
+    }).observe(root);
   }
 
   async function load(root) {
