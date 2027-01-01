@@ -1,0 +1,152 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createHmac,randomBytes} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import collector,{snapshot} from '../worker/collector.mjs';
+import feed from '../worker/feed.mjs';
+
+const endpoint='https://vps.example.org/coolcode-intake/v1';
+const archiveSchema=readFileSync(new URL('../worker/schema.sql',import.meta.url),'utf8');
+const day='2027-01-01',begin=Date.parse(day+'T00:00:00Z')/60000,end=begin+1440;
+const tools=Array.from({length:101},(_,i)=>({id:'t'+i,title:'Tool '+i,access:'browser',url:'https://coolcode.ca/t'+i+'/'}));
+const names=new Map(tools.map(t=>[t.id,t.title]));
+
+function db(t,schema){
+ const conn=new DatabaseSync(':memory:');
+ t.after(()=>conn.close());
+ conn.exec(schema);
+ return {conn,prepare(sql){
+  const p=conn.prepare(sql);
+  return {first:()=>p.get(),run:()=>p.run(),bind(...args){return {all:()=>({results:p.all(...args)}),first:()=>p.get(...args),run:()=>p.run(...args)}}};
+ }};
+}
+
+function fixture(t){
+ const key=randomBytes(32).toString('hex');
+ const ARCHIVE=db(t,archiveSchema);
+ const source=db(t,`CREATE TABLE count_minutes(tool,minute,total,type);
+   CREATE TABLE traffic_screened_minutes(tool,minute,measured,total);
+   CREATE TABLE traffic_open_minutes(tool,minute,total);
+   CREATE TABLE reach_minutes(tool,minute,measured,a,b,c);
+   CREATE TABLE detail_minutes(tool,minute,reason,browser,views);
+   CREATE TABLE crawler_minutes(tool,minute,family,status,views);
+   CREATE TABLE bot_days(day,family,views);
+   CREATE TABLE edge_days(day,until_ms,limited,packed,published);`);
+ for(let i=0;i<10;i++){
+  const tool='t'+i,minute=begin+i;
+  source.conn.prepare("INSERT INTO count_minutes VALUES(?,?,100,'pageview')").run(tool,minute);
+  source.conn.prepare('INSERT INTO traffic_screened_minutes VALUES(?,?,100,0)').run(tool,minute);
+  source.conn.prepare('INSERT INTO traffic_open_minutes VALUES(?,?,0)').run(tool,minute);
+  source.conn.prepare("INSERT INTO detail_minutes VALUES(?,?,'Googlebot','Other',100)").run(tool,minute);
+  source.conn.prepare("INSERT INTO crawler_minutes VALUES(?,?,'Googlebot','match',100)").run(tool,minute);
+  const bits=JSON.stringify({w0:i?0:4294967295});
+  source.conn.prepare('INSERT INTO reach_minutes VALUES(?,?,100,?,?,?)').run(tool,minute,bits,bits,bits);
+ }
+ source.conn.prepare("INSERT INTO bot_days VALUES(?,'Googlebot',1000)").run(day);
+ const edge={day,from:new Date(begin*60000).toISOString(),until:new Date(end*60000).toISOString(),sampled:false,requests:5000};
+ source.conn.prepare('INSERT INTO edge_days VALUES(?,?,0,?,?)').run(day,end*60000,
+  gzipSync(JSON.stringify(edge)).toString('base64'),JSON.stringify({day,bots:[{requests:2500}]}));
+ const local=[],batches=[];
+ const env={ARCHIVE,REPORTING_VPS:endpoint+'#'+key,REPORTS:{prepare(sql){
+  local.push(sql);
+  if(!sql.includes('FROM edge_days'))throw Error('Unexpected D1 query');
+  return source.prepare(sql);
+ }}};
+ let now=end+60;
+ t.mock.method(Date,'now',()=>now*60000);
+ const control={response:null};
+ t.mock.method(globalThis,'fetch',async (url,options)=>{
+  if(url==='https://coolcode.ca/')return new Response(null);
+  if(url==='https://coolcode.ca/api/v1/tools.json')return Response.json({schema:'coolcode.catalogue.v1',count:tools.length,tools});
+  assert.equal(url,endpoint);
+  assert.equal(options.method,'POST');
+  assert.equal(options.redirect,'manual');
+  const {body,headers}=options,time=headers['x-cc-time'];
+  assert.equal(time,String(now*60000));
+  assert.equal(headers['x-cc-signature'],createHmac('sha256',key).update(time+'\n'+body).digest('hex'));
+  assert.equal(body.includes(key),false);
+  const {v,op,items}=JSON.parse(body);
+  assert.equal(v,1);
+  assert.equal(op,'robot');
+  assert.ok(items.length>=1&&items.length<=8);
+  batches.push(items);
+  const injected=control.response?.(items);
+  if(injected)return injected;
+  return Response.json({results:items.map(([sql,args])=>{
+   assert.match(sql,/^(SELECT|WITH)\s/);
+   assert.doesNotMatch(sql,/edge_days|robot_/);
+   return {success:true,results:source.conn.prepare(sql).all(...args)};
+  })});
+ });
+ const archive=ARCHIVE.conn;
+ return {env,source,local,batches,control,archive,at:minute=>{now=minute},
+  run:()=>collector.scheduled({},env),state:key=>archive.prepare('SELECT value FROM robot_state WHERE key=?').get(key)?.value};
+}
+
+test('signed VPS reads match D1 output, batch affected tools, and read the HTTP summary only from D1',async t=>{
+ const {env,source,local,batches}=fixture(t);
+ const direct=await snapshot({ARCHIVE:env.ARCHIVE,REPORTS:source},begin,end,names);
+ const report=await snapshot(env,begin,end,names);
+ assert.deepEqual(report,direct);
+ assert.equal(report.cases.length,10);
+ assert.ok(report.comparison);
+ assert.ok(report.cases[0].reach);
+ assert.equal(local.length,1);
+ assert.match(local[0],/FROM edge_days/);
+ assert.deepEqual(batches.filter(b=>b[0][0].includes('reach_minutes')).map(b=>b.length),[8,2]);
+ assert.doesNotMatch(JSON.stringify(report),/w0|bits|minute":/);
+});
+
+test('malformed credentials never fall back to a stale REPORTS binding',async t=>{
+ const {env,local,batches}=fixture(t);
+ for(const value of ['',null,endpoint,endpoint+'#wrong',env.REPORTING_VPS.replace('https:','http:'),
+  env.REPORTING_VPS.replace('v1#','v1?key=#'),env.REPORTING_VPS.replace('https://','https://test@')]){
+  await assert.rejects(snapshot({...env,REPORTING_VPS:value},begin,end,names),/Reporting unavailable/);
+ }
+ assert.deepEqual(local,[]);
+ assert.deepEqual(batches,[]);
+});
+
+test('timeouts, redirects, malformed batches and rejected reads block publication without disclosing details',async t=>{
+ const {env,control,local}=fixture(t);
+ for(const response of [()=>{throw Error('private-error')},()=>new Response(null,{status:302}),
+  ()=>new Response('private-error',{status:503}),()=>new Response('not json'),()=>Response.json({results:[]}),
+  ()=>Response.json({results:[{success:false,results:[]}]}),()=>Response.json({results:[{success:true,results:[null]}]})]){
+  control.response=response;
+  await assert.rejects(snapshot(env,begin,end,names),{message:'Reporting unavailable'});
+ }
+ assert.deepEqual(local,[]);
+});
+
+test('outage during comparison preserves earlier checkpoint and release clock until a complete retry',async t=>{
+ const {env,archive,control,state,run,at,local}=fixture(t);
+ const old=JSON.stringify({day,minutes:1200,cases:[],bots:[]});
+ archive.prepare("INSERT INTO robot_state VALUES('check',?),('checkpoint',?)").run(String(end-10),old);
+ // Current-day reads succeed. Failure in the closed-day comparison must
+ // not be mistaken for an unavailable optional Cloudflare HTTP summary.
+ control.response=items=>items[0][0].includes('traffic_open_minutes')?new Response('private-error',{status:503}):null;
+ await assert.rejects(run(),/Archive check failed/);
+ assert.equal(local.length,1);
+ assert.equal(state('check'),String(end-10));
+ assert.equal(state('checkpoint'),old);
+ assert.deepEqual(JSON.parse(state('fault')),{minute:end+60,step:'previous-day',type:'reporting'});
+ assert.equal(archive.prepare('SELECT count(*) AS n FROM robot_days').get().n,0);
+ assert.equal(archive.prepare('SELECT count(*) AS n FROM robot_probes').get().n,1);
+ at(end+65);
+ control.response=null;
+ await run();
+ assert.equal(state('check'),String(end+65));
+ assert.equal(state('fault'),undefined);
+ const saved=archive.prepare('SELECT * FROM robot_days').all();
+ assert.equal(saved.length,1);
+ assert.equal(saved[0].release_at,end+1440);
+ assert.equal(JSON.parse(saved[0].record).cases.length,10);
+ assert.deepEqual((await (await feed.fetch(new Request('https://example.org/archive.json'),env)).json()).days,[]);
+ at(end+125);
+ control.response=()=>new Response('',{status:503});
+ await assert.rejects(run(),/Archive check failed/);
+ assert.equal(state('check'),String(end+65));
+ assert.deepEqual(archive.prepare('SELECT * FROM robot_days').all(),saved);
+});

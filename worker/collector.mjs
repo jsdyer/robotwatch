@@ -87,7 +87,40 @@ export function botRows(day,rows){
  return rows.filter(r=>allowedFamilies.has(r.family)&&Number.isSafeInteger(r.views)&&r.views>=settings.minimum)
   .map(r=>({day,family:r.family,views:r.views}));
 }
-const query=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
+// The private collector only accepts the reporting endpoint from its secret.
+// Never forward this secret, the signature or upstream error details to the feed.
+class ReportingUnavailable extends Error {
+ constructor(){super('Reporting unavailable')}
+}
+const utf8=new TextEncoder();
+class VPSReports {
+ constructor(config,edge){
+  const match=typeof config==='string'&&/^(https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+\/coolcode-intake\/v1)#([0-9a-f]{64})$/.exec(config);
+  if(!match)throw new ReportingUnavailable();
+  this.url=match[1];
+  this.key=crypto.subtle.importKey('raw',utf8.encode(match[2]),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  this.edge=edge;
+ }
+ async batch(items){
+  try{
+   if(!items.length||items.some(([sql])=>!/^\s*(SELECT|WITH)\s/i.test(sql)||/\bedge_days\b/i.test(sql)))throw Error();
+   const time=String(Date.now()),body=JSON.stringify({v:1,op:'robot',items});
+   const mac=await crypto.subtle.sign('HMAC',await this.key,utf8.encode(time+'\n'+body));
+   const signature=Array.from(new Uint8Array(mac),b=>b.toString(16).padStart(2,'0')).join('');
+   const response=await fetch(this.url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(settings.timeout),
+    headers:{'content-type':'application/json','x-cc-time':time,'x-cc-signature':signature},body});
+   if(response.status!==200){await response.body?.cancel();throw Error()}
+   const data=await response.json();
+   if(!Array.isArray(data?.results)||data.results.length!==items.length||
+      data.results.some(r=>r?.success!==true||!Array.isArray(r.results)||
+       r.results.some(row=>!row||typeof row!=='object'||Array.isArray(row))))throw Error();
+   return data.results.map(r=>r.results);
+  }catch{throw new ReportingUnavailable()}
+ }
+}
+const reports=env=>env.REPORTING_VPS===undefined?env.REPORTS:new VPSReports(env.REPORTING_VPS,env.REPORTS);
+const query=async(db,sql,...args)=>db instanceof VPSReports?(await db.batch([[sql,args]]))[0]:
+ (await db.prepare(sql).bind(...args).all()).results;
 
 // A crawler or automation signal takes precedence over a browser token.
 // The verified-bot verdict does not authenticate the particular family name.
@@ -276,7 +309,8 @@ export async function comparison(db,begin,end,cases,bots) {
  const day=date(begin);
  if(begin%1440||end-begin!==1440||day<launched.slice(0,10))return null;
  const first=Math.max(Date.parse(launched),begin*60000);
- const row=await db.prepare('SELECT packed,published FROM edge_days WHERE day=? AND until_ms=? AND limited=0')
+ const edgeDB=db instanceof VPSReports?db.edge:db;
+ const row=await edgeDB.prepare('SELECT packed,published FROM edge_days WHERE day=? AND until_ms=? AND limited=0')
    .bind(day,end*60000).first();
  if(!row?.published)return null;
  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(row.packed):Uint8Array.from(atob(row.packed),c=>c.charCodeAt(0));
@@ -308,8 +342,9 @@ export async function comparison(db,begin,end,cases,bots) {
 }
 
 export async function snapshot(env,begin,end,names) {
+ const db=reports(env);
  const day=date(begin),cases=[],candidates=[],totals=new Map(), groups=new Map();
- const rows=await query(env.REPORTS,`WITH r AS (
+ const rows=await query(db,`WITH r AS (
    SELECT tool,minute AS t,SUM(total) AS v FROM count_minutes
    WHERE type='pageview' AND minute>=?1 AND minute<?2 AND tool!='site' GROUP BY tool,minute
  ), s AS (SELECT tool,minute AS t,SUM(measured) AS m,SUM(measured-total) AS f FROM traffic_screened_minutes
@@ -322,27 +357,40 @@ export async function snapshot(env,begin,end,names) {
   groups.get(row.tool).push(row);
   totals.set(row.t,(totals.get(row.t)||0)+row.v);
  }
- const col='abc'[Math.floor(begin/1440)%3];
+ const col='abc'[Math.floor(begin/1440)%3],jobs=[];
+ const reach='SELECT minute, measured, '+col+' AS bits FROM reach_minutes WHERE minute>=? AND minute<? AND tool=?';
  for(const [tool,seq] of groups){
-  let index=0, maps=null;
-  for(const group of detect(seq)){
-   const identity={id:day+'-'+tool+'-'+(++index),tool,name:names.get(tool)};
-   if(seq[group.hi].t<reviewedThrough)continue; // Five reviewed opening cases already committed.
-   if(!maps)maps=await query(env.REPORTS,'SELECT minute, measured, '+col+' AS bits FROM reach_minutes WHERE minute>=? AND minute<? AND tool=?',begin,end,tool);
-   const item=summarize(seq,group,totals,probes,maps,identity);
-   cases.push(item);
-   if(item.checked===item.views)candidates.push({item,minutes:seq.slice(group.lo,group.hi+1),details:[]});
+  const bursts=detect(seq).map((group,index)=>({group,index:index+1}))
+   .filter(({group})=>seq[group.hi].t>=reviewedThrough); // Keep the original case numbering.
+  if(bursts.length)jobs.push({tool,seq,bursts});
+ }
+ // Bound temporary sketch data and share a round trip across affected tools.
+ const width=db instanceof VPSReports?8:1;
+ for(let offset=0;offset<jobs.length;offset+=width){
+  const page=jobs.slice(offset,offset+width);
+  const maps=db instanceof VPSReports?await db.batch(page.map(({tool})=>[reach,[begin,end,tool]])):
+   [await query(db,reach,begin,end,page[0].tool)];
+  for(const [i,{tool,seq,bursts}] of page.entries()){
+   for(const {group,index} of bursts){
+    const identity={id:day+'-'+tool+'-'+index,tool,name:names.get(tool)};
+    const item=summarize(seq,group,totals,probes,maps[i],identity);
+    cases.push(item);
+    if(item.checked===item.views)candidates.push({item,minutes:seq.slice(group.lo,group.hi+1),details:[]});
+   }
   }
  }
- const bots=botRows(day,await query(env.REPORTS,'SELECT family,views FROM bot_days WHERE day=? ORDER BY family',day));
- await addAgents(env.REPORTS,candidates,bots);
- await addDailyEvidence(env.REPORTS,begin,end,bots,cases,names);
+ const bots=botRows(day,await query(db,'SELECT family,views FROM bot_days WHERE day=? ORDER BY family',day));
+ await addAgents(db,candidates,bots);
+ await addDailyEvidence(db,begin,end,bots,cases,names);
  const record={day,cases,bots,health:health(probes),minutes:end-begin};
  // An unavailable HTTP archive must not prevent a browser day from sealing.
  try {
-  const totals=await comparison(env.REPORTS,begin,end,cases,bots);
+  const totals=await comparison(db,begin,end,cases,bots);
   if(totals)record.comparison=totals;
- }catch{console.warn('Optional daily HTTP comparison unavailable')}
+ }catch(error){
+  if(error instanceof ReportingUnavailable)throw error;
+  console.warn('Optional daily HTTP comparison unavailable');
+ }
  return record;
 }
 // Reuse the hourly check while yesterday is private. Stop ten minutes
@@ -354,11 +402,14 @@ async function retryComparison(env,existing,begin,end){
  try{
   const record=JSON.parse(existing.record);
   if(record.day!==date(begin)||record.minutes!==1440||'comparison' in record)return;
-  const totals=await comparison(env.REPORTS,begin,end,record.cases,record.bots);
+  const totals=await comparison(reports(env),begin,end,record.cases,record.bots);
   if(!totals||Date.now()>=cutoff)return;
   await env.ARCHIVE.prepare('UPDATE robot_days SET record=? WHERE day=? AND release_at=? AND record=?')
    .bind(JSON.stringify({...record,comparison:totals}),record.day,existing.release_at,existing.record).run();
- }catch{console.warn('Optional daily HTTP comparison retry unavailable')}
+ }catch(error){
+  if(error instanceof ReportingUnavailable)throw error;
+  console.warn('Optional daily HTTP comparison retry unavailable');
+ }
 }
 async function probe(db,minute){
  const t=Date.now();let elapsed;
@@ -380,6 +431,8 @@ async function collect(env,now,progress){
  const last=Number((await db.prepare("SELECT value FROM robot_state WHERE key='check'").first())?.value||0);
  if(now-last<55)return;
  const today=now-now%1440;
+ // In VPS mode, never claim a fresh check when there is no report to read.
+ if(env.REPORTING_VPS!==undefined&&now-today<30)return;
  progress.step='catalogue';
  let names;
  try{
@@ -398,6 +451,13 @@ async function collect(env,now,progress){
    const fallback=row&&JSON.parse(row.value);
    if(!fallback||now-fallback.asOf>1440)throw e;
    names=new Map(fallback.tools);
+ }
+ // Finish all required remote reads before sealing a day or replacing a
+ // checkpoint. A 503 during a migration must leave prior publication intact.
+ let prepared;
+ if(env.REPORTING_VPS!==undefined){
+  progress.step='current-day';
+  prepared=await snapshot(env,today,now-5,names);
  }
  progress.step='previous-day';
  // A full day is still available for almost 24 hours after it closes.
@@ -421,7 +481,7 @@ async function collect(env,now,progress){
  }
  if(now-today>=30){
   progress.step='current-day';
-  const partial=await snapshot(env,today,now-5,names);
+  const partial=prepared??await snapshot(env,today,now-5,names);
   progress.step='checkpoint';
   await state(db,'checkpoint',JSON.stringify(partial));
  }
@@ -435,7 +495,7 @@ export default {
   try{await collect(env,now,progress)}
   catch(e){
    // Keep only a bounded failure category. Never persist a query, message or response.
-   const type=/D1_|SQLITE/.test(e.message)?'storage':
+   const type=e instanceof ReportingUnavailable?'reporting':/D1_|SQLITE/.test(e.message)?'storage':
     /aggregate/.test(e.message)?'counts':e instanceof SyntaxError?'format':e.name==='TimeoutError'?'timeout':'failed';
    await state(env.ARCHIVE,'fault',JSON.stringify({minute:now,step:progress.step,type}));
    throw Error('Archive check failed');
