@@ -4,6 +4,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 from urllib.request import Request, urlopen
+from singapore import check_study, check_window
 from usage_export import check_grid, check_allowance
 from refresh import ROOT, day, require, keys, integer, EXCLUDED_TOOLS, FAMILIES, INDEXING_FAMILIES
 
@@ -33,7 +34,7 @@ PROBE_KINDS = set(('admin_panels api_probe backup_files boaform camera_dvr cgi_b
 PROBE_START = '2026-12-26'
 PROBE_SLOTS = 288
 PORT_EPOCH = day('2026-12-26')
-PANELS = SIGNALS | {'probes', 'portWindow', 'timeGrid', 'allowance'}
+PANELS = SIGNALS | {'probes', 'portWindow', 'timeGrid', 'allowance', 'workerStudy', 'workerWindow'}
 
 
 def check_port_window(panel, stamp):
@@ -306,6 +307,10 @@ def check(data, latest, *, stored=False):
             check_probes(packet['probes'], stamp)
         if 'portWindow' in packet:
             check_port_window(packet['portWindow'], stamp)
+        if 'workerWindow' in packet:
+            check_window(packet['workerWindow'], stamp)
+        if 'workerStudy' in packet:
+            check_study(packet['workerStudy'])
         check_grid(packet)
         if 'allowance' in packet:
             check_allowance(packet['allowance'])
@@ -351,6 +356,9 @@ def merge(old, new, latest, names):
         # counts across retries or drop a previously covered interval.
         # Preserve historical resource readings if the latest pass lacks
         # one source. These are independent of HTTP family corrections.
+        for field in ('workerStudy','workerWindow'):
+            if field in previous and field not in updated:
+                updated[field] = previous[field]
         if 'allowance' in previous:
             merged = previous['allowance'].copy()
             for k, v in updated.get('allowance', {}).items():

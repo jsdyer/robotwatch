@@ -1,0 +1,232 @@
+"""Delayed, aggregate-only case study. No per-request fields cross the release boundary."""
+import csv
+from datetime import date, timedelta
+from refresh import integer, keys, require
+
+DAY = '2027-01-01'
+SLUG = DAY + '-singapore'
+MAX = 2**53 - 1
+
+
+def gap(a, b):
+    require(a >= b and (a == b or a - b >= 10))
+
+
+def pair(calls, singapore):
+    if calls is not None:
+        integer(calls, 10, MAX)
+    if singapore is not None:
+        integer(singapore, 10, MAX)
+        require(calls is not None)
+        gap(calls, singapore)
+
+
+def check_study(panel):
+    keys(panel, 'version hours singapore peak')
+    integer(panel['version'], 1, 1)
+    for series in (panel['hours'], panel['singapore']):
+        require(isinstance(series, list) and len(series) == 24)
+    require(any(x is not None for x in panel['hours']))
+    for calls, singapore in zip(panel['hours'], panel['singapore']):
+        pair(calls, singapore)
+    p = panel['peak']
+    if p is None:
+        return
+    keys(p, 'minute calls singapore')
+    integer(p['minute'], 0, 1439)
+    integer(p['calls'], 10, MAX)
+    pair(p['calls'], p['singapore'])
+    h = p['minute'] // 60
+    total, sin = panel['hours'][h], panel['singapore'][h]
+    require(total is not None)
+    gap(total, p['calls'])
+    if p['singapore'] is not None:
+        require(sin is not None)
+        gap(sin, p['singapore'])
+        gap(total - sin, p['calls'] - p['singapore'])
+
+
+WINDOWS = ((788, 60), (824, 1), (1180, 60))
+
+
+def check_window(panel, stamp):
+    require(stamp == DAY)
+    keys(panel, 'version rows')
+    integer(panel['version'], 1, 1)
+    rows = panel['rows']
+    require(isinstance(rows, list) and len(rows) == len(WINDOWS))
+    for row, (start, duration) in zip(rows, WINDOWS):
+        require(isinstance(row, list) and len(row) == 8)
+        integer(row[0], start, start)
+        integer(row[1], duration, duration)
+        pair(row[2], row[3])
+        for n in row[4:]:
+            if n is not None:
+                integer(n, 10, MAX)
+    # The minute is already inside the first hour. Recheck disclosure by subtraction.
+    first, minute = rows[:2]
+    for x, y in zip(first[2:], minute[2:]):
+        if x is not None and y is not None:
+            gap(x, y)
+    if first[3] is not None and minute[3] is not None:
+        gap(first[2] - first[3], minute[2] - minute[3])
+
+
+def field_notes(panel):
+    if panel is None:
+        return ''
+    rows = panel['rows']
+    header = ''.join(f'<th scope="col">{h//60:02}:{h%60:02}<br><small>{m} min</small></th>'
+                     for h, m in WINDOWS)
+    def group(title, labels, start):
+        result = f'<tr><th colspan="4">{title}</th></tr>'
+        for index, label in enumerate(labels, start):
+            cells = ''.join(f'<td>{value(row[index])}</td>' for row in rows)
+            result += f'<tr><th scope="row">{label}</th>{cells}</tr>'
+        return result
+    workers = group('Where the Worker ran', ['Worldwide', 'Singapore'], 2)
+    zone = group('Web requests from addresses mapped to Singapore',
+                 ['Homepage', 'Price Atlas data', 'Event Radar data', 'Care Compass'], 4)
+    before, after = rows[0][3], rows[2][3]
+    change = ''
+    if before and after:
+        change = (f'<p>In the hour starting at 13:08 UTC, Singapore handled <b>{before:,}</b> Worker calls. '
+                  f'In the hour starting at 19:40 UTC, it handled <b>{after:,}</b>.</p>')
+    return f"""<div class="sg-window"><h4>What else was happening at the same time?</h4>
+{change}
+<table><caption>1 January 2027 · UTC start and duration</caption>
+<thead><tr><th scope="col">Measure</th>{header}</tr></thead>
+<tbody>{workers}{zone}</tbody></table>
+<p>The 13:44 minute falls inside the first hour. It’s a closer look at that hour, so don’t add the columns.
+A dash means there’s no published count.</p>
+<p>Cloudflare separately estimated successful GET requests (HTTP 200) for two pages and two data files.
+Their location comes from the connecting address. A page can load more than one file.
+Even identical counts would leave us unable to pair a website request with a Worker call.</p>
+<details><summary>Which addresses did we count?</summary>
+<p>We compared <code>/</code>, <code>/priceatlas/quick.json</code>, <code>/eventradar/regions.json</code>
+and <code>/carecompass/</code>. These selected paths give context for the spike and cover only part of site activity.
+The two hour-long windows were chosen after seeing the traffic, so they can’t tell us how typical this was.</p>
+</details></div>"""
+
+
+def write_csv(stage, panels):
+    with (stage/'data'/'worker-hours.csv').open('w', encoding='utf-8', newline='') as handle:
+        output = csv.writer(handle, lineterminator='\n')
+        output.writerow(['version', 'utc_day', 'hour_utc', 'worldwide_calls', 'singapore_calls',
+                         'day_peak_minute_utc', 'peak_worldwide_calls', 'peak_singapore_calls'])
+        for stamp, study in sorted(panels.items()):
+            p = study['peak']
+            for h, (calls, sin) in enumerate(zip(study['hours'], study['singapore'])):
+                peak = [None]*3
+                if p and p['minute']//60 == h:
+                    peak = [f"{h:02}:{p['minute']%60:02}", p['calls'], p['singapore']]
+                output.writerow([1, stamp, f'{h:02}', calls, sin, *peak])
+
+
+def lead(study):
+    p = study['peak']
+    if p and p['singapore'] is not None:
+        time = f"{p['minute']//60:02}:{p['minute']%60:02}"
+        return (f"At {time} UTC, the busiest minute worldwide, Cloudflare ran "
+                f"<b>{p['singapore']:,} of {p['calls']:,}</b> calls in Singapore "
+                f"({100*p['singapore']/p['calls']:.1f}%).")
+    h = max((i for i, n in enumerate(study['singapore']) if n is not None),
+            key=lambda i: study['singapore'][i])
+    return (f"The largest published Singapore count came in the hour starting at {h:02}:00 UTC. "
+            f"That centre handled <b>{study['singapore'][h]:,} of {study['hours'][h]:,}</b> calls worldwide.")
+
+
+def value(n):
+    return f'{n:,}' if n is not None else '—'
+
+
+def table(study):
+    rows = ''.join(f'<tr><th scope="row">{h:02}:00</th><td>{value(t)}</td><td>{value(s)}</td></tr>'
+                   for h, (t, s) in enumerate(zip(study['hours'], study['singapore'])))
+    return ('<table><caption>1 January 2027 · Calls by hour · Dashes mean no published figure</caption>'
+            '<thead><tr><th>UTC start</th><th>Worldwide</th><th>Singapore</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table>')
+
+
+INTRO = ('CoolCode uses a small program called a Worker to answer API requests, handle backup reports '
+         'and run scheduled jobs. Each time the program runs counts as one call. One page can make several calls.')
+METHOD = """<p><b>What can we tell?</b> SIN is Cloudflare’s code for its Singapore data centre.
+It tells us where Cloudflare processed a call. Routing and proxies can separate that location from
+the caller. We can’t identify a person, a company or a bot from these counts.</p>
+<p><b>Why look here?</b> Moving the database to a server changed where we save reports.
+An old page, a retry or a browser checking permissions can still call the Worker.
+These totals alone can’t distinguish those possibilities or prove a replay.</p>
+<p>Figures are estimates for one visitor API Worker, including scheduled jobs. The hourly chart uses UTC clock hours.
+Singapore calls are included in the worldwide total. We withhold small groups and counts that would expose them.
+A gap can also mean missing measurements. It never establishes a quiet hour.</p>"""
+SOURCES = """<p class="quiet"><a href="./data/worker-hours.csv" download>Hourly figures (CSV)</a> · <a href="./data/requests.json">Source data</a> · <a href="https://developers.cloudflare.com/workers/observability/metrics-and-analytics/">Cloudflare metrics</a> · <a href="#allowance">Daily limits</a></p>"""
+
+
+def render(stage, page, requests, origin, links, slugs, today):
+    latest = (today - timedelta(days=2)).isoformat()
+    panels = {}
+    window = None
+    for packet in requests['days']:
+        if 'workerWindow' in packet:
+            require(packet['day'] <= latest)
+            check_window(packet['workerWindow'], packet['day'])
+            window = packet['workerWindow']
+        if 'workerStudy' in packet:
+            require(date.fromisoformat(packet['day']).isoformat() == packet['day'] <= latest)
+            check_study(packet['workerStudy'])
+            panels[packet['day']] = packet['workerStudy']
+    write_csv(stage, panels)
+    study = panels.get(DAY)
+    ready = study and any(n is not None for n in study['singapore'])
+    chart = '<div id="sg-chart"></div>' if panels else ''
+    snapshot = next((r for r in window['rows'][1::-1] if r[3] is not None), None) if window else None
+    if not ready and snapshot is None:
+        wait = ('The 1 January 2027 case can appear after 3 January at 00:00 UTC, once the archive verifies the figures.'
+                if latest < DAY else 'We’re waiting for a publishable Singapore breakdown for 1 January 2027.')
+        earlier = f'<p>{INTRO}</p>{chart}{METHOD}{SOURCES}' if panels else ''
+        pending = f"""<section class="chapter box sg" id="singapore" aria-labelledby="sg-title">
+<p class="eyebrow">Cloudflare · Worker calls</p>
+<h2 id="sg-title">How busy was the Singapore data centre?</h2>
+<p>{wait} The location describes where a program ran. People making requests could be anywhere.</p>{earlier}</section>"""
+        return page.replace('<!-- Singapore preview -->', pending).replace('<!-- Singapore study -->', '')
+    title = 'How much of the rush passed through Singapore?'
+    if snapshot:
+        start, duration, calls, sin = snapshot[:4]
+        span = 'minute' if duration == 1 else 'hour'
+        summary = (f"In the {span} starting at {start//60:02}:{start%60:02} UTC, "
+                   f"Cloudflare ran <b>{sin:,} of {calls:,}</b> calls in Singapore ({100*sin/calls:.1f}%).")
+    else:
+        summary = lead(study)
+    hours = table(study) if study else ''
+    reading = (f'<details><summary>Read the case figures as a table</summary>{hours}</details>' if study
+               else '<p>We have selected intervals for this case. The full hourly breakdown is missing.</p>')
+    notes = field_notes(window)
+    section = f"""<section class="box paper study" id="singapore" data-name="Singapore · Cloudflare"
+data-day="{DAY}" aria-labelledby="sg-title" data-keywords="Worker calls API automation location SIN retry cost">
+<p class="eyebrow">1 January 2027 UTC · Visitor API</p>
+<h3 id="sg-title" tabindex="-1">{title}</h3>
+<div class="actions"><a href="./cases/{SLUG}/">Permanent page</a><button data-study-copy>Copy link</button><button data-study-print>Print study</button></div>
+<p class="quiet small" data-study-feedback role="status"></p>
+<p class="sg-lead">{summary}</p><p>{INTRO}</p>{chart}
+{reading}
+{notes}{METHOD}{SOURCES}<p class="print-link">{origin}cases/{SLUG}/</p></section>"""
+    url = f'{origin}cases/{SLUG}/'
+    sources = SOURCES.replace('href="./data/', 'href="../../data/').replace('href="#', 'href="../../#')
+    article = f"""<!doctype html><html lang="en-CA"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title} · Robot Watch</title><link rel="canonical" href="{url}">
+<meta name="description" content="A comparison of CoolCode’s Visitor API calls worldwide and in Singapore on 1 January 2027, with evidence and limits.">
+<link rel="icon" href="../../favicon.svg"><link rel="stylesheet" href="../../style.css"><link rel="stylesheet" href="../../singapore.css">
+</head><body><main class="study-page box paper sg">
+<a href="../../#singapore">Explore the case in Robot Watch →</a>
+<p class="eyebrow">1 January 2027 UTC · Visitor API</p><h1>{title}</h1>
+<p class="sg-lead">{summary}</p><p>{INTRO}</p>{hours or reading}
+{notes}{METHOD}{sources}<p>By Jeffrey Dyer · <a href="/">CoolCode.ca</a> · <a href="/report/?tool=robotwatch">Corrections</a></p>
+</main></body></html>"""
+    dest = stage/'cases'/SLUG
+    dest.mkdir(parents=True)
+    (dest/'index.html').write_text(article, encoding='utf-8')
+    links.insert(0, f'<li><a href="./cases/{SLUG}/">Singapore · {DAY} · Visitor API study</a></li>')
+    slugs.append(SLUG)
+    preview = f'<aside class="box sg"><p class="eyebrow">Singapore · 1 Jan 2027 UTC</p><p>{summary} <a href="#singapore">Open the case →</a></p></aside>'
+    return page.replace('<!-- Singapore preview -->', preview).replace('<!-- Singapore study -->', section)

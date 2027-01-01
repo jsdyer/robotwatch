@@ -5,8 +5,20 @@ By Jeffrey Dyer
 [Explore the case archive](https://coolcode.ca/robotwatch/) · [Library contributions](https://coolcode.ca/robotwatch/libraries/) · [Download JSON](https://coolcode.ca/robotwatch/data/archive.json)
 
 <!-- coolcode:guide -->
-See how much data a crawler can use in a day. Compare the traffic with a Canadian hosting plan, check database limits, find the busiest hours and follow repeated sweeps by tool. Explore Probe Watch and learn when to report a cyber incident in Canada.
+See how much data a crawler can use in a day. Compare the traffic with a Canadian hosting plan, check database limits, find the busiest hours and follow repeated sweeps by tool. Explore Probe Watch and learn when to report a cyber incident in Canada. Compare when Cloudflare ran CoolCode’s Worker in Singapore with activity worldwide.
 <!-- /coolcode:guide -->
+
+## Singapore and the visitor API
+
+[Compare the hours](https://coolcode.ca/robotwatch/#singapore) · [Worker hours CSV](https://coolcode.ca/robotwatch/data/worker-hours.csv)
+
+Each call is one execution of the CoolCode visitor API Worker, including scheduled jobs. SIN identifies the Cloudflare centre where the work ran. The caller can be elsewhere. These estimates cannot establish a caller’s identity, replay, coordinated activity, network ownership, a charge or malicious intent. Browser pageviews, HTTP requests, database work and Worker calls have different units.
+
+* The optional `workerStudy` panel in each [released date](https://coolcode.ca/robotwatch/data/requests.json) contains 24 worldwide totals and 24 Singapore counts. Each hour begins on the hour UTC. The peak is the busiest recorded UTC minute worldwide, with the earlier minute winning a tie. The CSV includes these peak fields once on the corresponding hourly row. The peak is already part of that hour. A missing cell can reflect an unavailable observation or suppression. We publish groups of at least ten and check that subtraction cannot expose a smaller group within the breakdown.
+* The optional January 1 panel `workerWindow` records three selected intervals, 13:08–14:08, 13:44–13:45 and 19:40–20:40 UTC. The minute is part of the first interval. Each row gives the start minute, duration, Worker calls worldwide and at SIN, followed by successful HTTP GET requests from addresses geolocated to Singapore for `/`, `/priceatlas/quick.json`, `/eventradar/regions.json` and `/carecompass/`. The two series have different location labels. The windows were selected after seeing the spike and do not form a representative sample. Read them in the source JSON, separately from the clock-hour CSV.
+* The share uses only hours with both counts, summing Singapore and worldwide calls separately before dividing. The initial selection is the highest published Singapore hour. A marker compares it with the same UTC hour on the preceding seven calendar dates, requiring at least three published Singapore counts. The median is the middle value or the mean of the middle two. Routing changes, our own checks and software releases can affect these figures.
+* The existing six-hour archive job ingests [delayed data](https://github.com/jsdyer/jsdyer.github.io/blob/main/services/cloudflare-edge/worker-study.mjs). The 1 January 2027 case enters search, the casebook and the sitemap when that date has a released Singapore reading, no earlier than 3 January 2027 UTC. An older-day chart can appear first. The reviewed windows can support the case if the hourly source is missing. We never use the 13:08 window in place of the 13:00 hour. The [builder](scripts/singapore.py) writes the printable page and CSV from the same checked release. A retry that omits a study keeps the earlier one. A correction replaces a complete panel.
+* To refresh locally, run `python3 scripts/request_history.py`, inspect the public archive diff, then run the tests and build below. Use the existing Pages workflow for publication. The chart only reads the shared public archive. Date choices and hour selections stay in this tab.
 
 ## What the traffic uses
 

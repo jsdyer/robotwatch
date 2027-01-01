@@ -202,6 +202,7 @@ def build(root=ROOT):
     from datetime import datetime, timezone, timedelta
     from request_history import check
     from probe_export import export_probes
+    import singapore
     from usage_export import export_usage
     import distributed_cases, distributed_pages, open_reviews, tactics
     import mirendil, studies, behaviour, comparison, patterns, pattern_pages, http_cases, http_case_pages
@@ -355,6 +356,7 @@ def build(root=ROOT):
         page=pattern_pages.render(stage, page, field, origin, links, study_slugs)
         page=http_case_pages.render(stage, page, automatic, origin, links, study_slugs)
         page=distributed_pages.render(stage, page, distributed, origin, links, study_slugs)
+        page=singapore.render(stage, page, requests, origin, links, study_slugs, today)
         page=tactics.render(page, experiments, automatic, distributed)
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)
@@ -363,7 +365,7 @@ def build(root=ROOT):
         page=page.replace('<p id="collector-status"></p>',f'<p id="collector-status">Last archive check · {checked} UTC. {released}</p>')
         # One cached copy of the old replay would make a new page quietly
         # ignore the receiver checks. Version code and styles by content.
-        for asset in ('app.js','requests.js','probe-watch.js','probe-watch.css','traffic-lens.js','traffic-lens.css','burst-window.js','burst-window.css','named-traffic.js','named-traffic.css','activity-clock.js','activity-clock.css','campaigns.js','campaigns.css','allowance.js','allowance.css'):
+        for asset in ('app.js','requests.js','probe-watch.js','probe-watch.css','traffic-lens.js','traffic-lens.css','burst-window.js','burst-window.css','named-traffic.js','named-traffic.css','activity-clock.js','activity-clock.css','campaigns.js','campaigns.css','allowance.js','allowance.css','singapore.js','singapore.css'):
             stamp=hashlib.sha256((stage/asset).read_bytes()).hexdigest()[:16]
             page=page.replace(f'"./{asset}"', f'"./{asset}?v={stamp}"')
         path.write_text(page)

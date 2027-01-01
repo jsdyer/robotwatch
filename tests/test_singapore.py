@@ -1,0 +1,103 @@
+import csv
+import sys
+import unittest
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
+from request_history import START, merge
+from singapore import DAY, SLUG, check_study, check_window, render
+
+
+def sample():
+    return dict(version=1, hours=[100]*23+[None], singapore=[40]*22+[None]*2,
+                peak=dict(minute=110, calls=30, singapore=20))
+
+
+class WorkerStudyTests(unittest.TestCase):
+    def setUp(self):
+        self.empty = dict(start=START, through=None, days=[], names={})
+        self.row = dict(day=DAY, sampled=False, partial=False, bots=[], workerStudy=sample())
+        self.feed = dict(start=START, through=DAY, days=[self.row])
+        self.day = date.fromisoformat(DAY)
+
+    def test_release_gate_and_retry(self):
+        with self.assertRaises(ValueError):
+            merge(self.empty, self.feed, date(2026, 12, 31), {})
+        good = merge(self.empty, self.feed, self.day, {})
+        self.row.pop('workerStudy')
+        self.assertEqual(good, merge(good, self.feed, self.day, {}))
+        self.row.update(partial=True, workerStudy=dict(sample(), peak=None))
+        updated = merge(good, self.feed, self.day, {})['days'][0]
+        self.assertIsNone(updated['workerStudy']['peak'])
+        self.assertFalse(updated['partial'])
+
+    def test_reject_small_groups_complements_and_undeclared_fields(self):
+        check_study(sample())
+        for invalid in [dict(hours=[12]*23),dict(singapore=[3]*24),dict(hours=[45]*24),
+                        dict(singapore=[40]*24),dict(ip='example'),dict(hours=[True]*24),
+                        dict(peak=dict(minute=10,calls=77,singapore=20)),
+                        dict(peak=dict(minute=10,calls=50,singapore=39)),
+                        dict(peak=dict(minute=10,calls=50,singapore=49)),
+                        dict(peak=dict(minute=1440,calls=30,singapore=None))]:
+            with self.subTest(invalid=invalid),self.assertRaises(ValueError):
+                check_study(dict(sample(),**invalid))
+
+    def test_separate_zone_counts_stay_in_the_one_approved_case(self):
+        panel = dict(version=1, rows=[[788,60,1000,400,250,150,110,70],
+                                    [824,1,100,80,50,40,20,None],
+                                    [1180,60,440,90,None,None,None,None]])
+        self.row['workerWindow'] = panel
+        merged = merge(self.empty, self.feed, self.day, {})
+        self.row.pop('workerWindow')
+        self.assertEqual(merge(merged, self.feed, self.day, {}), merged)
+        with self.assertRaises(ValueError):
+            check_window(panel, '2026-12-31')
+        for key, value in [(0,799),(1,2),(2,81),(3,4),(4,246),(7,'source')]:
+            old = panel['rows'][1][key]
+            panel['rows'][1][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                check_window(panel, DAY)
+            panel['rows'][1][key] = old
+        with TemporaryDirectory() as tmp:
+            stage = Path(tmp)
+            (stage/'data').mkdir()
+            html = render(stage, '<!-- Singapore study -->', merged, 'https://coolcode.ca/robotwatch/', [], [], date(2027,1,3))
+            self.assertIn('13:44', html)
+            self.assertIn('Worker calls', html)
+            self.assertIn('Price Atlas data', (stage/'cases'/SLUG/'index.html').read_text())
+        with TemporaryDirectory() as tmp:
+            stage = Path(tmp)
+            (stage/'data').mkdir()
+            merged['days'][0].pop('workerStudy')
+            html = render(stage, '<!-- Singapore study -->', merged, 'https://coolcode.ca/robotwatch/', [], [], date(2027,1,3))
+            self.assertIn('80 of 100', html)
+            self.assertIn('full hourly breakdown is missing', html)
+            self.assertNotIn('sg-chart', html)
+
+    def test_only_released_evidence_creates_permanent_page_and_csv(self):
+        with TemporaryDirectory() as tmp:
+            stage = Path(tmp)
+            (stage/'data').mkdir()
+            links, slugs = [], []
+            def build(feed, day):
+                return render(stage, '<!-- Singapore preview --><!-- Singapore study -->',
+                              feed,'https://coolcode.ca/robotwatch/', links, slugs, date(2027,1,day))
+            self.assertIn('3 January', build(self.empty,2))
+            with self.assertRaises(ValueError):
+                build(self.feed,2)
+            dest = stage/'cases'/SLUG/'index.html'
+            self.assertFalse(dest.exists())
+            self.assertEqual(slugs, [])
+            landing = build(self.feed,3)
+            self.assertIn('20 of 30',landing)
+            self.assertEqual(landing.count('id="singapore"'),1)
+            self.assertEqual(slugs,[SLUG])
+            self.assertIn('01:50 UTC',dest.read_text())
+            self.assertIn('../../data/worker-hours.csv',dest.read_text())
+            with (stage/'data'/'worker-hours.csv').open() as fh:
+                rows = list(csv.DictReader(fh))
+            self.assertEqual(len(rows),24)
+            self.assertEqual(rows[1]['day_peak_minute_utc'],'01:50')
+            self.assertEqual(rows[22]['singapore_calls'],'')
+            self.assertEqual(rows[23]['worldwide_calls'],'')
