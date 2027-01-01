@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import requests from '../web/requests.js';
 import lens from '../web/traffic-lens.js';
+import probe from '../web/probe-watch.js';
 
 const archive=JSON.parse(readFileSync(new URL('../web/data/archive.json',import.meta.url)));
 const days=requests.comparisons(archive.coverage);
@@ -35,6 +36,42 @@ test('the published comparison supplies independent request and browser denomina
     assert.equal(p.groups.reduce((s,g)=>s+g.n,0),p.total);
     assert.equal(p.groups.reduce((s,g)=>s+g.size,0),100);
   }
+});
+
+test('the error grid uses only published HTTP error groups, independent of pageviews',()=>{
+  const http=requests.read(JSON.parse(readFileSync(new URL('../web/data/requests.json',import.meta.url))));
+  const source=lens.errorDays(http,probe.measure);
+  const example=lens.picture('errors',source.get('2026-12-30'));
+  assert.equal(example.total,20357);
+  assert.deepEqual(example.groups.map(g=>g.n),[826,18533,998]);
+  assert.equal(example.groups[0].size,4);
+  assert.match(example.scope,/Sampled estimates/);
+  assert.doesNotMatch(example.scope,/Partial day/);
+  assert.match(lens.picture('errors',source.get('2026-12-25')).scope,/Partial day/);
+  for(const row of source.values()){
+    const grid=lens.picture('errors',row);
+    if(!grid)continue;
+    assert.equal(grid.groups.reduce((s,g)=>s+g.n,0),grid.total);
+    assert.equal(grid.groups.reduce((s,g)=>s+g.size,0),100);
+  }
+});
+
+test('an HTTP date can stand alone and an unpublished group is never a measured zero',()=>{
+  const day='2027-05-01';
+  const responses={partial:false,sampled:false,events:60,kinds:[{kind:'config',events:50}]};
+  const source=lens.errorDays({days:[
+    {day,responses},
+    {day:'2027-05-02',responses:{...responses,kinds:[]}},
+    {day:'2027-05-03',responses:{...responses,events:null,kinds:[]}},
+    {day:'2027-05-04'}
+  ]},probe.measure);
+  const grid=lens.picture('errors',source.get(day));
+  assert.equal(grid.total,60);
+  assert.deepEqual(grid.groups.map(g=>g.n),[50,10]);
+  assert.doesNotMatch(grid.scope,/Sampled estimates/);
+  for(const date of ['2027-05-02','2027-05-03','2027-05-04'])
+    assert.equal(lens.picture('errors',source.get(date)),null);
+  assert.equal(lens.picture('errors',{total:60,selected:50,other404:10,rest:10}),null);
 });
 
 test('zero flags differ from unpublished detail and missing days',()=>{

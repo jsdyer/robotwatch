@@ -62,41 +62,116 @@ export function band(maps,total) {
  const floor=n-n%settings.band;
  return floor+'–'+(floor+settings.band-1);
 }
+
+// The same tool and UTC generation have the same offset on every b word.
+// Union the stored root maps as-is. Never align tools or combine generations.
+function wideBand(rows,maps,from,to,total){
+ if(!Array.isArray(maps)||date(from)!==date(to)||!Number.isSafeInteger(total))return null;
+ const size=65536,words=new Uint32Array(size/32);
+ const expected=new Map(rows.filter(r=>r.t>=from&&r.t<=to).map(r=>[r.t,r.v]));
+ let count=0,occupied=0;
+ for(const row of maps){
+  if(!Number.isSafeInteger(row?.minute))return null;
+  const {minute,measured,bits}=row;
+  if(minute<from||minute>to)continue;
+  if(!Number.isSafeInteger(measured)||measured<=0||expected.get(minute)!==measured||
+     typeof bits!=='string')return null;
+  expected.delete(minute);
+  count+=measured;
+  let map;
+  try{map=JSON.parse(bits)}catch{return null}
+  if(map?.n!==measured)return null;
+  let local=0;
+  for(const [key,mask] of Object.entries(map)){
+   if(!key.startsWith('b'))continue;
+   const index=Number(key.slice(1));
+   if(!/^b(?:0|[1-9][0-9]{0,3})$/.test(key)||index>=words.length||
+      !Number.isSafeInteger(mask)||mask<=0||mask>0xffffffff)return null;
+   for(let word=mask;word;word&=word-1)local++;
+   words[index]|=mask;
+  }
+  if(local===0||local>measured)return null;
+ }
+ if(expected.size||count!==total)return null;
+ for(let word of words)while(word){word&=word-1;occupied++}
+ if(occupied<settings.band||occupied>=size*.98)return null;
+ const n=Math.min(count,Math.round(-size*Math.log1p(-occupied/size)));
+ const floor=n-n%settings.band;
+ return floor+'–'+(floor+settings.band-1);
+}
+const radius=8;
+const original=b=>b>=-5&&b<=3;
+// The last peak minute is always part of the burst. Duration alone does
+// not say how much came before it and how much followed.
+const beyond=(b,duration)=>(b+1)*settings.block<=settings.block-duration||
+ b*settings.block>=settings.block+duration-1;
+
+// If the peak and any contiguous set of published blocks on its two
+// sides leave 1–9 views in the case, even zero labels can locate them.
+// Test both directions without disclosing the actual case boundaries.
+function smallRemainder(bins,views,peak,duration){
+ const prefixes=sign=>{
+  const sums=[0];
+  for(let b=sign;Math.abs(b)<=radius&&!beyond(b,duration);b+=sign){
+   if(bins[b]>=settings.minimum)sums.push(sums.at(-1)+bins[b]);
+  }
+  return sums;
+ };
+ const right=prefixes(1);
+ return prefixes(-1).some(a=>right.some(b=>{
+  const left=views-peak-a-b;
+  return left>0&&left<settings.minimum;
+ }));
+}
 export function summarize(rows,group,totals,probes,maps,identity,complete=new Set(),singleCase=true){
  const part=rows.slice(group.lo,group.hi+1), first=part[0].t,last=part.at(-1).t;
  const {peak,anchor}=group,duration=last-first+1;
  const add=k=>part.reduce((a,r)=>a+r[k],0);
  const views=add('v'),checked=add('m'),flags=add('f');
- const bins={},blockStatus={};
- for(const r of rows){
-  const b=Math.floor((r.t-anchor)/settings.block);
-  if(b>=-5&&b<=3)bins[b]=(bins[b]||0)+r.v;
- }
- if(bins[0]!==peak)throw Error('Invalid peak aggregate');
- // A blank bin alone cannot distinguish no recorded views from lost coverage.
- for(let b=-5;b<=3;b++){
+ const bins={},blockStatus={},inside={},verified=new Set();
+ for(let b=-radius;b<=radius;b++){
   const t=anchor+b*settings.block,stop=t+settings.block;
   if(date(t)!==date(first)||date(stop-1)!==date(first))continue;
-  let verified=true;
-  for(let minute=t;minute<stop;minute++)if(!complete.has(minute))verified=false;
-  if(!verified)continue;
+  let ready=true;
+  for(let minute=t;minute<stop;minute++)if(!complete.has(minute))ready=false;
+  if(ready)verified.add(b);
+ }
+ for(const r of rows){
+  const b=Math.floor((r.t-anchor)/settings.block);
+  // Preserve the original numeric series verbatim. Only grow the window
+  // for a single case with independent checks for each additional slot.
+  if(original(b)||(singleCase&&verified.has(b)))bins[b]=(bins[b]||0)+r.v;
+  if(r.t>=first&&r.t<=last)inside[b]=(inside[b]||0)+r.v;
+ }
+ if(bins[0]!==peak)throw Error('Invalid peak aggregate');
+ const protect=Object.values(inside).some(v=>v<settings.minimum)||
+   smallRemainder(bins,views,peak,duration);
+ for(const b of verified){
+  const t=anchor+b*settings.block,stop=t+settings.block;
   const count=bins[b]??0;
+  if(!original(b)&&(!singleCase||(protect&&!beyond(b,duration)))) {
+   delete bins[b];
+   continue;
+  }
   if(count>=settings.minimum)blockStatus[b]='count';
-  // A case total minus its published bins could reveal the exact small
-  // remainder. Showing zeros on other slots can locate it by elimination.
-  // Mark both only outside every possible case extent, and never if another
-  // replay of this tool could overlap it. The last peak minute is in the case.
-  else if(singleCase&&(views===peak||stop<=anchor+settings.block-duration||
-          t>=anchor+settings.block+duration-1))blockStatus[b]=count===0?'zero':'low';
+  // A checked exterior block can be adjacent to the peak of a long
+  // one-sided burst. The private endpoints establish non-overlap. If a
+  // small part of the case could be isolated, retain the wider legacy
+  // exclusion on both sides. Never mark a partly overlapping block quiet.
+  else if(singleCase&&(stop<=first||t>last)&&(!protect||beyond(b,duration)))
+   blockStatus[b]=count===0?'zero':'low';
  }
  for(const b in bins)if(bins[b]<settings.minimum)delete bins[b];
  const show=checked>=10&&[flags,checked-flags,views-checked].every(v=>v===0||v>=10);
  let across=0;
  for(let t=first;t<=last;t++)across+=totals.get(t)||0;
- const on=(a,b)=>maps.filter(x=>x.minute>=a&&x.minute<=b);
+ // Choose by observation day even if collection runs later. Never fall
+ // back to a different estimate when a larger map is incomplete.
+ const estimate=(a,b,n)=>date(first)>='2027-01-02'?wideBand(part,maps,a,b,n):
+   band(maps.filter(x=>x.minute>=a&&x.minute<=b),n);
  return {...identity,day:date(first),duration,views,peak,peak1:Math.max(...part.map(x=>x.v)),
    checked:show?checked:null,flags:show?flags:null,kind:show?'direct':'unknown',
-   reach:band(on(first,last),views),peakReach:band(on(anchor,anchor+4),peak),
+   reach:estimate(first,last,views),peakReach:estimate(anchor,anchor+4,peak),
    across:across===views||across-views>=10?across:null,bins,blockStatus,all:null,matched:null,
    health:health(probes.filter(p=>p.minute>=first&&p.minute<=last))};
 }

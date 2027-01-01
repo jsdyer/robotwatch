@@ -8,11 +8,30 @@
 #surge .surge-arrow{font-size:30px;color:var(--violet);font-weight:700}
 #surge .surge-arrow+div strong{color:#5939a7}
 #surge small{flex:1 0 100%;color:#51466d;font-size:14px}
+#surge .context-note{font-size:15px;font-weight:600;color:var(--deep)}
+.plot-viewport{overflow-x:auto;scrollbar-color:#a096be var(--navy);scrollbar-width:thin;overscroll-behavior-x:contain}
+#plot{
+ --bookend:32px;--step:46px;
+ --stripe:repeating-linear-gradient(-45deg,#bbb0e324 0 2px,transparent 2px 7px);
+ min-width:calc(var(--steps)*var(--step) + var(--caps)*var(--bookend));
+}
+#plot.dual{--step:56px}
+#plot .bookend,#plot .empty-block,#plot .bar .missing-block{background:var(--stripe);height:100%}
+#plot .bookend,#plot .empty-block{display:grid;place-items:center;position:relative;font-size:11px;font-weight:650;color:#e3dcf9}
+#plot .bookend{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;justify-content:center;line-height:1.15}
+#plot .bookend:last-child{transform:none}
+#plot .empty-block>span:first-child{background:var(--navy);padding:3px}
+#plot .missing-block b{display:none}
 #plot .bar .value{max-width:98px}
-#plot .unscaled b{color:var(--gold)}
+#plot:not(.dual) .bar b,#plot .bar .quiet-block b{display:block}
+#plot .bar .quiet-block b{color:var(--gold)}
+#plot.dual .bar .quiet-block b{font-size:10px}
+#plot .bar:focus-visible{outline-offset:-3px}
 #plot .bar .value[style*="--h: 0%"]{border:0}
 #block-note{line-height:1.5}
 @media(max-width:700px){
+ #plot{--step:39px;--bookend:26px}
+ #plot .bookend{font-size:10px}
  #surge{display:grid;grid-template-columns:auto auto;gap:12px;padding:13px 16px}
  #surge:has(.surge-arrow){grid-template-columns:1fr}
  #surge .surge-arrow{display:none}
@@ -20,4 +39,9 @@
  #surge:has(.surge-arrow) div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 10px}
  #surge:has(.surge-arrow) div+span+div{padding-top:8px;border-top:1px solid #dbd0ee}
 }
-@media print{#traffic-lens{display:none}#surge{break-inside:avoid}}
+@media print{
+ #traffic-lens{display:none}
+ #surge{break-inside:avoid}
+ #plot{min-width:0;--bookend:22px;print-color-adjust:exact}
+ #plot .bookend,#plot .bar b,#plot .axis{font-size:7px}
+}

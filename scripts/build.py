@@ -90,14 +90,23 @@ def block_table(case):
     """The rolling peak starts at zero. Blank chart slots have no implied value."""
     status = case.get('blockStatus', {})
     largest = max(case['bins'].values())
+    slots = sorted(int(key) for key in set(case['bins']) | set(status))
+    def gap(message):
+        return ('<tr><td colspan="3" style="text-align:center;font-size:.84em;'
+                'background:repeating-linear-gradient(-45deg,#eeeaf5 0 2px,transparent 2px 7px)">'
+                + message + '</td></tr>')
     rows = []
-    for block in range(-5, 4):
+    if slots[0] > -8:
+        rows.append(gap('Earlier counts not published'))
+    previous = slots[0] - 1
+    for block in slots:
+        if block > previous + 1:
+            rows.append(gap(f'{(block - previous - 1)*5} min gap in published counts'))
+        previous = block
         key = str(block)
         start = f'{block*5:+} min' if block else 'Peak'
         state = status.get(key)
         count = case['bins'].get(key)
-        if count is None and state is None:
-            continue
         if count is not None:
             value = f'{count:,}'
             bar = f'<span aria-hidden="true" style="width:{count/largest*100:.2f}%"></span>'
@@ -106,6 +115,8 @@ def block_table(case):
             bar = ''
         checked = 'Checked' if state else 'Unconfirmed'
         rows.append(f'<tr><th scope="row">{start}</th><td>{bar}</td><td>{value}<small>{checked}</small></td></tr>')
+    if slots[-1] < 8:
+        rows.append(gap('Later counts not published'))
     if 'blockStatus' not in case:
         note = 'This older case predates the five-minute receiver checks.'
     elif not status:
@@ -116,14 +127,25 @@ def block_table(case):
     if status.get('0') == 'count' and status.get('-1') in ('count','zero','low'):
         before = {'zero':'0','low':'Fewer than 10'}.get(status['-1'], f"{case['bins'].get('-1',0):,}")
         headline = f'<p><strong>{before} views → {case["peak"]:,} views</strong> in consecutive five-minute blocks.</p>'
+        for offset in range(1, 9):
+            state = status.get(str(-offset))
+            if state != 'count':
+                if offset > 1 and state in ('low','zero'):
+                    quiet = 'Fewer than 10' if state == 'low' else '0'
+                    headline += f'<p>{quiet} views in the block starting {offset*5} minutes before the peak.</p>'
+                break
     else:
         headline = '<p>No independently checked comparison with the previous five minutes.</p>'
+    if 'blockStatus' not in case and slots[0] < 0:
+        first = case['bins'][str(slots[0])]
+        headline += (f'<p>The first published block already had {first:,} views. '
+                     'We don’t know whether traffic was quiet before that.</p>')
     return (headline + '<table><caption>Five-minute blocks relative to the peak</caption>'
             '<thead><tr><th scope="col">Start</th><th scope="col">Volume</th><th scope="col">Views</th></tr></thead>'
             '<tbody>' + ''.join(rows) + '</tbody></table>'
             '<p>The peak starts at minute 0 and ends just before +5. Nearby blocks can extend outside the burst. '
             'The longest bar marks the largest count shown.</p>'
-            '<p>' + note + ' Unconfirmed counts may be incomplete. Only published blocks appear. Do not fill gaps with zeroes.</p>')
+            '<p>' + note + ' Unconfirmed counts may be incomplete. Stripes mark missing context. Do not fill gaps with zeroes.</p>')
 
 
 def export_daily(directory, archive, reviews, http=None):
@@ -179,6 +201,7 @@ def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime, timezone, timedelta
     from request_history import check
+    from probe_export import export_probes
     import distributed_cases, distributed_pages, open_reviews, tactics
     import mirendil, studies, behaviour, comparison, patterns, pattern_pages, http_cases, http_case_pages
     tool=metadata(root)
@@ -227,6 +250,7 @@ def build(root=ROOT):
         for name, data in outputs:
             (stage/'data'/f'{name}.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
         export_daily(stage/'data', archive, reviews, requests)
+        export_probes(stage/'data', requests)
         path=stage/'index.html'
         page=path.read_text()
         for token in ('data-coolcode-commitments','/assets/tool-metrics.js','/report/?tool=robotwatch','data/archive.json','id="method"'):
@@ -248,8 +272,15 @@ def build(root=ROOT):
                 evidence=f'{case["flags"]:,} of {case["checked"]:,} screened pageviews had automation signals.'
                 if case['checked']==case['views']:
                     evidence+=f' A chart excluding those flagged views would show {case["views"]-case["flags"]:,} views for this burst. Automation can still slip through.'
-            reach=(f"Estimated distinct IP addresses in the burst fell in the {case['reach']} range. A person may use multiple addresses and one address may serve many people."
-                   if case['reach'] else "There is no publishable estimate of distinct network addresses for this case.")
+            reach=(f"We estimate {case['reach']} distinct IP addresses across the burst."
+                   if case['reach'] else "No address estimate is available for the whole burst.")
+            if case['peakReach']:
+                reach+=f" The peak five minutes had an estimated {case['peakReach']} distinct IP addresses."
+            if case['reach'] or case['peakReach']:
+                slots="65,536" if case['day']>='2027-01-02' else "4,096"
+                reach+=(f" Two addresses can share one of {slots} counting slots, so the count is an estimate. "
+                        "We group estimates in bands of 25 for privacy. These bands are not confidence intervals. "
+                        "A person may use multiple addresses and one address may serve many people.")
             samples=case['health']
             impact=(f"{samples['samples']} homepage checks overlapped this burst. {samples['failures']} failed and {samples['slow']} took at least two seconds to respond."
                     if samples else "No independent homepage checks are available for this interval.")
@@ -330,7 +361,7 @@ def build(root=ROOT):
         page=page.replace('<p id="collector-status"></p>',f'<p id="collector-status">Last archive check · {checked} UTC. {released}</p>')
         # One cached copy of the old replay would make a new page quietly
         # ignore the receiver checks. Version code and styles by content.
-        for asset in ('app.js','traffic-lens.js','traffic-lens.css','burst-window.js','burst-window.css'):
+        for asset in ('app.js','requests.js','probe-watch.js','probe-watch.css','traffic-lens.js','traffic-lens.css','burst-window.js','burst-window.css','named-traffic.js','named-traffic.css'):
             stamp=hashlib.sha256((stage/asset).read_bytes()).hexdigest()[:16]
             page=page.replace(f'"./{asset}"', f'"./{asset}?v={stamp}"')
         path.write_text(page)

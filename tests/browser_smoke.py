@@ -5,6 +5,7 @@ from functools import partial
 import json,threading
 from playwright.sync_api import sync_playwright,expect
 from field_cases_browser import check_field_cases
+from probe_browser import check_probe_watch
 
 def check_study_search(page, term):
     # New releases can contribute more studies of a crawler. Check the
@@ -70,6 +71,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(lens.locator('.tl-legend')).to_contain_text('221,921')
         expect(lens.locator('.tl-checks')).to_contain_text('108,098')
         lens.locator('#omit-checks').uncheck()
+        check_probe_watch(page, lens)
         lens.locator('button[data-mode="views"]').click()
         expect(lens.locator('.tl-legend')).to_contain_text('1,569')
         lens.locator('button[data-mode="counter"]').click()

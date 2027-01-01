@@ -77,6 +77,61 @@ def case_agents(c):
     require(all(v==0 or v>=10 for v in left))
 
 
+LEGACY_BLOCKS = set(range(-5, 4))
+CONTEXT_BLOCKS = set(range(-8, 9))
+
+
+def check_context(c):
+    """Validate checked offsets without accepting or storing exact minutes."""
+    counts = {int(k): n for k, n in c['bins'].items()}
+    states = {int(k): state for k, state in c.get('blockStatus', {}).items()}
+    # A raw historical observation can only be in the original window.
+    require(all(states.get(k) == 'count' for k in counts.keys() - LEGACY_BLOCKS))
+    quiet = {k for k, state in states.items() if state != 'count'}
+    duration = c['duration']
+
+    def possible(k):
+        return (k+1)*5 > 5-duration and k*5 < 4+duration
+
+    # No change to earlier conservative placements. Additional readings
+    # inside the broad duration bound require the subtraction check too.
+    if not any(possible(k) for k in quiet | (counts.keys() - LEGACY_BLOCKS)):
+        return
+
+    def prefixes(sign):
+        sums = [0]
+        for k in range(sign, sign*9, sign):
+            if possible(k) and k in counts:
+                sums.append(sums[-1]+counts[k])
+        return sums
+
+    remainder = c['views'] - c['peak']
+    require(not any(0 < remainder-a-b < 10 for a in prefixes(-1) for b in prefixes(1)))
+    # A real placement must include the final peak minute (offset 4) and
+    # exclude every checked low or zero block. Outside the old window a
+    # missing numeric value can also mean that coverage was incomplete.
+    earliest = max([5-duration] + [(k+1)*5 for k in quiet if k < 0])
+    latest = min([4] + [k*5-duration for k in quiet if k > 0])
+    for first in range(earliest, latest+1):
+        last = first + duration - 1
+        endpoints = {first//5, last//5} - {0}
+        if not endpoints:
+            if not remainder:
+                return
+            continue
+        # A positive edge of the case must contribute at least ten to
+        # qualify for this narrower placement. In the original window
+        # such a contribution always has a published numeric block.
+        if not (endpoints & LEGACY_BLOCKS) <= counts.keys():
+            continue
+        interior = sum(n for k, n in counts.items() if k and first <= k*5 and (k+1)*5 <= last+1)
+        minimum = interior + sum(10 for k in endpoints if first > k*5 or (k+1)*5 > last+1)
+        maximum = sum(counts.get(k, remainder) for k in range(first//5, last//5+1) if k)
+        if minimum <= remainder <= maximum:
+            return
+    require(False)
+
+
 def case(c):
     require(isinstance(c,dict))
     keys(c,FIELDS + (' agents' if 'agents' in c else '') + (' blockStatus' if 'blockStatus' in c else ''))
@@ -105,7 +160,7 @@ def case(c):
     else:
         require(c['matched'] is None and c['kind']!='context')
     require(isinstance(c['bins'],dict) and c['bins'].get('0')==c['peak'])
-    blocks={str(i) for i in range(-5,4)}
+    blocks={str(i) for i in CONTEXT_BLOCKS}
     for key,n in c['bins'].items():
         require(key in blocks)
         integer(n,10)
@@ -114,11 +169,7 @@ def case(c):
     for key,state in status.items():
         require(key in blocks and state in ('count','low','zero'))
         require((key in c['bins'])==(state=='count'))
-        if state!='count':
-            # Zero labels can locate suppressed counts by elimination.
-            # Both labels are for context outside the possible case extent.
-            start=int(key)*5
-            require(c['views']==c['peak'] or start+5<=5-c['duration'] or start>=4+c['duration'])
+    check_context(c)
     for k in ('reach','peakReach'):
         if c[k] is None:
             continue
@@ -224,7 +275,7 @@ def validate(archive):
     for c in archive['cases']:
         if c.get('blockStatus'):
             require(c['day'] in whole)
-            if any(state!='count' for state in c['blockStatus'].values()):
+            if any(state!='count' or int(k) not in LEGACY_BLOCKS for k,state in c['blockStatus'].items()):
                 require(per_tool[c['day'],c['tool']]==1)
     for field, unique in [('cases',lambda c:c['id']),('bots',lambda b:(b['day'],b['family'])),
                           ('health',lambda h:h['day']),('coverage',lambda d:d['day'])]:

@@ -26,6 +26,109 @@ RESPONSE_KINDS = set(('malformed repository config discovery hidden backup cms a
                       'asset data page server client other').split())
 SECURITY_SOURCES = {'Browser Integrity Check','Web Application Firewall','Bot protection','Rate limiting',
                     'Access rules','DDoS protection','Other security service'}
+PROBE_KINDS = set(('admin_panels api_probe backup_files boaform camera_dvr cgi_bin env_files hnap '
+                   'java_pages jndi_log4j phpmyadmin phpunit sensitive_ext setup_php shell_probe traversal '
+                   'vendor wordpress wp_login xmlrpc').split())
+PROBE_START = '2026-12-26'
+PROBE_SLOTS = 288
+PORT_EPOCH = day('2026-12-26')
+PANELS = SIGNALS | {'probes', 'portWindow'}
+
+
+def check_port_window(panel, stamp):
+    """A non-overlapping five-day summary belongs only to its final UTC day."""
+    keys(panel, 'version start sampled requests distinct peakDistinct')
+    integer(panel['version'], 1, 1)
+    require(type(panel['sampled']) is bool)
+    start = day(stamp) - timedelta(days=4)
+    require(start >= PORT_EPOCH and (start - PORT_EPOCH).days % 5 == 0)
+    require(panel['start'] == start.isoformat())
+    total, distinct, peak = panel['requests'], panel['distinct'], panel['peakDistinct']
+    if total is None:
+        require(distinct is None and peak is None)
+        return
+    probe_count(total)
+    minimum = 1 if total else 0
+    integer(distinct, minimum, min(65533, total))
+    integer(peak, minimum, distinct)
+
+
+def probe_slots(panel):
+    """Only complete, non-overlapping five-minute intervals belong to this panel."""
+    coverage = panel['coverage']
+    require(isinstance(coverage, list) and 1 <= len(coverage) <= PROBE_SLOTS // 2)
+    slots = set()
+    end = -1
+    for span in coverage:
+        require(isinstance(span, list) and len(span) == 2)
+        integer(span[0], end + 1, PROBE_SLOTS - 1)
+        start, end = span
+        integer(end, start + 1, PROBE_SLOTS)
+        slots.update(range(start, end))
+    return slots
+
+
+def probe_count(value):
+    integer(value)
+    require(value == 0 or value >= 10)
+
+
+def check_probes(panel, stamp):
+    """Validate the delayed aggregate only. No paths, agent strings or source identifiers."""
+    # Archived dates recovered from Cloudflare still follow the release cutoff.
+    require(stamp >= PROBE_START)
+    keys(panel, 'version sampled coverage matches missing groups bins')
+    integer(panel['version'], 1, 1)
+    require(type(panel['sampled']) is bool)
+    slots = probe_slots(panel)
+    total, missing = panel['matches'], panel['missing']
+    groups, bins = panel['groups'], panel['bins']
+    require(isinstance(groups, list) and len(groups) <= len(PROBE_KINDS))
+    require(isinstance(bins, list) and len(bins) <= len(slots))
+    if total is None:
+        require(missing is None and not groups and not bins)
+        return
+    probe_count(total)
+    if missing is not None:
+        probe_count(missing)
+        probe_count(total - missing)
+
+    # Both tables partition the same total. Suppression in one table cannot
+    # be filled in by assuming that the other table contains the same rows.
+    previous = -1
+    timed = 0
+    for row in bins:
+        require(isinstance(row, list) and len(row) == 2)
+        slot, count = row
+        integer(slot, previous + 1, PROBE_SLOTS - 1)
+        require(slot in slots)
+        probe_count(count)
+        previous = slot
+        timed += count
+    probe_count(total - timed)
+    require(len(bins) < len(slots) or timed == total)
+
+    seen = set()
+    grouped = grouped_missing = grouped_other = 0
+    for row in groups:
+        keys(row, 'kind matches missing')
+        kind, count, absent = row['kind'], row['matches'], row['missing']
+        require(isinstance(kind, str) and kind in PROBE_KINDS and kind not in seen)
+        seen.add(kind)
+        integer(count, 10)
+        grouped += count
+        if absent is not None:
+            require(missing is not None)
+            probe_count(absent)
+            probe_count(count - absent)
+            grouped_missing += absent
+            grouped_other += count - absent
+    require(groups == sorted(groups, key=lambda row: (-row['matches'], row['kind'])))
+    probe_count(total - grouped)
+    require(len(groups) < len(PROBE_KINDS) or grouped == total)
+    if missing is not None:
+        probe_count(missing - grouped_missing)
+        probe_count(total - missing - grouped_other)
 
 
 def breakdown(items, labels, allowed, metric):
@@ -160,7 +263,7 @@ def check(data, latest, *, stored=False):
     used = set()
     for packet in data['days']:
         require(isinstance(packet,dict))
-        keys(packet, 'day sampled partial bots ' + ' '.join(set(packet) & (SIGNALS | {'checks','checksPartial','trails'})))
+        keys(packet, 'day sampled partial bots ' + ' '.join(set(packet) & (PANELS | {'checks','checksPartial','trails'})))
         stamp = packet['day']
         require(data['through'] is not None and day(START) <= day(stamp) <= day(data['through']))
         require(stamp not in dates and type(packet['sampled']) is bool and type(packet['partial']) is bool)
@@ -198,6 +301,10 @@ def check(data, latest, *, stored=False):
                 for key in ('large','missing'):
                     require(bot['requests'] - (bot[key] or 0) not in range(1,10))
         check_signals(packet)
+        if 'probes' in packet:
+            check_probes(packet['probes'], stamp)
+        if 'portWindow' in packet:
+            check_port_window(packet['portWindow'], stamp)
         check_jobs(packet)
         check_trails(packet)
     if stored:
@@ -217,7 +324,7 @@ def merge(old, new, latest, names):
         previous = packets.get(stamp,{})
         # Incomplete retries of one series can still supply another series.
         if previous and packet['partial'] and not previous['partial']:
-            packet = dict(previous, **{k:v for k,v in packet.items() if k in SIGNALS})
+            packet = dict(previous, **{k:v for k,v in packet.items() if k in PANELS})
         bots = []
         for bot in packet['bots']:
             count = bot['requests']
@@ -236,6 +343,19 @@ def merge(old, new, latest, names):
             if field in previous and (field not in updated or
                                       updated[field]['partial'] and not previous[field]['partial']):
                 updated[field] = previous[field]
+        # Revisions replace the entire panel. Never splice incompatible
+        # counts across retries or drop a previously covered interval.
+        if 'probes' in previous:
+            prior = previous['probes']
+            current = updated.get('probes', prior)
+            before, after = probe_slots(prior), probe_slots(current)
+            if not before <= after or (before == after and current['sampled'] and not prior['sampled']):
+                current = prior
+            updated['probes'] = current
+        if 'portWindow' in previous:
+            prior = previous['portWindow']
+            current = updated.get('portWindow', prior)
+            updated['portWindow'] = prior if current['sampled'] and not prior['sampled'] else current
         # Keep approved observations across rolling windows and transient
         # feed omissions, only while the matching totals remain eligible.
         if 'trails' in previous:

@@ -166,6 +166,122 @@ class TestRequestHistory(unittest.TestCase):
         self.row.update(bytes=1100)
         self.assertEqual(self.ingest(full),full)
 
+    def add_probes(self):
+        self.day['day'] = self.data['through'] = '2027-01-01'
+        self.day['partial'] = False
+        self.day['probes'] = dict(version=1, sampled=True, coverage=[[1, 5], [23, 288]],
+                                  matches=100, missing=50, bins=[[1, 35], [3, 0], [287, 40]],
+                                  groups=[dict(kind='admin_panels', matches=40, missing=20),
+                                          dict(kind='wordpress', matches=30, missing=20)])
+        return self.day['probes']
+
+    def test_probe_release_and_revisions_preserve_coverage(self):
+        before = self.ingest()
+        panel = self.add_probes()
+        first = self.ingest(before)
+        self.assertEqual(first['days'], before['days'] + [self.day])
+        self.assertEqual(self.ingest(first), first)
+        self.day.pop('probes')
+        self.assertEqual(self.ingest(first), first)
+        for coverage in ([[1, 4], [23, 288]], [[0, 4], [5, 288]]):
+            self.day['probes'] = dict(panel, coverage=coverage)
+            self.assertEqual(self.ingest(first), first)
+        # A retry of an incomplete crawler series can improve independent probe coverage.
+        self.day.update(partial=True, bots=[], probes=dict(panel, coverage=[[0, 288]], sampled=False))
+        improved = deepcopy(self.ingest(first))
+        self.assertEqual(improved['days'][-1]['probes'], self.day['probes'])
+        self.assertEqual(improved['days'][-1]['bots'], [self.row])
+        self.day['probes']['sampled'] = True
+        self.assertEqual(self.ingest(improved), improved)
+
+    def test_accept_probe_suppression_and_confirmed_zero(self):
+        panel = self.add_probes()
+        for fields in [dict(matches=None, missing=None, groups=[], bins=[]),
+                       dict(matches=0, missing=0, groups=[], bins=[[3, 0]]),
+                       dict(missing=None, groups=[dict(kind='wordpress', matches=70, missing=None)]),
+                       dict(groups=[dict(kind='java_pages', matches=100, missing=50)],
+                            bins=[[1, 100]])]:
+            self.day['probes'] = dict(panel, **fields)
+            self.assertEqual(self.ingest()['days'][0]['probes'], self.day['probes'])
+
+    def test_recovered_probe_dates_still_obey_release_cutoff(self):
+        self.add_probes()
+        for number in range(26, 32):
+            stamp = f'2026-12-{number}'
+            self.day['day'] = self.data['through'] = stamp
+            self.latest = date(2026, 12, number - 1)
+            with self.assertRaises(ValueError):
+                self.ingest()
+            self.latest = date(2026, 12, number)
+            self.assertEqual(self.ingest()['days'], [self.day])
+
+    def test_reject_probe_early_date_raw_fields_invalid_coverage_and_small_differences(self):
+        panel = self.add_probes()
+        group = panel['groups'][0]
+        for change in [dict(raw='x'), dict(version=True), dict(version=2), dict(sampled=1),
+                       dict(matches=7), dict(matches=False), dict(matches=None), dict(missing=9),
+                       dict(missing=102), dict(missing=99), dict(missing=None),
+                       dict(coverage=[]), dict(coverage=[[1, 3], [3, 288]]),
+                       dict(coverage=[[0, 289]]), dict(coverage=[[0, 0]]), dict(coverage=[[0, True]]),
+                       dict(coverage=[[0, 5], [4, 288]]), dict(coverage=[[1, 5, 6]]),
+                       dict(bins=[[5, 15]]), dict(bins=[[2, 30], [2, 0]]), dict(bins=[[2, 40], [1, 20]]),
+                       dict(bins=[[True, 20]]), dict(bins=[[3, 3]]), dict(bins=[[3, 92]]),
+                       dict(bins=[[3, 120]]), dict(bins=[[3, 10, 0]]), dict(bins=[None]),
+                       dict(coverage=[[1, 2]], bins=[[1, 80]]),
+                       dict(matches=None, missing=None, groups=[], bins=[[1, 0]]),
+                       dict(matches=None, missing=None, groups=[], bins=[[1, 20]]),
+                       dict(groups=[group, group]), dict(groups=list(reversed(panel['groups']))),
+                       dict(groups=[dict(group, raw='x')]), dict(groups=[dict(group, kind='unknown')]),
+                       dict(groups=[dict(group, kind=[])]), dict(groups=[dict(group, matches=6)]),
+                       dict(groups=[dict(group, matches=94, missing=None)]),
+                       dict(groups=[dict(group, missing=35)]), dict(groups=[dict(group, missing=3)]),
+                       dict(groups=[dict(group, matches=70, missing=45)]),
+                       dict(groups=[dict(group, matches=70, missing=25)])]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.day['probes'] = dict(panel, **change)
+                self.ingest()
+        self.day['probes'] = panel
+        for stamp in ('2026-12-25', '2027-01-03'):
+            self.day['day'] = self.data['through'] = stamp
+            with self.subTest(stamp=stamp), self.assertRaises(ValueError):
+                self.ingest()
+
+    def test_port_windows_align_across_years_and_survive_omissions(self):
+        self.day['day'] = self.data['through'] = '2026-12-30'
+        self.day['partial'] = False
+        panel = dict(version=1, start='2026-12-26', sampled=False,
+                     requests=28, distinct=5, peakDistinct=2)
+        self.day['portWindow'] = panel
+        saved = deepcopy(self.ingest())
+        self.day.pop('portWindow')
+        self.assertEqual(self.ingest(saved), saved)
+        self.day['portWindow'] = dict(panel, sampled=True, requests=30)
+        self.assertEqual(self.ingest(saved), saved)
+        self.day['day'] = self.data['through'] = '2027-01-04'
+        self.latest = date(2027, 1, 4)
+        self.day['portWindow'] = dict(panel, start='2026-12-31')
+        next_release = self.ingest(saved)
+        self.assertEqual(next_release['days'], saved['days'] + [self.day])
+
+    def test_reject_port_window_inference_noncanonical_blocks_and_extra_fields(self):
+        self.day['day'] = self.data['through'] = '2026-12-30'
+        self.day['partial'] = False
+        panel = dict(version=1, start='2026-12-26', sampled=True, requests=25, distinct=15, peakDistinct=6)
+        for change in [dict(version=False), dict(sampled=0), dict(start='2026-12-25'),
+                       dict(ports=[1]), dict(at=5), dict(ip='x'),
+                       dict(requests=7, distinct=5, peakDistinct=3), dict(requests=None),
+                       dict(requests=0, distinct=1, peakDistinct=1), dict(requests=True),
+                       dict(distinct=0), dict(distinct=26), dict(distinct=65534, requests=80000),
+                       dict(peakDistinct=0), dict(peakDistinct=16), dict(peakDistinct=True)]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.day['portWindow'] = dict(panel, **change)
+                self.ingest()
+        for stamp, start in [('2026-12-29', '2026-12-25'), ('2026-12-31', '2026-12-27'),
+                             ('2027-01-04', '2026-12-31')]:
+            self.day['day'] = self.data['through'] = stamp
+            self.day['portWindow'] = dict(panel, start=start)
+            with self.subTest(stamp=stamp), self.assertRaises(ValueError):
+                self.ingest()
 
     def test_aggregate_limits_eligibility_and_retention(self):
         self.row.update(requests=500,tools=[dict(tool='new-tool',requests=435)])

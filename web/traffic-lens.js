@@ -1,7 +1,7 @@
 /* These are independent daily totals. No event or visitor joins. */
 (()=>{
   'use strict';
-  const modes={requests:'HTTP requests',views:'Pageviews',counter:'Counter review'};
+  const modes={requests:'HTTP requests',views:'Pageviews',counter:'Counter review',errors:'HTTP errors'};
   const dayLabel=day=>new Date(day+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
   const fmt=new Intl.NumberFormat('en-CA');
   const count=n=>Number.isSafeInteger(n)&&(n===0||n>=10);
@@ -48,6 +48,17 @@
     return count(n)&&n>=10&&count(row.named-n)&&count(row.requests-n)&&row.requests>n?n:null;
   }
 
+  // Error responses have their own sampling and coverage. No need to
+  // match a browser report, a crawler name or a counter review.
+  function errorDays(http,measure){
+    const days=new Map();
+    for(const {day,responses} of http.days){
+      const value=measure(responses);
+      if(value)days.set(day,value);
+    }
+    return days;
+  }
+
   function picture(mode,row,omit=0){
     if(!row)return null;
     const groups=[];
@@ -62,6 +73,17 @@
       add('mist','Other requests',row.requests-row.named,'requests had no published automation label.',
         'A bot can use a regular browser name. Labels seen fewer than ten times stay private.');
       scope=row.sampled?'Cloudflare · Estimates from sampled requests':'Cloudflare requests';
+    }else if(mode==='errors'){
+      total=row.total;
+      if(!row.selected||row.selected+row.other404+row.rest!==total)return null;
+      title='HTTP errors';
+      add('orange','Probe Watch 404s',row.selected,'errors were “not found” replies in Probe Watch.',
+        'These addresses resemble settings, backups, code records, site software, sign-ins or hidden files. Only published groups count here.');
+      if(row.other404)add('violet','Other published 404s',row.other404,'errors were other published “not found” replies.',
+        'A broken link or an old bookmark can lead to a missing page or file.');
+      if(row.rest)add('mist','Remaining errors',row.rest,'errors fell outside the published 404 groups.',
+        'This includes other error codes and any 404s without a public breakdown.');
+      scope='Cloudflare · HTTP 400–599'+(row.sampled?' · Sampled estimates':'')+(row.partial?' · Partial day':'');
     }else if(mode==='views'){
       total=row.views;
       title='reported pageviews';
@@ -95,7 +117,7 @@
     if(!count(total)||!total||groups.some(g=>!count(g.n)))return null;
     const sizes=squares(groups.map(g=>g.n));
     groups.forEach((g,i)=>g.size=sizes[i]);
-    const partial=mode!=='counter'&&row.day==='2026-12-25';
+    const partial=(mode==='requests'||mode==='views')&&row.day==='2026-12-25';
     if(partial)scope+=' · Partial day from '+(mode==='views'?'07:09':'07:09:07')+' UTC';
     return {title,total,groups,scope};
   }
@@ -108,7 +130,7 @@
       .sort((a,b)=>b.requests-a.requests)[0];
   }
 
-  if(typeof module!=='undefined')module.exports={squares,picture,reviews,caseOn,checkLabel};
+  if(typeof module!=='undefined')module.exports={squares,picture,reviews,caseOn,checkLabel,errorDays};
   if(typeof window==='undefined')return;
   const el=(tag,text,cls)=>{
     const item=document.createElement(tag);
@@ -137,7 +159,7 @@
       id:s.id,day:s.dataset.day,name:s.dataset.name,requests:Number(s.dataset.requests),
       missing:s.dataset.missing?Number(s.dataset.missing):null
     }));
-    let counter=new Map(),loading=true,failed=false,http;
+    let counter=new Map(),errors=new Map(),loading=true,failed=false,http;
     const switcher=el('label',null,'checks'),toggle=el('input'),description=el('span');
     toggle.type='checkbox';
     toggle.id='omit-checks';
@@ -155,6 +177,7 @@
     for(const [key,label] of Object.entries(modes)){
       const item=button(label,'mode',()=>{if(mode!==key)toggle.checked=false;mode=key;render();});
       item.dataset.mode=key;
+      if(key==='errors')item.disabled=true;
       buttons.append(item);
     }
     const content=el('div',null,'content'),bottom=el('div',null,'fact');
@@ -166,7 +189,7 @@
     day.onchange=()=>{toggle.checked=false;render();};
     function dates(){
       const selected=day.value;
-      const days=[...new Set([...comparisons.keys(),...counter.keys()])].sort().reverse();
+      const days=[...new Set([...comparisons.keys(),...counter.keys(),...errors.keys()])].sort().reverse();
       day.replaceChildren(...days.map(d=>new Option(dayLabel(d),d)));
       if(selected)day.value=selected;
       day.disabled=!days.length;
@@ -174,19 +197,24 @@
     function fact(){
       const study=caseOn(day.value,studies);
       bottom.replaceChildren();
-      if(study){
+      if(mode==='errors'){
+        const explore=link('Explore Probe Watch ↓','#probe-watch');
+        explore.onclick=()=>{window.probeWatch.choose(day.value);};
+        bottom.append(el('b','One machine or many?'),el('span','One program can send hundreds of requests. The total alone cannot identify a botnet.'),explore);
+      }else if(study){
         const miss=count(study.missing)&&study.missing>0&&study.missing<=study.requests;
         const clue=miss?'About '+fmt.format(study.missing)+' of '+fmt.format(study.requests)+' requests using '+study.name+' got a 404 (page or file missing).':
           'About '+fmt.format(study.requests)+' requests used the name '+study.name+'.';
         bottom.append(el('b','Same day'),el('span',clue),link('Read the case →','#'+study.id));
       }else{
-        bottom.append(el('b','Why three counts?'),el('span','One page can request dozens of files, report one view and add nothing to the counter.'),link('See an example ↓','#christmas-crawl'));
+        bottom.append(el('b','Why different counts?'),el('span','One page can request dozens of files, report one view and add nothing to the counter.'),link('See an example ↓','#christmas-crawl'));
       }
     }
     function render(){
       root.hidden=!day.value;
       for(const b of buttons.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
-      const map=mode==='counter'?counter:comparisons;
+      const isError=mode==='errors';
+      const map=isError?errors:mode==='counter'?counter:comparisons;
       const source=map.get(day.value);
       const own=mode==='requests'?checkLabel(source,http):null;
       switcher.hidden=!own;
@@ -200,11 +228,15 @@
         const note=el('div',null,'empty');
         note.setAttribute('role','status');
         const unavailable=mode==='counter'&&failed;
-        note.append(el('p',mode==='counter'&&loading?'Reading counter reviews…':unavailable?
+        const gap=!source?'No HTTP error report was published for this date.':
+          source.total===0?'Cloudflare recorded no HTTP errors in this interval.':
+          source.total===null?'The HTTP error total was withheld for this date.':
+          'No Probe Watch group has a published figure for this date. Missing counts stay unknown.';
+        note.append(el('p',isError?gap:mode==='counter'&&loading?'Reading counter reviews…':unavailable?
           'The counter archive could not be loaded. The other counts are available separately.':
           'No '+(mode==='counter'?'counter review':'comparison')+' was published for this date. Missing data does not mean zero traffic.'));
-        if(map.size){
-          const latest=[...map.keys()].sort().pop();
+        const latest=[...map.keys()].sort().reverse().find(d=>!isError||picture(mode,map.get(d)));
+        if(latest&&latest!==day.value){
           note.append(button('Show '+dayLabel(latest),'show',()=>{day.value=latest;render();}));
         }
         content.append(note);
@@ -228,7 +260,7 @@
       const legend=el('div',null,'legend');
       const choices=el('div',null,'choices');
       legend.append(el('b',fmt.format(total)+' '+title),choices,el('small',scope));
-      if(mismatch&&mode!=='requests')legend.append(el('small','The two eligible totals differ. Compare each source separately.'));
+      if(mismatch&&(mode==='counter'||mode==='views'))legend.append(el('small','The two eligible totals differ. Compare each source separately.'));
       let selected=0;
       groups.forEach((g,i)=>{
         const item=button('','group',()=>select(i));
@@ -257,9 +289,10 @@
       body.append(reading,grid,legend);
       const note=el('div',null,'note');
       const links=el('span',null,'links');
-      links.append(link('How the counts work','#daily-method'),link('Daily CSV ↓','./data/daily.csv'),
-        link('Source data →',mode==='counter'?reviewUrl:'./data/archive.json'));
-      links.children[1].download='robot-watch-daily.csv';
+      links.append(link('How the counts work',isError?'#probe-method':'#daily-method'),
+        link(isError?'Probe Watch CSV ↓':'Daily CSV ↓',isError?'./data/probe-watch.csv':'./data/daily.csv'),
+        link('Source data →',isError?'./data/requests.json':mode==='counter'?reviewUrl:'./data/archive.json'));
+      links.children[1].download=isError?'probe-watch.csv':'robot-watch-daily.csv';
       note.append(el('span','Select a group. Each symbol is about 1%. One person or bot can generate many events.'),links);
       content.append(body,note);
     }
@@ -272,6 +305,13 @@
       dates();
       if(mode==='counter')render();
     });
-    return source=>{http=source;if(mode==='requests')render();};
+    return source=>{
+      http=source;
+      if(window.probeWatch)errors=errorDays(http,window.probeWatch.measure);
+      buttons.querySelector('[data-mode="errors"]').disabled=!errors.size;
+      dates();
+      if(!comparisons.size&&!counter.size&&errors.size)mode='errors';
+      if(mode==='requests'||mode==='errors')render();
+    };
   };
 })();

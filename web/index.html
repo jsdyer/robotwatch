@@ -21,8 +21,12 @@
 <script defer src="./patterns.js"></script>
 <script defer src="./casebook.js"></script>
 <script defer src="./local-bursts.js"></script>
+<link rel="stylesheet" href="./probe-watch.css">
+<script defer src="./probe-watch.js"></script>
 <script defer src="./traffic-lens.js"></script>
 <script defer src="./burst-window.js"></script>
+<link rel="stylesheet" href="./named-traffic.css">
+<script defer src="./named-traffic.js"></script>
 <script defer src="./app.js"></script>
 <link rel="stylesheet" href="./experiments.css">
 <script type="module" src="./experiments.mjs"></script>
@@ -43,7 +47,7 @@
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; CoolCode traffic</p>
 <h1>Was that a bot<span>?</span></h1>
 <p class="deck" id="spike-intro">Explore a spike in pageviews and check the evidence for automation.</p>
-<div class="hero-actions"><a class="case-jump" href="#archive">Browse case files ↓</a><a id="http-jump" href="#requests">Explore HTTP requests ↓</a><a href="#tactics">Did a crawler cross a line? ↓</a></div></div>
+<div class="hero-actions"><a class="case-jump" href="#archive">Browse case files ↓</a><a id="pw-jump" href="#probe-watch">Probe Watch ↓</a><a href="#named-traffic">Bots and companies ↓</a><a id="http-jump" href="#requests">Explore HTTP requests ↓</a><a href="#tactics">Did a crawler cross a line? ↓</a></div></div>
 <img src="./mast.svg" width="348" height="148" alt="" class="mascot">
 </div></div></header>
 <main id="main" class="wrap" data-no-coolcode-discovery>
@@ -547,6 +551,97 @@
 <p class="small quiet">Directory dates refer to the copies we’ve collected. CoolCode dates show first and latest published HTTP counts of at least ten requests per UTC day. The same name can be copied or grouped under a different label. Missing figures can also mean withheld data or a gap in coverage.</p>
 <p class="small quiet">Directory adapted from <a href="https://radar.cloudflare.com/bots" rel="noreferrer">Cloudflare Radar</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noreferrer">CC BY-NC 4.0</a> · <a href="/radarscope/data/directory.json">Directory snapshot</a> · <a href="./data/requests.json">CoolCode HTTP archive</a></p>
 </div>
+</section>
+<section id="probe-watch" aria-labelledby="pw-title" class="chapter">
+<div class="pw-head"><div>
+<p class="eyebrow">Probe Watch · Cloudflare HTTP traffic</p>
+<h2 id="pw-title">What were they looking for?</h2>
+</div><label class="pw-picker" hidden>UTC day<select id="pw-day"></select></label></div>
+<p id="pw-loading" role="status">Reading the delayed request archive…</p>
+<div id="pw-live" hidden>
+<div class="pw-board">
+<div class="pw-feature">
+<div class="pw-reading" aria-live="polite" aria-atomic="true">
+<div class="pw-stamp" id="pw-stamp"></div>
+<div class="pw-number" id="pw-count"></div>
+<h3 id="pw-label"></h3>
+<p id="pw-reason"></p>
+</div>
+<div class="pw-trend">
+<div id="pw-bars" aria-label="Daily counts for the selected group"></div>
+<p id="pw-sum"></p>
+</div>
+</div>
+<div class="pw-picker-list">
+<h3>Which addresses returned 404?</h3>
+<p id="pw-share"></p>
+<div id="pw-choices" role="group" aria-label="Choose a type of missing address"></div>
+<small>404 means “not found”. A dash means the group has no published figure. Choose a row to see its history.</small>
+</div>
+</div>
+<div class="pw-mun" id="pw-detail" hidden>
+<div class="pw-head"><h3>When did the requests arrive?</h3><span id="pw-period"></span></div>
+<p id="pw-intro"></p>
+<div class="pw-detail-grid">
+<div>
+<div id="pw-slots" aria-hidden="true"></div>
+<div class="pw-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24 UTC</span></div>
+<div class="pw-legend"><span>More matches</span><span>Zero</span><span>Withheld</span><span>Gap</span></div>
+<label class="pw-slider">Explore the day in five-minute steps
+<input type="range" id="pw-slider" min="0" max="287" step="1" value="0"></label>
+<div class="pw-scrub"><button id="pw-prev" aria-label="Previous five minutes">←</button>
+<output id="pw-point" for="pw-slider"></output>
+<button id="pw-next" aria-label="Next five minutes">→</button></div>
+<div id="pw-near" role="group" aria-label="Nearby five-minute intervals in UTC"></div>
+<p class="pw-small pw-near-note">Start times in UTC. A dash means the count was withheld. A gap means the interval wasn’t measured.</p>
+<button id="pw-peak">Largest published interval</button>
+</div>
+<div>
+<table><caption>Published groups across the day</caption><thead><tr><th scope="col">Address pattern</th><th scope="col">Matches</th><th scope="col">Of those, 404</th></tr></thead><tbody id="pw-kind-rows"></tbody></table>
+<p class="pw-small">A dash means the breakdown is withheld. Other responses can include redirects and generic pages. A match alone tells us nothing about access.</p>
+</div>
+</div>
+</div>
+<p id="pw-no-detail" class="pw-small"></p>
+<div class="pw-pair">
+<div class="pw-ports">
+<div class="pw-head"><h3>Why the number after the domain?</h3><label id="pw-port-picker" hidden>Five UTC days<select id="pw-window"></select></label></div>
+<div id="pw-port-result"></div>
+<p>A name like <b>example.org:2052</b> includes a port number. Cloudflare records the name the client sent. That alone can’t tell us which port accepted a connection or whether anyone scanned a server.</p>
+<a href="https://developers.cloudflare.com/fundamentals/reference/network-ports/" rel="noreferrer">Which ports does Cloudflare handle?</a>
+</div>
+<div class="pw-bot">
+<h3>One computer or a botnet?</h3>
+<div id="pw-demo" hidden>
+<div class="pw-demo-controls"><span>Example only</span><button id="pw-one" aria-pressed="true">1 device</button><button id="pw-many" aria-pressed="false">3 devices</button></div>
+<div id="pw-machines" aria-live="polite"></div>
+</div>
+<p>A botnet is a group of compromised devices under common control. One busy program or several unrelated visitors can produce the same count. We can’t identify devices or who controls them from these totals.</p>
+<a href="https://www.cyber.gc.ca/en/guidance/introduction-cyber-threat-environment" rel="noreferrer">Canadian Centre for Cyber Security on botnets</a>
+</div>
+</div>
+</div>
+<details id="probe-method"><summary>How Probe Watch counts requests and protects privacy</summary>
+<p>We use Cloudflare’s HTTP reports for coolcode.ca and www.coolcode.ca. They include requests that never run JavaScript. Samples give estimates. We publish only after the UTC day has been closed for at least 24 hours. These counts overlap other Robot Watch reports.</p>
+<p><b>Missing addresses.</b> The six rows come from the daily <code>responses.kinds</code> counts in the HTTP archive. Each 404 belongs to one group. We divide the sum of the six published groups by every HTTP error response (400–599) that day. Labels describe address shapes. A broken link can look like a probe. Small or undisclosed groups stay blank. The seven-day chart omits partial days from sums and never fills gaps.</p>
+<p><b>Five-minute history.</b> Inspired by a Munin server monitor, this separate study checks 20 patterns against the address path across response codes. The first matching rule wins. We exclude labelled CoolCode checks and filter routine traffic to known site features. We keep only whole five-minute intervals with timing data. The chart covers all matches together. Category totals cover the entire measured period. They cannot identify the software active at any one time.</p>
+<p><b>Port labels.</b> We count requests that explicitly included a port number other than 80 or 443 in the HTTP host name. Each group of five complete UTC days stands alone. The most distinct labels in a minute counts different port numbers within the same UTC minute, across all clients. This does not measure connections made directly to an origin server or attempts that never reached HTTP.</p>
+<p><b>What stays private.</b> We suppress counts from 1 to 9 and may withhold larger numbers to keep small groups from being worked out by subtraction. Only aggregates appear here. A missing number cannot establish a quiet period.</p>
+<p><a href="./data/requests.json">Daily source JSON</a> · <a href="https://github.com/jsdyer/jsdyer.github.io/blob/main/services/cloudflare-edge/probes.mjs" rel="noreferrer">Pattern rules</a> · <a href="https://github.com/jsdyer/robotwatch#probe-watch" rel="noreferrer">Methods and field definitions</a></p>
+</details>
+<div class="pw-files">Download CSV <a download href="./data/probe-watch.csv">404 groups</a><a download href="./data/probe-patterns.csv">Path patterns</a><a download href="./data/probe-intervals.csv">Five-minute counts</a><a download href="./data/probe-ports.csv">Port labels</a></div>
+</section>
+<section class="chapter box" id="named-traffic" aria-labelledby="nt-title">
+<p class="eyebrow">Automatic HTTP cases · Cloudflare</p>
+<h2 id="nt-title">Which crawler names stood out?</h2>
+<p>Compare a rush of requests with a steady crawl. Choose a name to see the organization associated with it and what CoolCode recorded.</p>
+<div id="nt-pickers" hidden>
+<label>Crawler and organization<select id="nt-name"></select></label>
+<label>Case date · UTC<select id="nt-day"></select></label>
+</div>
+<div id="nt-report" aria-live="polite">Loading published cases…</div>
+<p class="nt-note">Anyone can copy a crawler’s name. These HTTP cases don’t verify the sender’s network or identify who made the requests in Probe Watch. A missing page can simply mean a broken link.</p>
+<div class="nt-links"><a href="#crawlers">Separate network checks on tool views</a><a href="#http-method">Which days qualify?</a><a href="./data/http-cases.json">Case data</a></div>
 </section>
 <section class="chapter" id="requests" aria-labelledby="requests-title">
 <p class="eyebrow">CoolCode · HTTP requests</p>

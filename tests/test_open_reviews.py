@@ -85,12 +85,34 @@ class CounterReviews(unittest.TestCase):
         case.pop('blockStatus', None)
         case['bins'] = {'0': case['peak']}
         refresh.case(case)
-        for status in [{}, {'0': 'count', '-5': 'low', '3': 'zero'}]:
+        for status in [{}, {'0': 'count', '-5': 'low', '3': 'zero'}, {'-8':'zero','8':'low'}]:
             refresh.case(dict(case, blockStatus=status))
-        for status in [None, [], {'-6': 'zero'}, {'4': 'low'}, {'00': 'count'}, {'1': 'count'},
+        for status in [None, [], {'-9': 'zero'}, {'9': 'low'}, {'00': 'count'}, {'1': 'count'},
                        {'0': 'low'}, {'0': 'zero'}, {'1': 3}, {'1': 'unknown'}, {'-1': 'low'}, {'1': 'zero'}]:
             with self.subTest(status=status), self.assertRaises(ValueError):
                 refresh.case(dict(case, blockStatus=status))
+
+    def test_extended_checked_context_requires_compatible_case_placement_and_safe_residuals(self):
+        archive = json.loads((ROOT/'web/data/archive.json').read_text())
+        original = next(c for c in archive['cases'] if c['id']=='2026-12-24-datadrawer-1')
+        case = dict(original, bins={'-8':12,'-1':15,'0':301,'8':14},
+                    blockStatus={'-8':'count','0':'count','1':'zero','8':'count'})
+        refresh.case(case)
+        for invalid in [
+            dict(case, blockStatus={'1':'zero'}),
+            dict(case, blockStatus={'-8':'count','8':'count','-1':'low','1':'zero'},bins={'-8':12,'8':14,'0':301}),
+            dict(case, bins={'0':301,'-1':12},blockStatus={'1':'low'}),
+            dict(case, bins={'0':310},peak=310,blockStatus={'1':'zero'}),
+        ]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                refresh.case(invalid)
+        # Even an outer numeric observation requires a sole case that day.
+        original['bins']['8'] = 14
+        original['blockStatus'] = {'8':'count'}
+        refresh.validate(archive)
+        archive['cases'].append(dict(original,id='2026-12-24-datadrawer-2'))
+        with self.assertRaises(ValueError):
+            refresh.validate(archive)
 
     def test_permanent_chart_labels_and_partial_days(self):
         archive = json.loads((ROOT/'web/data/archive.json').read_text())

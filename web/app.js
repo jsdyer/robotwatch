@@ -62,6 +62,9 @@ function stop(){
   text('play','▷ Replay');
 }
 let replay;
+const plotViewport=el('div',null,'plot-viewport');
+$('plot').before(plotViewport);
+plotViewport.append($('plot'));
 function selectPosition(k){
   position=Math.max(replay.start,Math.min(replay.end,k));
   const rows=other?[current,other]:[current];
@@ -71,7 +74,15 @@ function selectPosition(k){
     burstWindow.label(replay.series[i].get(position))).join('   /   ');
   $('scrub').value=String(position);$('scrub').setAttribute('aria-valuetext',value);
   text('reading',value);
-  for(const bar of $('plot').children)bar.setAttribute('aria-pressed',String(Number(bar.dataset.slot)===position));
+  for(const bar of $('plot').querySelectorAll('button[data-slot]')){
+    bar.setAttribute('aria-pressed',String(Number(bar.dataset.slot)===position));
+  }
+  const active=$('plot').children[position-replay.start+Number(replay.earlier)];
+  if(active&&plotViewport.scrollWidth>plotViewport.clientWidth){
+    const left=active.getBoundingClientRect().left-plotViewport.getBoundingClientRect().left;
+    if(left<0||left+active.offsetWidth>plotViewport.clientWidth||position===0)
+      plotViewport.scrollLeft+=left+(active.offsetWidth-plotViewport.clientWidth)/2;
+  }
 }
 function draw(){
   if(!current)return;
@@ -80,25 +91,40 @@ function draw(){
   $('same').setAttribute('aria-pressed',String(sameScale));
   const rows=other?[current,other]:[current];
   replay=burstWindow.range(rows);
-  const {series,start,end}=replay;
-  const max=Math.max(...(sameScale?cases:rows).map(r=>r.peak));
+  const {series,start,end,playStart,playEnd}=replay;
+  const max=Math.max(...(sameScale?cases:rows).flatMap(r=>Object.values(r.bins)));
   const top=Math.ceil(max*1.22);
   const legend=$('legend'),graph=$('plot');
   legend.replaceChildren(el('span',other?current.name+' · '+pretty(current.day):'Pageviews','key'),el('span','Peak','key peak'));
   if(other)legend.append(el('span',other.name+' · '+pretty(other.day),'key other'));
   legend.append(el('span','0–'+n(top)+' views','mono'));
   graph.replaceChildren();graph.classList.toggle('dual',Boolean(other));graph.classList.toggle('large',max>=1000);
-  graph.style.gridTemplateColumns='repeat('+(end-start+1)+', minmax(0,1fr))';
+  replay.earlier=!local&&start>-burstWindow.radius;
+  const later=!local&&end<burstWindow.radius;
+  const cap='var(--bookend) ';
+  graph.style.gridTemplateColumns=(replay.earlier?cap:'')+'repeat('+(end-start+1)+', minmax(0,1fr)) '+(later?cap:'');
+  graph.style.setProperty('--steps',end-start+1);
+  graph.style.setProperty('--caps',Number(replay.earlier)+Number(later));
+  if(replay.earlier)graph.append(el('span','Earlier counts not published','bookend'));
   $('scrub').min=start;$('scrub').max=end;
   show('replay-controls',start!==end);
+  $('play').hidden=playStart===playEnd;
   for(let k=start;k<=end;k++){
+    if(series.every(s=>!s.has(k))){
+      const gap=el('span',null,'empty-block');
+      gap.append(el('span','Gap'),el('span',blockName(k),'axis'));
+      gap.title=blockName(k)+' minutes · No comparable reading';
+      graph.append(gap);
+      continue;
+    }
     const btn=el('button',null,'bar'+(k===0?' peak':''));
     btn.dataset.slot=k;
     const info=[];
     rows.forEach((r,i)=>{
       const item=series[i].get(k);
       const b=el('span',null,r===other?'value other':'value');
-      if(!item||item.count===null)b.classList.add('unscaled');
+      if(!item)b.classList.add('missing-block');
+      else if(item.kind!=='count')b.classList.add('quiet-block');
       b.style.setProperty('--h',item?.count?100*item.count/top+'%':'0%');
       b.append(el('b',burstWindow.label(item,true)));btn.append(b);
       info.push(r.name+' '+burstWindow.label(item));
@@ -109,18 +135,23 @@ function draw(){
     btn.onclick=()=>{stop();selectPosition(k);};
     graph.append(btn);
   }
+  if(later)graph.append(el('span','Later counts not published','bookend'));
   const checked=series.every(s=>[...s.values()].every(r=>r.checked));
   const note=local?'Only the counts in your file are shown.':
-    checked?'All 30 receiver checks passed in each displayed block. Browser reports can still be missed.':
+    checked?'All 30 receiver checks passed in each block with a reading. Browser reports can still be missed.':
     'These are recorded totals. Independent receiver checks do not cover every block shown.';
-  const extra=other&&series.some(s=>s.size<end-start+1)?' A dash marks a block left out of that replay.':'';
-  text('block-note',(start===end?'Only the peak block can be shown. ':'Each step is five minutes. Replay stops at a gap. ')+note+extra);
+  const gaps=series.some(s=>s.size<end-start+1);
+  const extra=gaps||later||replay.earlier?' Stripes mark missing context. They tell us nothing about how quiet it was.':'';
+  const limit=playStart!==start||playEnd!==end?' Select a block beyond a gap to inspect it separately.':'';
+  const scroll=plotViewport.scrollWidth>plotViewport.clientWidth?' Scroll sideways for more blocks.':'';
+  text('block-note',(start===end?'Only the peak block can be shown. ':'Each step is five minutes. ')+scroll+extra+limit+' '+note);
   selectPosition(position);
 }
 $('play').onclick=()=>{
   if(timer){stop();return;}
-  selectPosition(replay.start);text('play','Ⅱ Pause');
-  timer=setInterval(()=>{selectPosition(position+1);if(position===replay.end)stop();},850);
+  if(replay.playStart===replay.playEnd)return;
+  selectPosition(replay.playStart);text('play','Ⅱ Pause');
+  timer=setInterval(()=>{selectPosition(position+1);if(position===replay.playEnd)stop();},850);
 };
 $('scrub').oninput=e=>{stop();selectPosition(Number(e.target.value));};
 $('peak').onclick=()=>{stop();selectPosition(0);};
@@ -256,9 +287,12 @@ function evidence(r){
     };
     omit.onchange();
   }
-  text('reach',(r.reach?'Estimated distinct IPs across the burst fall in the '+r.reach+' range.'+
-    (r.peakReach?' The peak five-minute range is '+r.peakReach+'.':''):'No address estimate is available.')+
-    ' A crawler can use many addresses, and a crowd can share one. These counts cannot measure people.');
+  let reach=r.reach?'We estimate '+r.reach+' distinct IP addresses across the burst.':
+    'No address estimate is available for the whole burst.';
+  if(r.peakReach)reach+=' The peak five minutes had an estimated '+r.peakReach+' distinct IP addresses.';
+  if(r.reach||r.peakReach)reach+=' Two addresses can share one of '+(r.day>='2027-01-02'?'65,536':'4,096')+' counting slots, so the count is an estimate. '+
+    'We group estimates in bands of 25 for privacy. These bands are not confidence intervals.';
+  text('reach',reach+' A crawler can use many addresses, and a crowd can share one. These counts cannot measure people.');
   const h=r.health;
   text('impact',h?.samples?n(h.samples)+' homepage checks overlapped the burst. '+n(h.failures)+' failed and '+n(h.slow)+' were slow.'+
     (Number.isFinite(h.medianMs)?' Median time to headers was '+n(h.medianMs)+' ms.':'')+
@@ -277,18 +311,27 @@ function story(){
   text('when',pretty(r.day)+(local?' · Peak ending '+localBursts.endTime(r):'')+' UTC · Tool burst · '+n(r.duration)+' min');
   text('name',r.name);
   const surge=$('surge'),pair=burstWindow.contrast(r);
+  const context=burstWindow.context(r);
   surge.replaceChildren();
   const step=(title,value)=>{
     const box=el('div');box.append(el('span',title),el('strong',value));return box;
   };
   if(pair){
-    const arrow=el('span','→','surge-arrow');arrow.setAttribute('aria-hidden','true');
-    surge.append(step('Previous 5 minutes',pair.before),arrow,step('Peak 5 minutes',n(pair.peak)+' views'));
+    const arrow=()=>{
+      const item=el('span','→','surge-arrow');item.setAttribute('aria-hidden','true');return item;
+    };
+    if(context.before&&context.before.slot<-1)
+      surge.append(step('Block starting '+(-context.before.slot*5)+' min before peak',context.before.value),arrow());
+    surge.append(step('Previous 5 minutes',pair.before),arrow(),step('Peak 5 minutes',n(pair.peak)+' views'));
+    if(!local&&!context.before)surge.append(el('small','The uninterrupted stretch leading to the peak starts with '+
+      n(context.first)+' views. We don’t know whether traffic was quiet before that.','context-note'));
     surge.append(el('small',local?'Recorded in your file':pair.checked?'30 receiver checks passed in each block.':'Recorded totals only. Coverage was not independently checked.'));
   }else{
     surge.append(step('Peak 5 minutes',n(r.peak)+' views'),step('Busiest minute',n(r.peak1)+' views'),
       el('small','No confirmed figure for the previous five minutes. We can’t measure the size of the jump.'));
   }
+  if(context.after)surge.append(el('small',context.after.value+
+    ' in the block starting '+context.after.slot*5+' min after the peak began.','context-note'));
   text('lead',n(r.peak)+' of '+n(r.views)+' pageviews arrived in '+(r.duration<5?'under five minutes':'a single five-minute block')+'. That’s '+pct(r.peak,r.views)+' of the burst.');
   const stats=[[n(r.views),'Burst views'],[n(r.peak),'Peak five minutes'],[n(r.peak1),'Peak minute'],[r.reach||'—','Estimated distinct IPs']];
   $('readings').replaceChildren(...stats.map(([value,label])=>{
@@ -414,7 +457,7 @@ for(const button of document.querySelectorAll('#copy, [data-study-copy]'))button
 function featureCase(){
   const jump=document.querySelector('.case-jump');
   jump.hidden=local;
-  show('http-jump',!local);
+  show('http-jump',!local);show('pw-jump',!local);show('probe-watch',!local);
   if(local){
     text('spike-intro','You’re looking at your own counts. They stay in this browser.');
     return;
@@ -423,7 +466,7 @@ function featureCase(){
   const bursts=robotCasebook.directory(cases,[],'','bursts','day');
   // Lead with a checked jump when one is available. Otherwise keep an
   // observed case, favouring consecutive blocks on its date.
-  const checked=bursts.find(r=>burstWindow.contrast(r)?.low)||
+  const checked=bursts.find(r=>burstWindow.context(r).before)||
     bursts.find(r=>burstWindow.contrast(r)?.checked);
   const newest=direct[0]||bursts[0];
   const featured=checked||direct.find(r=>r.day===newest?.day&&burstWindow.contrast(r))||newest;
@@ -436,8 +479,10 @@ function featureCase(){
   $('spike-intro').replaceChildren(featured.name+' logged ',el('b',n(featured.peak)+' pageviews in '+span),
     ' on '+pretty(featured.day)+' UTC.');
   const pair=burstWindow.contrast(featured);
+  const lead=burstWindow.context(featured).before;
   if(pair?.checked)$('spike-intro').replaceChildren(featured.name+' · '+pretty(featured.day)+' UTC. ',
-    el('b',pair.before+' → '+n(pair.peak)+' views'), ' in consecutive five-minute blocks.');
+    el('b',(lead?.value||pair.before)+' → '+n(pair.peak)+' views'),lead&&lead.slot<-1?
+      ' in five-minute blocks starting '+(-lead.slot*5)+' minutes apart.':' in consecutive five-minute blocks.');
   jump.href=idLink(featured);
   jump.textContent='Inspect this spike ↓';
   jump.onclick=event=>{
@@ -485,7 +530,7 @@ function route(){
     useData(archive.cases,'',study?.id||id);
     $(study?study.id:'archive').scrollIntoView();
   }
-  if(['#sources','#daily-method','#agent-method','#crawl-method','#distributed-method','#http-method','#coolcode-checks'].includes(location.hash))$(location.hash.slice(1)).open=true;
+  if(['#sources','#daily-method','#probe-method','#agent-method','#crawl-method','#distributed-method','#http-method','#coolcode-checks'].includes(location.hash))$(location.hash.slice(1)).open=true;
 }
 window.addEventListener('hashchange',route);
 // These are documented examples. No question depends on an observed case or a visitor.
@@ -1436,6 +1481,8 @@ async function start(){
   let http;
   try{http=robotWatchRequests.read(await read('./data/requests.json'));requestActivity(http);}
   catch{compareDays(null);text('request-status','The HTTP archive is unavailable. Browser reports and burst replays load separately.');}
+  try{window.probeWatch.mount(http);}
+  catch{text('pw-loading','Unable to read the request patterns.');show('pw-loading',true);show('pw-live',false);}
   if(http&&updateLens)updateLens(http);
   const index=robotWatchGuide.index(http);
   transfers(index);showGuide(index);
@@ -1445,8 +1492,8 @@ async function start(){
     if(location.hash.startsWith('#case='))$('archive').scrollIntoView();
     else if(location.hash){
       const id=location.hash.slice(1);
-      if(['sources','agent-method','crawl-method','distributed-method','http-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['ledger','tactics','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','distributed-method','http-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['sources','probe-method','agent-method','crawl-method','distributed-method','http-method','coolcode-checks'].includes(id))$(id).open=true;
+      if(['probe-watch','probe-method','ledger','tactics','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','distributed-method','http-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

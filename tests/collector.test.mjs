@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {band,health,detect,snapshot,botRows} from '../worker/collector.mjs';
+import {band,health,detect,snapshot,summarize,botRows} from '../worker/collector.mjs';
 import feed from '../worker/feed.mjs';
 function db(sql){
  const conn=new DatabaseSync(':memory:');
@@ -22,6 +22,57 @@ test('rolling peaks merge without counting overlapping views again',()=>{
  assert.equal(detect(series([[0,99],[5,99]])).length,0);
  assert.throws(()=>detect([{t:0,v:99,m:55,f:80}]));
 });
+test('checked context survives gaps on both sides up to forty minutes from peak start',()=>{
+ const rows=series([[9,18],[15,12],[30,7],[50,3],[55,25],[59,80],[60,25],[64,80],[66,8],[95,14],[100,13]]);
+ const [group]=detect(rows);
+ assert.equal(group.anchor,55);
+ const complete=new Set(Array.from({length:120},(_,i)=>i));
+ complete.delete(38);
+ complete.delete(82);
+ const summarizeWith=(coverage,single=true)=>summarize(rows,group,new Map(rows.map(r=>[r.t,r.v])),[],[],{},coverage,single);
+ const item=summarizeWith(complete);
+ assert.deepEqual(item.bins,{'-8':12,0:105,1:105,8:14});
+ assert.deepEqual(item.blockStatus,{'-8':'count','-7':'zero','-6':'zero','-5':'low',
+   '-3':'zero','-2':'zero','-1':'low',0:'count',1:'count',2:'low',3:'zero',4:'zero',
+   6:'zero',7:'zero',8:'count'});
+ // Prior block [50,55) ends exactly where the ten-minute burst starts.
+ // The old duration bound alone would have treated it as possibly inside.
+ assert.equal(item.views,210);
+ assert.equal(item.duration,10);
+ for(const locked of [summarizeWith(new Set()),summarizeWith(complete,false)]){
+  assert.deepEqual(locked.bins,{0:105,1:105});
+  assert.ok(Object.values(locked.blockStatus).every(v=>v==='count'));
+ }
+ complete.delete(17);
+ complete.delete(58);
+ const missing=summarizeWith(complete);
+ assert.equal(missing.bins[-8],undefined);
+ assert.equal(missing.blockStatus[-8],undefined);
+ assert.equal(missing.blockStatus[0],undefined);
+ assert.equal(missing.bins[0],105); // unconfirmed original peak
+ assert.equal(missing.blockStatus[8],'count');
+});
+test('the first exterior block after a late peak can be a checked zero',()=>{
+ const rows=series([[55,25],[59,80],[60,25],[64,99]]);
+ const [group]=detect(rows);
+ const complete=new Set(Array.from({length:100},(_,i)=>i));
+ const record=summarize(rows,group,new Map(rows.map(r=>[r.t,r.v])),[],[],{},complete);
+ assert.equal(record.views,229);
+ assert.deepEqual(record.bins,{'-1':105,0:124});
+ assert.equal(record.blockStatus[1],'zero');
+});
+test('adjacent context stays private when subtraction can locate even a non-peak remainder',()=>{
+ // 218 views, peak 115 plus a second public count of 100 leaves three.
+ const rows=series([[50,3],[54,100],[55,15],[59,85],[60,15]]);
+ const [group]=detect(rows);
+ const complete=new Set(Array.from({length:100},(_,i)=>i));
+ const record=summarize(rows,group,new Map(rows.map(r=>[r.t,r.v])),[],[],{},complete);
+ assert.equal(record.views,218);
+ assert.deepEqual(record.bins,{0:115,1:100});
+ assert.equal(record.blockStatus[-1],undefined);
+ assert.equal(record.blockStatus[2],undefined);
+ assert.equal(record.blockStatus[3],'zero');
+});
 test('approximate address bands require full coverage and a substantial group',()=>{
  const maps=[{measured:120,bits:JSON.stringify({w0:4294967295,b234:31})}];
  assert.equal(band(maps,120),'25–49');
@@ -30,6 +81,65 @@ test('approximate address bands require full coverage and a substantial group',(
  assert.equal(health([]),null);
  assert.deepEqual(health([{status:200,ms:127},{status:200,ms:2077},{status:500,ms:1}]),{medianMs:1100,samples:3,slow:1,failures:1});
  assert.deepEqual(botRows('x',[{family:'unknown',views:100},{family:'Bingbot',views:9},{family:'Googlebot',views:10}]),[{day:'x',family:'Googlebot',views:10}]);
+});
+const wideStart=Date.parse('2027-01-02T00:00Z')/60000;
+function reachCase(base=wideStart){
+ const rows=series([[base,25],[base+4,80],[base+5,40]]);
+ const [group]=detect(rows);
+ const maps=rows.map(({t:minute,v:measured},i)=>({minute,measured,bits:JSON.stringify({
+  n:measured,w0:0x1ffffff,[i?'b2047':'b0']:i?0xffffffff:0x1ffffff,clear:{b1:0xffffffff}
+ })}));
+ const read=input=>summarize(rows,group,new Map(),[],input,{});
+ return {read,maps};
+}
+test('from Jan 2 UTC cases union the larger raw map independently for burst and peak',()=>{
+ const old=reachCase(wideStart-1440);
+ assert.equal(old.read(old.maps).reach,'25–49');
+ const {maps,read}=reachCase();
+ const item=read(maps.toReversed());
+ assert.equal(item.day,'2027-01-02');
+ assert.equal(item.reach,'50–74'); // 25 slots plus the same 32 slots twice
+ assert.equal(item.peakReach,'25–49');
+ assert.doesNotMatch(JSON.stringify(item),/b2047|w0|clear|bits|measured|minute|occupied/);
+ const partial=read(maps.slice(1));
+ assert.equal(partial.reach,null);
+ assert.equal(partial.peakReach,'25–49');
+});
+test('new reach bands require every minute and a valid root count and sparse map',()=>{
+ const {maps,read}=reachCase();
+ const [first,middle,last]=maps;
+ const shifted=(row,n)=>({...row,measured:n,bits:JSON.stringify({n,b1:0xffffffff})});
+ for(const input of [undefined,null,[],[null,...maps],maps.slice(0,2),[...maps,last],
+   [...maps,{...last,minute:last.minute-2}],[first,shifted(middle,79),shifted(last,41)],
+   [first,{...middle,minute:middle.minute-1},last],[first,{...middle,measured:'80'},last]]){
+  const item=read(input);
+  assert.equal(item.reach,null);
+  assert.equal(item.peakReach,null);
+ }
+ for(const bits of ['','{','null','[]',null,JSON.stringify({b0:0xffffffff}),
+  ...[{n:81,b0:0xffffffff},{w0:0xffffffff,clear:{b0:0xffffffff}},{b2048:1},{b02:1},{b1:-1},
+   {b2:0},{b3:2**32},{b4:1.5},{b5:'23'},{b0:0xffffffff,b1:0xffffffff,b2:0xffffffff}]
+    .map(fields=>JSON.stringify({n:80,...fields}))]){
+  const item=read([first,{...middle,bits},last]);
+  assert.equal(item.reach,null,bits);
+  assert.equal(item.peakReach,null,bits);
+ }
+});
+test('wide reach corrects for collisions, caps at views and suppresses small or saturated maps',()=>{
+ function read(n,occupied,minute=wideStart+60){
+  const rows=series([[minute,n]]);
+  const map={n};
+  for(let i=0;i<occupied;i+=32)map['b'+i/32]=2**Math.min(32,occupied-i)-1;
+  return summarize(rows,detect(rows)[0],new Map(),[],[{minute,measured:n,bits:JSON.stringify(map)}],{});
+ }
+ assert.equal(read(600,499).reach,'500–524');
+ assert.equal(read(499,499).reach,'475–499');
+ assert.equal(read(100,24).reach,null);
+ assert.equal(read(100,25).reach,'25–49');
+ assert.equal(read(70000,65000).reach,null);
+ const first=read(100,25,wideStart);
+ assert.equal(first.reach,'25–49');
+ assert.equal(first.peakReach,null); // a five-minute window across two UTC dates
 });
 test('aggregation excludes unlisted tools, small bins, maps and caller details',async()=>{
  const REPORTS=db(`CREATE TABLE count_minutes(tool,minute,total,type);

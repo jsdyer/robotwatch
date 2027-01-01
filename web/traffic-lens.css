@@ -44,9 +44,11 @@ button.tl-grid,button.tl-grid:hover{display:grid;width:100%;aspect-ratio:1;grid-
 .tl-empty{padding:44px 4%;text-align:center}
 .tl-empty p{margin:auto}
 .tl-show{margin-top:14px}
-@container (max-width:940px){
+@container (max-width:1080px){
   .tl-top{padding:16px 3%}
-  .tl-buttons{order:3;width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+  .tl-buttons{order:3;width:100%;display:grid;grid-template-columns:repeat(4,1fr)}
+}
+@container (max-width:940px){
   .tl-body{gap:3%;padding-inline:3%;grid-template-columns:minmax(0,1fr) 21cqi minmax(0,1.15fr)}
   .tl-group{padding:8px;gap:6px}
   .tl-group b{font-size:14px}
@@ -67,8 +69,8 @@ button.tl-grid,button.tl-grid:hover{display:grid;width:100%;aspect-ratio:1;grid-
   .tl-top h2{font-size:22px}
   .tl-day{width:100%;justify-content:space-between}
   .tl-day select{flex:1;margin-left:10px}
-  .tl-buttons{align-items:stretch}
-  .tl-mode{font-size:12px;padding:5px 2px;line-height:1.2}
+  .tl-buttons{grid-template-columns:repeat(2,1fr)}
+  .tl-mode{font-size:13px;padding:7px 2px;line-height:1.2;min-height:38px}
   .tl-body{gap:12px;grid-template-columns:1fr minmax(104px,36cqi)}
   .tl-reading{display:contents}
   .tl-score{grid-column:1;align-self:end;font-size:13px;gap:5px}

@@ -50,7 +50,8 @@ const robotWatchRequests=(()=>{
         volume-=job.requests;size-=job.bytes;
       }
       if(size<0||!(count(volume)||volume===0&&size===0))throw Error('Invalid job remainder');
-      days.set(day,{day,partial,sampled,verification,firewall,responses,checks,checksPartial});
+      days.set(day,{day,partial,sampled,verification,firewall,responses,checks,checksPartial,
+        probes:packet.probes,portWindow:packet.portWindow});
       const seen=new Set();
       for(const {family,requests,tools,large,missing,bytes} of bots){
         if(bytes!==undefined&&(!Number.isSafeInteger(bytes)||bytes<0))throw Error('Invalid response size');
