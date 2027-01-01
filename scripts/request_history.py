@@ -359,6 +359,11 @@ def merge(old, new, latest, names):
         for field in ('workerStudy','workerWindow'):
             if field in previous and field not in updated:
                 updated[field] = previous[field]
+        # The later route sample was captured independently. A retry
+        # with just the original three windows cannot reconstruct it.
+        prior_sample = previous.get('workerWindow', {}).get('legacy')
+        if prior_sample and 'legacy' not in updated['workerWindow']:
+            updated['workerWindow'] = dict(updated['workerWindow'], legacy=prior_sample)
         if 'allowance' in previous:
             merged = previous['allowance'].copy()
             for k, v in updated.get('allowance', {}).items():

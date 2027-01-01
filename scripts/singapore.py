@@ -49,9 +49,57 @@ def check_study(panel):
 WINDOWS = ((788, 60), (824, 1), (1180, 60))
 
 
+def check_legacy(sample):
+    keys(sample, 'start end post options postSin optionsSin postSG optionsSG views')
+    integer(sample['start'], 1246, 1246)
+    integer(sample['end'], 1262, 1262)
+    for name, value in sample.items():
+        if name not in ('start', 'end'):
+            integer(value, 10, MAX)
+    # Processing centre and address location overlap. Each is a subset
+    # of its method total, independently of the pageview payload count.
+    for name in ('post', 'options'):
+        gap(sample[name], sample[name + 'Sin'])
+        gap(sample[name], sample[name + 'SG'])
+    gap(sample['post'], sample['views'])
+
+
+def legacy_chart(sample):
+    if sample is None:
+        return ''
+    post, checks = sample['post'], sample['options']
+    total = post + checks
+    return f"""<section class="sg-legacy" aria-labelledby="sg-later">
+<p class="eyebrow">Later sample · 1 January 2027 UTC</p>
+<h4 id="sg-later">How can one report use two calls?</h4>
+<p>We measured an older reporting address on the Worker from 20:46 up to 21:02 UTC.
+Both the first and last minutes were partial. This separate sample can’t explain the 13:44 spike.</p>
+<figure><figcaption><strong>{total:,}</strong> calls to <code>/event</code> returned HTTP 204 for these two methods</figcaption>
+<div class="sg-methods" aria-hidden="true" style="grid-template-columns:{checks}fr {post}fr"><i></i><i></i></div>
+<ul><li><b>{checks:,} OPTIONS</b> · {100*checks/total:.1f}%</li><li><b>{post:,} POST</b> · {100*post/total:.1f}%</li></ul>
+</figure>
+<p>A browser may first ask permission to send data across sites (OPTIONS), then send the report (POST).
+We saw <b>{sample['views']:,} pageview reports</b> among the POSTs. A permission check carries no pageview.
+We can’t pair the two calls or tell whether a program replayed old requests from these totals.</p>
+<table><caption>Two ways a call could show up under Singapore</caption>
+<thead><tr><th scope="col">Location signal</th><th scope="col">OPTIONS</th><th scope="col">POST</th></tr></thead>
+<tbody><tr><th scope="row">Worker ran there</th><td>{sample['optionsSin']:,}</td><td>{sample['postSin']:,}</td></tr>
+<tr><th scope="row">Address mapped there</th><td>{sample['optionsSG']:,}</td><td>{sample['postSG']:,}</td></tr></tbody></table>
+<p>A call can appear in both rows. Adding them would risk counting it twice.</p>
+<details><summary>Did the backup take over?</summary>
+<p>The older Worker address still accepts reports. Current pages normally send them directly to CoolCode’s server.
+If delivery fails, the emergency Worker address is <code>/event-backup</code>.
+This sample covers only the older Worker route. Seeing it in use doesn’t establish an outage.</p>
+<p>Our server stored aggregate counts by route, method and response code. A 204 response has no content.
+Privacy preferences and interruptions in collection can leave gaps. Reports do not measure distinct visitors.</p>
+</details></section>"""
+
+
 def check_window(panel, stamp):
     require(stamp == DAY)
-    keys(panel, 'version rows')
+    keys(panel, 'version rows legacy' if isinstance(panel,dict) and 'legacy' in panel else 'version rows')
+    if 'legacy' in panel:
+        check_legacy(panel['legacy'])
     integer(panel['version'], 1, 1)
     rows = panel['rows']
     require(isinstance(rows, list) and len(rows) == len(WINDOWS))
@@ -200,7 +248,7 @@ def render(stage, page, requests, origin, links, slugs, today):
     hours = table(study) if study else ''
     reading = (f'<details><summary>Read the case figures as a table</summary>{hours}</details>' if study
                else '<p>We have selected intervals for this case. The full hourly breakdown is missing.</p>')
-    notes = field_notes(window)
+    notes = field_notes(window) + legacy_chart(window.get('legacy') if window else None)
     section = f"""<section class="box paper study" id="singapore" data-name="Singapore · Cloudflare"
 data-day="{DAY}" aria-labelledby="sg-title" data-keywords="Worker calls API automation location SIN retry cost">
 <p class="eyebrow">1 January 2027 UTC · Visitor API</p>

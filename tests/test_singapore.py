@@ -75,6 +75,34 @@ class WorkerStudyTests(unittest.TestCase):
             self.assertIn('full hourly breakdown is missing', html)
             self.assertNotIn('sg-chart', html)
 
+    def test_legacy_comparison_is_independent_and_cannot_leak_small_groups(self):
+        sample = dict(start=1246,end=1262,post=200,options=100,postSin=110,optionsSin=90,
+                      postSG=120,optionsSG=80,views=160)
+        panel = dict(version=1, rows=[[788,60,1000,400,250,150,110,70],
+                                    [824,1,100,80,50,40,20,None],
+                                    [1180,60,440,90,None,None,None,None]],legacy=sample)
+        self.row['workerWindow'] = panel
+        for bad in [dict(start=1245), dict(end=1261), dict(options=105,optionsSin=99),
+                    dict(postSG=201), dict(views=199), dict(optionsSG=8), dict(post=True),
+                    dict(postSin=198), dict(raw='example'), dict(views=None)]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                check_window(dict(panel,legacy=dict(sample,**bad)), DAY)
+        with self.assertRaises(ValueError):
+            merge(self.empty, self.feed, date(2026,12,31), {})
+        merged = merge(self.empty, self.feed, self.day, {})
+        with TemporaryDirectory() as tmp:
+            stage = Path(tmp)
+            (stage/'data').mkdir()
+            html = render(stage, '<!-- Singapore study -->', merged, 'https://coolcode.ca/robotwatch/', [], [], date(2027,1,3))
+            for copy in (html, (stage/'cases'/SLUG/'index.html').read_text()):
+                self.assertIn('20:46 up to 21:02 UTC',copy)
+                self.assertIn('160 pageview reports',copy)
+                self.assertIn('300</strong> calls',copy)
+                self.assertIn('33.3%',copy)
+                self.assertIn('/event-backup',copy)
+        self.row['workerWindow'] = dict(version=1,rows=panel['rows'])
+        self.assertEqual(merge(merged,self.feed,self.day,{}),merged)
+
     def test_only_released_evidence_creates_permanent_page_and_csv(self):
         with TemporaryDirectory() as tmp:
             stage = Path(tmp)

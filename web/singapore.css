@@ -45,3 +45,13 @@
 .sg.box:not(.paper){padding:clamp(16px,2.4vw,29px)}
 aside.sg.box{margin-block:1rem}
 #sg-chart{margin-bottom:1rem}
+.sg-legacy{margin:1rem 0;padding-bottom:1rem;border-bottom:1px solid var(--line)}
+.sg-legacy h4{font-size:1.23em;margin-block:.35rem .75rem}
+.sg-legacy figure{margin:1rem 0;padding:1rem;background:var(--navy);color:#fff;border-radius:.7rem;break-inside:avoid;print-color-adjust:exact}
+.sg-legacy figcaption strong{font-size:1.55rem;line-height:1.1;color:var(--sea)}
+.sg-methods{display:grid;gap:3px;margin:.9rem 0 .7rem;height:1.5rem;border-radius:.25rem;overflow:hidden}
+.sg-methods i:first-child,.sg-legacy li:first-child::before{background:var(--sea)}
+.sg-methods i:last-child,.sg-legacy li:last-child::before{background:var(--gold)}
+.sg-legacy ul{display:flex;flex-wrap:wrap;gap:.3rem 1.5rem;padding:0;margin:0;list-style:none;font-size:.93rem}
+.sg-legacy li::before{content:"";display:inline-block;height:.75rem;width:.75rem;border-radius:.12rem;margin-right:.4rem}
+.sg-legacy tbody th{font-weight:550}
