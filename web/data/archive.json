@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-31",
+  "updated": "2027-01-01",
   "cases": [
     {
       "name": "Data Drawer",
@@ -2870,6 +2870,58 @@
           "name": "What the Minister Was Prepared to Say"
         }
       ]
+    },
+    {
+      "day": "2026-12-30",
+      "family": "Googlebot",
+      "views": 11,
+      "network": {
+        "match": 11,
+        "outside": 0
+      },
+      "tools": [
+        {
+          "tool": "borderpulse",
+          "name": "Border Pulse"
+        },
+        {
+          "tool": "businessbench",
+          "name": "Business Bench"
+        },
+        {
+          "tool": "drawledger",
+          "name": "Draw Ledger"
+        },
+        {
+          "tool": "housing-pulse",
+          "name": "Housing Pulse"
+        },
+        {
+          "tool": "importtrail",
+          "name": "Import Trail"
+        },
+        {
+          "tool": "processinghistory",
+          "name": "IRCC Processing Time History"
+        },
+        {
+          "tool": "lakeprofiles",
+          "name": "Lake Profiles"
+        },
+        {
+          "tool": "mainstreetcensus",
+          "name": "Main Street Census"
+        },
+        {
+          "tool": "maplelabel",
+          "name": "Maple Label"
+        }
+      ]
+    },
+    {
+      "day": "2026-12-30",
+      "family": "OAI-SearchBot",
+      "views": 1128
     }
   ],
   "health": [
@@ -2910,6 +2962,13 @@
     },
     {
       "day": "2026-12-29",
+      "samples": 288,
+      "failures": 0,
+      "slow": 0,
+      "medianMs": 250
+    },
+    {
+      "day": "2026-12-30",
       "samples": 288,
       "failures": 0,
       "slow": 0,
@@ -2982,6 +3041,18 @@
         "sampled": true,
         "views": 3380,
         "opens": 278
+      }
+    },
+    {
+      "day": "2026-12-30",
+      "minutes": 1440,
+      "comparison": {
+        "requests": 330019,
+        "named": 246228,
+        "sampled": true,
+        "views": 1569,
+        "opens": 353,
+        "flagged": 1216
       }
     }
   ]
