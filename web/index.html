@@ -10,6 +10,8 @@
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./patterns.css">
+<link rel="stylesheet" href="./traffic-lens.css">
+<link rel="stylesheet" href="./burst-window.css">
 <script defer src="/assets/tool-metrics.js" data-tool="robotwatch" referrerpolicy="no-referrer"></script>
 <script defer src="./trends.js"></script>
 <script defer src="./insights.js"></script>
@@ -19,6 +21,8 @@
 <script defer src="./patterns.js"></script>
 <script defer src="./casebook.js"></script>
 <script defer src="./local-bursts.js"></script>
+<script defer src="./traffic-lens.js"></script>
+<script defer src="./burst-window.js"></script>
 <script defer src="./app.js"></script>
 <link rel="stylesheet" href="./experiments.css">
 <script type="module" src="./experiments.mjs"></script>
@@ -44,6 +48,7 @@
 </div></div></header>
 <main id="main" class="wrap" data-no-coolcode-discovery>
 <noscript><p class="box">Turn on JavaScript for interactive charts, or read the <a href="./data/archive.json">aggregate case archive</a> and the <a href="#method">methods</a>.</p></noscript>
+<section id="traffic-lens"></section>
 <section id="archive" aria-labelledby="archiveHeading">
 <div class="section-head"><h2 id="archiveHeading">Case files</h2><p id="archive-status" role="status">Reading the public archive…</p></div>
 <details class="case-guide" id="case-guide"><summary>Which events become case files?</summary>
@@ -79,6 +84,7 @@
 <div class="flex"><div class="eyebrow" id="when"></div><span class="badge" id="evidence"></span></div>
 <div class="flex story-title"><h3 id="name" tabindex="-1"></h3><div class="actions"><a id="paper-copy" href="#sources">Permanent page</a><button id="copy">Copy link</button><button id="print">Print case</button></div></div>
 <p id="copy-msg" role="status" class="quiet small"></p>
+<div id="surge"></div>
 <p id="lead" aria-live="polite"></p>
 <div class="readings" id="readings"></div>
 <div class="clue">
@@ -93,9 +99,9 @@
 </div>
 <div class="flex legend" id="legend"></div>
 <div class="graph" id="plot"></div>
-<div class="flex controls"><button id="play">▷ Replay</button><input type="range" id="scrub" min="-5" max="3" value="0" aria-label="Minutes in five-minute steps relative to peak"><button id="peak">Peak</button></div>
+<div class="flex controls" id="replay-controls"><button id="play">▷ Replay</button><input type="range" id="scrub" min="-5" max="3" value="0" aria-label="Minutes in five-minute steps relative to peak"><button id="peak">Peak</button></div>
 <output id="reading" for="scrub"></output>
-<figcaption>Minutes relative to each peak. A dot or missing bar means fewer than ten views or no reading. Nearby blocks can extend beyond the burst.</figcaption>
+<figcaption id="block-note"></figcaption>
 </figure>
 <div class="paper lower">
 <div class="compare controls"><label>Compare with<select id="compare"></select></label></div>
@@ -665,6 +671,12 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 <section id="method" class="chapter" aria-labelledby="how-title">
 <p class="eyebrow">Methods and sources</p><h2 id="how-title">What counts as a burst?</h2>
 <div class="box paper methods">
+<details id="daily-method"><summary>How do HTTP requests, pageviews and the public counter fit together?</summary>
+<p><b>1. Requests to Cloudflare.</b> A crawler can request a file without opening a browser. These HTTP totals include files, errors, redirects and cached responses on coolcode.ca and www.coolcode.ca. The collector excludes the reporting host. It counts external requests. The software name is a claim. The named share divides requests under published automation labels by all requests. Sampled totals are estimates.</p>
+<p><b>2. Pageviews reported by JavaScript.</b> A page can request many files and report one pageview. A program can run JavaScript too. The first checks set aside loads with automation signals, reloads and unknown navigation types. Browser totals and HTTP requests overlap. Adding or subtracting them cannot tell us how many bots skipped JavaScript.</p>
+<p><b>3. Counter review.</b> A later check looks for sudden bursts and apparent distributed crawls among eligible opens, including the homepage. The kept share divides remaining opens by the eligible opens in that review. Patterns can have other explanations. The result is a count of opens and cannot measure people.</p>
+<p><b>To reproduce a result,</b> save the <a href="./data/daily.csv" download>daily CSV</a> and <a href="./data/daily-release.json">release checksums</a>. Use the source columns separately. The charts round shares to 100 symbols. Use the counts for calculations. Blank cells have no public value. The number of minutes scanned for bursts cannot establish receiver uptime. Each day ends just before the next UTC midnight. On December 25, 2026 the HTTP series started at 07:09:07 and the corresponding browser comparison starts at 07:09. That day’s counter covers a different interval. Only compare eligible totals when <code>same_eligible_total</code> is 1.</p>
+<p>Dates are released at least 24 hours after closing. New checks and reporting changes can affect comparisons across dates. <a href="https://github.com/jsdyer/robotwatch#reading-and-citing-the-daily-data">Column definitions and limitations</a></p></details>
 <details id="distributed-method"><summary>How can a slow crawl get past a burst check?</summary>
 <p>The growth report first removes recognised automation, reloads and short suspicious bursts. The next check looks across tools. It looks for at least 60 remaining opens sharing one browser family on at least 30 networks over 20 minutes or more. A gap of more than eight minutes breaks the sequence. The check starts fresh each UTC day.</p>
 <p>At least three tools must each have ten or more opens across eight active minutes and eight networks. Two of those tools must have at least 20 opens each. Recorded first presses and meaningful actions protect nearby activity on that tool. Incomplete tracking and shared links can still produce false alarms. The growth report retains the original counts.</p>
@@ -675,7 +687,7 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 <p>One recognised name earns one case per UTC day if it crosses any of these thresholds. A single request can contribute to several rules.</p>
 <ul><li>2,000 requests in five rolling minutes</li><li>50,000 requests in the day</li><li>1,000 missing pages or files (HTTP 404)</li><li>5,000 redirects</li><li>5,000 requests to one tool, with tool counts available for the period</li>
 <li>100 distinct <a href="/salmonlines/">Salmon Lines</a> records in the reference sitemap returned a 404 at addresses missing <code>/series/</code>. We also look for successful requests to the listed addresses under the same name that day. We cannot tell which came first.</li></ul>
-<p>Days can have partial coverage. Sampled counts are estimates. The chart uses fixed 15-minute intervals, so it cannot identify the exact five-minute peak. Blank intervals mean unavailable or withheld counts. Small groups and some additional values stay hidden to protect counts below ten.</p>
+<p>Days can have partial coverage. Sampled counts are estimates. The chart uses fixed 15-minute intervals, so it cannot identify the exact five-minute peak. A striped interval has no public count. Do not interpret it as zero. Small groups and some additional values stay hidden to protect counts below ten.</p>
 <p>The public archive checks every six hours for releases at least 24 hours after the UTC day ends. These files stay out of the pageview charts. <a href="./data/http-cases.json">Download automatic cases</a> · <a href="#archive">Browse case files</a></p></details>
 <p>A tool qualifies at <b>100 reported pageviews in five minutes</b>. Each active UTC minute closes a rolling five-minute window. We merge overlapping or touching qualifying windows, count each view once and trim quiet edges. Tied peaks use the first window. Scanning starts over each UTC day. A burst spanning midnight can split or go undetected. The threshold can miss slow crawls and catch popular links.</p>
 <details><summary>What do the evidence labels mean?</summary><p><b>Tool screening.</b> A filter examined at least part of the burst for signs of automation, including declared crawlers, link previews, scripts and headless browsers. An unflagged load could still be automated. Any unscreened views remain unknown.</p>
@@ -691,7 +703,7 @@ example,2026-01-01T10:01Z,57,57,55</pre>
 <details><summary>What gets counted and what stays private?</summary>
 <p>Participating pages report a load when their counter runs. Robot Watch’s pageview burst charts include reloads and detected automation. The homepage counter excludes both and checks for suspicious bursts and distributed crawls. Scripts that never send a report are invisible to the page counter. Privacy settings, rate limits or blocked scripts can also leave gaps. See <a href="https://coolcode.ca/about/#counting">how CoolCode counts</a>.</p>
 <p>Temporary aggregate counters estimate distinct IP addresses within a window. One computer may use several, and many users may share one. Estimates appear in bands of 25 where the counters covered the full period and had enough distinct activity. Never add these estimates across periods. This archive contains no IP addresses, raw browser strings, visitor identifiers or individual browsing histories.</p>
-<p>The public cases are dated summaries. The five-minute chart omits small groups. Adjacent blocks may include traffic outside the detected event. The archive preserves these summaries after short-lived counters expire.</p></details>
+<p>The public cases are dated summaries. The chart compares consecutive five-minute blocks around the earliest peak. “Fewer than 10” means 1–9 recorded views. Zero means no recorded views. Both require six healthy receiver checks per minute for all five minutes and a privacy check. A check shows that the receiver was ready then. It cannot tell us whether every browser sent a report. An older case lacks these independent checks. A missing block never establishes a low baseline. Adjacent blocks may include traffic outside the detected event. The archive preserves these summaries. The private database keeps aggregate minute totals for later analysis.</p></details>
 <details><summary>How is service impact measured?</summary>
 <p>A scheduled sample requests the CoolCode homepage from Cloudflare about every five minutes. The timer runs through receipt of response headers. The slow threshold is two seconds and the timeout is ten seconds. Successful responses have a status in the 200s. Slow counts and medians cover successful responses only. Medians are rounded to 50 milliseconds. Only samples that overlap a case can appear in its summary. A dash indicates missing data.</p>
 </details>

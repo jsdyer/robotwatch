@@ -104,7 +104,7 @@ function timeline({ bins, requests }) {
     const n = series[index];
     range.value = index;
     time.textContent = clock(15 * index) + '–' + clock(15 * (index + 1)) + ' UTC';
-    value.textContent = n == null ? 'Count unavailable' :
+    value.textContent = n == null ? 'No published count' :
       fmt(n) + ' requests · ' + percent(n, requests) + ' of total';
     range.setAttribute('aria-valuetext', time.textContent + ', ' + value.textContent);
   }
@@ -119,8 +119,8 @@ function timeline({ bins, requests }) {
   };
   const jump = button('Jump to peak', () => inspect(peak));
   const unavailable = 96 - covered;
-  const gaps = unavailable === 1 ? ' One striped interval has a hidden or missing count.' :
-    unavailable ? ' Stripes mark ' + unavailable + ' intervals with hidden or missing counts.' : '';
+  const gaps = unavailable === 1 ? ' One striped interval has no public count.' :
+    unavailable ? ' Stripes mark ' + unavailable + ' intervals without published counts. These are gaps, not zeroes.' : '';
   chart.append(
     pair('row', el('div', 'title', 'Requests per 15 minutes'), el('span', 'scale', 'Tallest bar · ' + fmt(max))),
     graph, ticks, range, pair('row', report, jump),

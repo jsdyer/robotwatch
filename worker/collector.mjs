@@ -62,25 +62,42 @@ export function band(maps,total) {
  const floor=n-n%settings.band;
  return floor+'–'+(floor+settings.band-1);
 }
-export function summarize(rows,group,totals,probes,maps,identity){
+export function summarize(rows,group,totals,probes,maps,identity,complete=new Set(),singleCase=true){
  const part=rows.slice(group.lo,group.hi+1), first=part[0].t,last=part.at(-1).t;
- const {peak,anchor}=group;
- const bins={};
- for(const r of rows){
-  const b=Math.floor((r.t-anchor)/5);
-  if(b>=-5&&b<=3)bins[b]=(bins[b]||0)+r.v;
- }
- for(const b in bins)if(bins[b]<settings.minimum)delete bins[b];
+ const {peak,anchor}=group,duration=last-first+1;
  const add=k=>part.reduce((a,r)=>a+r[k],0);
  const views=add('v'),checked=add('m'),flags=add('f');
+ const bins={},blockStatus={};
+ for(const r of rows){
+  const b=Math.floor((r.t-anchor)/settings.block);
+  if(b>=-5&&b<=3)bins[b]=(bins[b]||0)+r.v;
+ }
+ if(bins[0]!==peak)throw Error('Invalid peak aggregate');
+ // A blank bin alone cannot distinguish no recorded views from lost coverage.
+ for(let b=-5;b<=3;b++){
+  const t=anchor+b*settings.block,stop=t+settings.block;
+  if(date(t)!==date(first)||date(stop-1)!==date(first))continue;
+  let verified=true;
+  for(let minute=t;minute<stop;minute++)if(!complete.has(minute))verified=false;
+  if(!verified)continue;
+  const count=bins[b]??0;
+  if(count>=settings.minimum)blockStatus[b]='count';
+  // A case total minus its published bins could reveal the exact small
+  // remainder. Showing zeros on other slots can locate it by elimination.
+  // Mark both only outside every possible case extent, and never if another
+  // replay of this tool could overlap it. The last peak minute is in the case.
+  else if(singleCase&&(views===peak||stop<=anchor+settings.block-duration||
+          t>=anchor+settings.block+duration-1))blockStatus[b]=count===0?'zero':'low';
+ }
+ for(const b in bins)if(bins[b]<settings.minimum)delete bins[b];
  const show=checked>=10&&[flags,checked-flags,views-checked].every(v=>v===0||v>=10);
  let across=0;
  for(let t=first;t<=last;t++)across+=totals.get(t)||0;
  const on=(a,b)=>maps.filter(x=>x.minute>=a&&x.minute<=b);
- return {...identity,day:date(first),duration:last-first+1,views,peak,peak1:Math.max(...part.map(x=>x.v)),
+ return {...identity,day:date(first),duration,views,peak,peak1:Math.max(...part.map(x=>x.v)),
    checked:show?checked:null,flags:show?flags:null,kind:show?'direct':'unknown',
    reach:band(on(first,last),views),peakReach:band(on(anchor,anchor+4),peak),
-   across:across===views||across-views>=10?across:null,bins,all:null,matched:null,
+   across:across===views||across-views>=10?across:null,bins,blockStatus,all:null,matched:null,
    health:health(probes.filter(p=>p.minute>=first&&p.minute<=last))};
 }
 export function botRows(day,rows){
@@ -305,11 +322,7 @@ async function addDailyEvidence(db,begin,end,bots,cases,names){
 // software names, networks or underlying request rows enter this comparison.
 // The first UTC browser minute begins seven seconds before proxy activation.
 const launched='2026-12-25T07:09:07.000Z';
-export async function comparison(db,begin,end,cases,bots) {
- const day=date(begin);
- if(begin%1440||end-begin!==1440||day<launched.slice(0,10))return null;
- const first=Math.max(Date.parse(launched),begin*60000);
- const edgeDB=db instanceof VPSReports?db.edge:db;
+async function edgeProjection(edgeDB,day,first,end){
  const row=await edgeDB.prepare('SELECT packed,published FROM edge_days WHERE day=? AND until_ms=? AND limited=0')
    .bind(day,end*60000).first();
  if(!row?.published)return null;
@@ -321,7 +334,18 @@ export async function comparison(db,begin,end,cases,bots) {
     !projection.bots.every(b=>Number.isSafeInteger(b.requests)&&b.requests>=settings.minimum))return null;
  const requests=edge.requests,named=projection.bots.reduce((n,b)=>n+b.requests,0);
  if(!publishable(requests)||!requests||!publishable(named)||!publishable(requests-named))return null;
-
+ return {requests,named,sampled:edge.sampled};
+}
+export async function comparison(db,begin,end,cases,bots) {
+ const day=date(begin);
+ if(begin%1440||end-begin!==1440||day<launched.slice(0,10))return null;
+ const first=Math.max(Date.parse(launched),begin*60000);
+ // Validate the VPS totals first. A malformed or incomplete browser day
+ // needs no D1 read. In legacy D1-only mode the indexed day lookup stays
+ // ahead of the more expensive minute scans.
+ const remote=db instanceof VPSReports;
+ const edge=remote?null:await edgeProjection(db,day,first,end);
+ if(!remote&&!edge)return null;
  const [counts]=await query(db,`SELECT
    (SELECT SUM(total) FROM count_minutes WHERE minute>=?1 AND minute<?2 AND type='pageview') AS views,
    (SELECT SUM(total) FROM traffic_open_minutes WHERE minute>=?1 AND minute<?2) AS opens,
@@ -335,12 +359,28 @@ export async function comparison(db,begin,end,cases,bots) {
  const shown=bots.reduce((s,b)=>s+b.views,0);
  const bursts=cases.reduce((s,c)=>s+c.views,0);
  if(![views-shown,views-bursts,views-opens-shown].every(n=>publishable(Math.abs(n))))return null;
- const result={requests,named,sampled:edge.sampled,views,opens};
+ const http=remote?await edgeProjection(db.edge,day,first,end):edge;
+ if(!http)return null;
+ const result={...http,views,opens};
  const detected=cases.reduce((s,c)=>s+(c.flags||0),0);
  if([flagged,views-opens-flagged,flagged-shown,flagged-detected].every(publishable))result.flagged=flagged;
  return result;
 }
 
+// Six ten-second heartbeats per minute. Older receivers and recovered partial
+// checkpoints have no verified coverage. Never infer it from pageview totals.
+async function completeMinutes(db,begin,end){
+ if(!(db instanceof VPSReports)||begin%1440!==0||end-begin!==1440)return new Set();
+ try{
+  const rows=await query(db,'SELECT minute FROM robot_minute_health WHERE minute>=? AND minute<? AND mask=63 ORDER BY minute',begin,end);
+  const minutes=new Set();
+  for(const {minute} of rows){
+   if(!Number.isSafeInteger(minute)||minute<begin||minute>=end||minutes.has(minute))return new Set();
+   minutes.add(minute);
+  }
+  return minutes;
+ }catch{return new Set()}
+}
 export async function snapshot(env,begin,end,names) {
  const db=reports(env);
  const day=date(begin),cases=[],candidates=[],totals=new Map(), groups=new Map();
@@ -364,6 +404,7 @@ export async function snapshot(env,begin,end,names) {
    .filter(({group})=>seq[group.hi].t>=reviewedThrough); // Keep the original case numbering.
   if(bursts.length)jobs.push({tool,seq,bursts});
  }
+ const complete=jobs.length?await completeMinutes(db,begin,end):new Set();
  // Bound temporary sketch data and share a round trip across affected tools.
  const width=db instanceof VPSReports?8:1;
  for(let offset=0;offset<jobs.length;offset+=width){
@@ -373,7 +414,7 @@ export async function snapshot(env,begin,end,names) {
   for(const [i,{tool,seq,bursts}] of page.entries()){
    for(const {group,index} of bursts){
     const identity={id:day+'-'+tool+'-'+index,tool,name:names.get(tool)};
-    const item=summarize(seq,group,totals,probes,maps[i],identity);
+    const item=summarize(seq,group,totals,probes,maps[i],identity,complete,bursts.length===1);
     cases.push(item);
     if(item.checked===item.views)candidates.push({item,minutes:seq.slice(group.lo,group.hi+1),details:[]});
    }

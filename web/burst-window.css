@@ -1,0 +1,23 @@
+.masthead{background-color:var(--navy);background-image:radial-gradient(ellipse at 85% 80%,#47367585,transparent 56%),radial-gradient(#ffffff12 .8px,transparent .8px);background-size:auto,16px 16px}
+.mastbar{border-bottom:1px solid #ffffff24}
+.hero h1{letter-spacing:-.057em}
+#surge{display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;margin:12px 0 15px;border-left:4px solid var(--violet);border-radius:0 12px 12px 0;padding:18px 21px;background:#f3effd}
+#surge div{display:grid;gap:4px}
+#surge div span{font-weight:650;color:#51466d;font-size:14px}
+#surge strong{font-size:clamp(22px,2.35vw,34px);line-height:1.18;letter-spacing:-.04em}
+#surge .surge-arrow{font-size:30px;color:var(--violet);font-weight:700}
+#surge .surge-arrow+div strong{color:#5939a7}
+#surge small{flex:1 0 100%;color:#51466d;font-size:14px}
+#plot .bar .value{max-width:98px}
+#plot .unscaled b{color:var(--gold)}
+#plot .bar .value[style*="--h: 0%"]{border:0}
+#block-note{line-height:1.5}
+@media(max-width:700px){
+ #surge{display:grid;grid-template-columns:auto auto;gap:12px;padding:13px 16px}
+ #surge:has(.surge-arrow){grid-template-columns:1fr}
+ #surge .surge-arrow{display:none}
+ #surge small{grid-column:1/-1}
+ #surge:has(.surge-arrow) div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 10px}
+ #surge:has(.surge-arrow) div+span+div{padding-top:8px;border-top:1px solid #dbd0ee}
+}
+@media print{#traffic-lens{display:none}#surge{break-inside:avoid}}

@@ -1,4 +1,5 @@
 """Merge delayed public aggregates only. No D1 access, secrets or clock-based backfill."""
+from collections import Counter
 from datetime import date, datetime, timezone, timedelta
 import json
 from pathlib import Path
@@ -77,7 +78,8 @@ def case_agents(c):
 
 
 def case(c):
-    keys(c,FIELDS + (' agents' if isinstance(c,dict) and 'agents' in c else ''))
+    require(isinstance(c,dict))
+    keys(c,FIELDS + (' agents' if 'agents' in c else '') + (' blockStatus' if 'blockStatus' in c else ''))
     day(c['day'])
     require(re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', c['tool']) and c['tool'] not in EXCLUDED_TOOLS)
     require(re.fullmatch(re.escape(c['day']+'-'+c['tool']+'-')+'[1-9][0-9]*', c['id']))
@@ -102,10 +104,21 @@ def case(c):
         require(c['matched']==c['duration'] and c['all']==c['across'])
     else:
         require(c['matched'] is None and c['kind']!='context')
-    require(c['bins']['0']==c['peak'])
+    require(isinstance(c['bins'],dict) and c['bins'].get('0')==c['peak'])
+    blocks={str(i) for i in range(-5,4)}
     for key,n in c['bins'].items():
-        require(key in {str(i) for i in range(-5,4)})
+        require(key in blocks)
         integer(n,10)
+    status=c.get('blockStatus',{})
+    require(isinstance(status,dict))
+    for key,state in status.items():
+        require(key in blocks and state in ('count','low','zero'))
+        require((key in c['bins'])==(state=='count'))
+        if state!='count':
+            # Zero labels can locate suppressed counts by elimination.
+            # Both labels are for context outside the possible case extent.
+            start=int(key)*5
+            require(c['views']==c['peak'] or start+5<=5-c['duration'] or start>=4+c['duration'])
     for k in ('reach','peakReach'):
         if c[k] is None:
             continue
@@ -206,6 +219,13 @@ def validate(archive):
         integer(d['minutes'],0,1440)
         if 'comparison' in d:
             comparison(d, archive)
+    per_tool=Counter((c['day'],c['tool']) for c in archive['cases'])
+    whole={d['day'] for d in archive['coverage'] if d['minutes']==1440}
+    for c in archive['cases']:
+        if c.get('blockStatus'):
+            require(c['day'] in whole)
+            if any(state!='count' for state in c['blockStatus'].values()):
+                require(per_tool[c['day'],c['tool']]==1)
     for field, unique in [('cases',lambda c:c['id']),('bots',lambda b:(b['day'],b['family'])),
                           ('health',lambda h:h['day']),('coverage',lambda d:d['day'])]:
         rows=archive[field]

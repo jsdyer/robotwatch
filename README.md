@@ -5,9 +5,38 @@ By Jeffrey Dyer
 [Explore the case archive](https://coolcode.ca/robotwatch/) · [Library contributions](https://coolcode.ca/robotwatch/libraries/) · [Download JSON](https://coolcode.ca/robotwatch/data/archive.json)
 
 <!-- coolcode:guide -->
-Try Sitemap gaps to spot crawlers that reached pages outside a sitemap. Look for returning patterns across dates, then open a reviewed case to replay the evidence.
-Choose Distributed opens to see when a slow wave of browser reports crossed many networks and why those opens were set aside in the growth chart.
+Compare Cloudflare requests, JavaScript pageviews and opens kept by the counter on one UTC date. Replay a burst to see its previous five minutes and the peak. The daily CSV includes sampling flags and leaves unpublished figures blank.
 <!-- /coolcode:guide -->
+
+## Reading and citing the daily data
+
+[Explore the three counts](https://coolcode.ca/robotwatch/#traffic-lens) · [Daily CSV](https://coolcode.ca/robotwatch/data/daily.csv) · [Release checksums](https://coolcode.ca/robotwatch/data/daily-release.json) · [Counter reviews](https://coolcode.ca/robotwatch/data/open-reviews.json)
+
+One page can request 20 files, run the JavaScript counter once and contribute zero opens after review. Another program can request a thousand files and never run JavaScript. No visitor ID joins these series. Never subtract browser reports from requests to estimate unobserved bots.
+
+Each row covers one UTC date with at least one released source. Intervals include their start and exclude the next midnight. Days are released at least 24 hours after closing. The scan clock, HTTP source and counter have different coverage. Blank cells have no published value. Do not fill them with zeroes.
+
+| Column | Definition and use |
+| --- | --- |
+| `version`, `utc_day` | CSV schema and date. Keep the CSV and the matching release manifest. |
+| `burst_scan_minutes` | Length of the scan in minutes. This does not measure reliable delivery. |
+| `http_start_utc`, `http_sampled` | Start of the HTTP comparison. A 1 means estimated counts from sampling. A 0 indicates no sampling reported for this comparison. |
+| `http_requests`, `http_named_automation` | External requests on the apex and www hosts, including assets, errors and redirects. Divide the second by the first for the published automation-label share. A name can be imitated. Other requests can also be automated. |
+| `browser_start_utc`, `browser_pageviews`, `browser_flagged`, `browser_eligible` | Reports received from page scripts. The flag count depends on which checks were present. Eligible opens also exclude reloads and unclear navigation. Blockers, disabled JavaScript, rate limits and outages can reduce reporting. |
+| `counter_eligible`, `counter_short_bursts`, `counter_distributed`, `counter_kept` | Recorded review of tool and site opens. Divide kept by eligible within this source. Small categories can cause both exclusion fields to be withheld. A burst or distributed pattern alone cannot establish automation or intent. |
+| `same_eligible_total` | A 1 records agreement between the two eligible totals on a shared full UTC date. A 0 flags disagreement. A blank means no such comparison, including the December 25 launch. Matching counts cannot prove event-level overlap. |
+
+The daily comparison comes from the sealed `coverage[].comparison` in [archive.json](https://coolcode.ca/robotwatch/data/archive.json). The browser part starts at the minute containing proxy launch on December 25, 2026. The HTTP comparison starts seven seconds later. The full-date counter review uses a separate interval. Exclude that date when comparing full days. Earlier dates may predate some checks. Later corrections to the separate HTTP archive do not silently rewrite a sealed comparison.
+
+For a report, cite CoolCode Robot Watch, the UTC interval, metric and denominator, sampling and exclusions, download date and the CSV SHA-256 from the release manifest. Keep the files with the analysis. The 100-symbol display rounds using largest remainders. Calculate percentages using the original columns. The archive describes traffic observed on one website. No sampling weights for individual visitors, confidence intervals or identity claims can be inferred from it.
+
+### Reading a burst
+
+The peak is the earliest busiest rolling five-minute window for that case. Compare it with the immediately preceding five-minute block. Choosing the peak after observing the day makes this a descriptive contrast. It is unsuitable as a typical baseline or a test of cause. To study change over time, define dates and comparison periods in advance, compare matching UTC hours and weekdays and check coverage and rule changes.
+
+New `blockStatus` entries distinguish a public count of ten or more, a checked zero and a checked low group with one to nine recorded views. The receiver must be ready at least once in each ten-second slot of every minute in the block. This cannot establish uninterrupted connectivity, complete reporting by browsers or accurate bot identities. The collector withholds small groups and surrounding zeroes when a total or another chart could identify the small count. The public chart never fabricates the height of a low bar. A missing status cannot establish quiet traffic. Prior case summaries have no independent ten-second checks.
+
+The [private reporting archive](https://github.com/jsdyer/jsdyer.github.io/blob/main/services/reporting-vps/HISTORY.md) keeps the original aggregate counts and health information for analysis. The collector reads coverage through the signed read-only route only for completed dates with tool bursts. The existing six-hour refresh checks delayed [open reviews](scripts/open_reviews.py) separately, retaining older releases on a failure. Run `python3 scripts/open_reviews.py --check-only` to check those summaries without changing the archive.
 
 ## Distributed tool opens
 
@@ -102,7 +131,7 @@ The five reviewed launch cases cover CanCon Atlas, Business Bench and Planet Pap
 
 [Are bursts getting worse?](https://coolcode.ca/robotwatch/#ledger) compares the latest complete day, seven days or 30 days with the immediately preceding period. Every day in both periods must have 1,440 scanned minutes. A gap resets the count of consecutive days. A zero baseline is shown without a percentage change. The four indicators are burst frequency, views within bursts, distinct tools affected and the largest five-minute peak. Screening evidence is shown separately because coverage varies. Use the history controls to chart flagged views, scan coverage, slow responses and failures.
 
-The detector looks for at least 100 reported loads of one eligible browser tool in five rolling minutes. It merges touching or overlapping qualifying windows, trims quiet edges and keeps the earliest tied peak. Days reset at midnight UTC. This can split or miss a burst. The chart shows surrounding five-minute blocks as context. It can include activity outside the case. Missing bars may represent small groups, gaps or no activity.
+The detector looks for at least 100 reported loads of one eligible browser tool in five rolling minutes. It merges touching or overlapping qualifying windows, trims quiet edges and keeps the earliest tied peak. Days reset at midnight UTC. This can split or miss a burst. The chart shows surrounding five-minute blocks as context. It can include activity outside the case. The replay stops at an unpublished interval. Only independently checked blocks can show a zero or a low count.
 
 * Direct evidence counts automation signals on the screened subset. A crawler label can be self-declared. Unflagged loads may also be automated.
 * Indirect evidence on Data Drawer comes from a separate tally covering the same minutes across tools. The crawler and preview totals matched overall traffic in each minute. This cannot identify the operator.
@@ -216,7 +245,7 @@ To review a later pair, compare the sets of exact IPv4 networks in each file’s
 
 ## Privacy and preservation
 
-The scheduled collector reads existing minute counters and rotating aggregate sketches. It writes only summaries to a separate archive. It keeps no visitor records, addresses, fingerprints, raw browser strings, referrers, exact incident times or browsing sequences. Estimated distinct network addresses appear in bands of 25 only with sufficient coverage. Addresses can change or be shared. Do not interpret them as people. Small chart blocks and daily sitewide crawler families below ten loads are omitted. The sitewide family rankings cannot establish which software appeared in a specific case. Case labels use the separate tool-specific checks above. Robot Watch itself, site pages, Notice Guide and Password Exposure Check are excluded from the automatic burst detector.
+The scheduled collector reads existing minute counters and rotating aggregate sketches. It writes only summaries to a separate archive. It keeps no visitor records, addresses, fingerprints, raw browser strings, referrers, exact incident times or browsing sequences. Estimated distinct network addresses appear in bands of 25 only with sufficient coverage. Addresses can change or be shared. Do not interpret them as people. Exact small block counts and daily sitewide crawler families below ten loads stay private. The sitewide family rankings cannot establish which software appeared in a specific case. Case labels use the separate tool-specific checks above. Robot Watch itself, site pages, Notice Guide and Password Exposure Check are excluded from the automatic burst detector.
 
 The collector uses the last validated public catalogue for up to 24 hours if a fresh copy is unavailable. A private Cloudflare Worker samples the homepage every five minutes and checkpoints aggregates roughly hourly, leaving the newest five minutes open. It seals completed UTC days after a 30-minute grace period. During extended outages the last available partial checkpoint can be preserved with its coverage. The daily records and launch backup have no automatic expiry. Temporary probe details roll off after 48 hours. A separate reader with only the archive binding serves the latest 90 released days after at least 24 hours have elapsed since each day closed. It refuses stale collector checks.
 
@@ -276,7 +305,7 @@ The collector reads the `traffic_screened_minutes` and `traffic_open_minutes` SQ
 
 1. Run `node --test tests/collector*.test.mjs` offline with Node 24. Deploy [worker/collector.mjs](worker/collector.mjs) as `worker.js` on **coolcode-robotwatch-collector** using a code-only update. Preserve the existing cron, REPORTS, ARCHIVE, private routes and logging settings. Verify the downloaded module matches the reviewed source. Leave `REPORTING_VPS` absent during this first step. The public reader needs no changes.
 2. During the reporting handoff, before the D1 browser data stops updating, add the **secret** `REPORTING_VPS` on the private collector. Use the HTTPS intake URL ending in `/coolcode-intake/v1`, immediately followed by `#` and the separate 64-character lowercase hexadecimal **Robot Watch read key**. Use the private provisioning output. Keep actual credentials out of Git, shell arguments, browser assets, logs and chat. Never use the visitor signing key here.
-3. The collector signs read-only batches for the `robot` operation. SQLite must contain the two views above and `count_minutes`, `reach_minutes`, `detail_minutes`, `crawler_minutes` and `bot_days`, including the preceding complete UTC day. Keep the intake returning 503 for report reads until the historical import and buffered replay reconcile. HTTP comparison rows in `edge_days` still come from REPORTS. Uptime probes, delayed cases and the private checkpoint stay in ARCHIVE.
+3. The collector signs read-only batches for the `robot` operation. SQLite must contain the two views above and `count_minutes`, `reach_minutes`, `detail_minutes`, `crawler_minutes` and `bot_days`, including the preceding complete UTC day. The `robot_minute_health` table supports checked five-minute comparisons. Receivers without that table supply counts without independent coverage labels. Keep the intake returning 503 for report reads until the historical import and buffered replay reconcile. HTTP comparison rows in `edge_days` still come from REPORTS. Uptime probes, delayed cases and the private checkpoint stay in ARCHIVE.
 4. Watch the next due check, normally hourly. On the archive database, inspect only `SELECT key,value FROM robot_state WHERE key IN ('check','fault')`. The successful `check` value is a UTC minute. A failed VPS request leaves the last successful check and checkpoint in place and records a bounded fault. The five-minute probes continue. The next due pass retries. If checks become more than three hours old the feed returns 503. Resolve failures within the 48-hour minute window. Keep private minutes and address sketches out of the public archive.
 5. After a successful check, verify that the previous UTC day has one record with the usual one-day release delay. Use `python3 scripts/refresh.py --check-only` against the released feed. Only remove the secret to restore D1 reads **after** D1 contains all intervening events and the writer has switched back. A stale copy can otherwise produce an incomplete sealed day.
 

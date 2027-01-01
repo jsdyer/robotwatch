@@ -85,11 +85,89 @@ def network_checks(case):
             'outside the list doesn’t prove a fake name. Lists can change.</p>')
 
 
+def block_table(case):
+    """The rolling peak starts at zero. Blank chart slots have no implied value."""
+    status = case.get('blockStatus', {})
+    largest = max(case['bins'].values())
+    rows = []
+    for block in range(-5, 4):
+        key = str(block)
+        start = f'{block*5:+} min' if block else 'Peak'
+        state = status.get(key)
+        count = case['bins'].get(key)
+        if count is None and state is None:
+            continue
+        if count is not None:
+            value = f'{count:,}'
+            bar = f'<span aria-hidden="true" style="width:{count/largest*100:.2f}%"></span>'
+        else:
+            value = {'zero': '0', 'low': 'Fewer than 10'}[state]
+            bar = ''
+        checked = 'Checked' if state else 'Unconfirmed'
+        rows.append(f'<tr><th scope="row">{start}</th><td>{bar}</td><td>{value}<small>{checked}</small></td></tr>')
+    if 'blockStatus' not in case:
+        note = 'This older case predates the five-minute receiver checks.'
+    elif not status:
+        note = 'No five-minute block in this case has confirmed receiver coverage.'
+    else:
+        note = ('Checked means the receiver reported healthy every ten seconds for all five minutes. '
+                'Zero means it recorded no views during that block. Small counts are shown as 1–9 when safe.')
+    if status.get('0') == 'count' and status.get('-1') in ('count','zero','low'):
+        before = {'zero':'0','low':'Fewer than 10'}.get(status['-1'], f"{case['bins'].get('-1',0):,}")
+        headline = f'<p><strong>{before} views → {case["peak"]:,} views</strong> in consecutive five-minute blocks.</p>'
+    else:
+        headline = '<p>No independently checked comparison with the previous five minutes.</p>'
+    return (headline + '<table><caption>Five-minute blocks relative to the peak</caption>'
+            '<thead><tr><th scope="col">Start</th><th scope="col">Volume</th><th scope="col">Views</th></tr></thead>'
+            '<tbody>' + ''.join(rows) + '</tbody></table>'
+            '<p>The peak starts at minute 0 and ends just before +5. Nearby blocks can extend outside the burst. '
+            'The longest bar marks the largest count shown.</p>'
+            '<p>' + note + ' Unconfirmed counts may be incomplete. Only published blocks appear. Do not fill gaps with zeroes.</p>')
+
+
+def export_daily(directory, archive, reviews):
+    """Reproduce only validated published cells. No inference or joins on people."""
+    import csv
+    import hashlib
+    by_day = {r['day']:r for r in reviews['days']}
+    coverage = {r['day']:r for r in archive['coverage']}
+    columns = ['version','utc_day','burst_scan_minutes','http_start_utc','http_sampled',
+               'http_requests','http_named_automation','browser_start_utc','browser_pageviews',
+               'browser_flagged','browser_eligible','counter_eligible','counter_short_bursts',
+               'counter_distributed','counter_kept','same_eligible_total']
+    with (directory/'daily.csv').open('w', encoding='utf-8', newline='') as output:
+        writer = csv.writer(output, lineterminator='\n')
+        writer.writerow(columns)
+        for stamp in sorted(by_day.keys() | coverage.keys()):
+            scan = coverage.get(stamp, {})
+            pair = scan.get('comparison', {})
+            counter = by_day.get(stamp, {})
+            launch = stamp == '2026-12-25'
+            same = None
+            if pair and counter and not launch:
+                same = int(pair['opens'] == counter['eligible'])
+            writer.writerow([1, stamp, scan.get('minutes'),
+                             ('07:09:07' if launch else '00:00:00') if pair else None,
+                             int(pair['sampled']) if pair else None, pair.get('requests'), pair.get('named'),
+                             ('07:09:00' if launch else '00:00:00') if pair else None,
+                             pair.get('views'), pair.get('flagged'), pair.get('opens'),
+                             counter.get('eligible'), counter.get('short'), counter.get('distributed'),
+                             counter.get('kept'), same])
+    hashes = {key:hashlib.sha256((directory/key).read_bytes()).hexdigest()
+              for key in ('archive.json','open-reviews.json','daily.csv')}
+    (directory/'daily-release.json').write_text(json.dumps({
+        'version':1, 'sha256':hashes, 'timeZone':'UTC', 'dailyEnd':'next midnight, exclusive',
+        'methods':'https://coolcode.ca/robotwatch/#daily-method',
+        'emptyCell':'no published value', 'httpSampled':'1 indicates estimates',
+        'sameEligibleTotal':'1 = matching counts, 0 = mismatch, blank = no full-date pair'
+    },indent=2)+'\n',encoding='utf-8')
+
+
 def build(root=ROOT):
     from refresh import validate, keys, integer
     from datetime import datetime, timezone, timedelta
     from request_history import check
-    import distributed_cases, distributed_pages, tactics
+    import distributed_cases, distributed_pages, open_reviews, tactics
     import mirendil, studies, behaviour, comparison, patterns, pattern_pages, http_cases, http_case_pages
     tool=metadata(root)
     output=root/'dist'
@@ -104,6 +182,7 @@ def build(root=ROOT):
     observations = behaviour.check(requests.pop('behaviour', behaviour.EMPTY), today)
     field = patterns.check(requests.pop('patterns', patterns.EMPTY), today)
     distributed = distributed_cases.check(requests.pop('distributed', distributed_cases.EMPTY), today)
+    reviews = open_reviews.check(requests.pop('openReviews', open_reviews.EMPTY), today)
     automatic = http_cases.check(json.loads((web/'data/http-cases.json').read_text()), today)
     reviewed = requests.pop('comparison', None)
     if reviewed is not None:
@@ -127,13 +206,15 @@ def build(root=ROOT):
     with tempfile.TemporaryDirectory(prefix='robotwatch-') as tmp:
         stage=Path(tmp)/'site'
         shutil.copytree(web,stage)
-        outputs = [('requests', requests), ('distributed-cases', distributed), ('studies', experiments), ('behaviour', observations), ('patterns', field)]
+        outputs = [('requests', requests), ('distributed-cases', distributed), ('open-reviews', reviews),
+                   ('studies', experiments), ('behaviour', observations), ('patterns', field)]
         # Only a validated case may publish the optional comparison file.
         (stage/'data/comparison.json').unlink(missing_ok=True)
         if reviewed is not None:
             outputs.append(('comparison', reviewed))
         for name, data in outputs:
             (stage/'data'/f'{name}.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
+        export_daily(stage/'data', archive, reviews)
         path=stage/'index.html'
         page=path.read_text()
         for token in ('data-coolcode-commitments','/assets/tool-metrics.js','/report/?tool=robotwatch','data/archive.json','id="method"'):
@@ -161,18 +242,16 @@ def build(root=ROOT):
             impact=(f"{samples['samples']} homepage checks overlapped this burst. {samples['failures']} failed and {samples['slow']} took at least two seconds to respond."
                     if samples else "No independent homepage checks are available for this interval.")
             share=100*case['peak']/case['views']
-            bars=''.join(f'<tr><th scope="row">{int(k)*5:+} min</th><td><span style="width:{v/case["peak"]*100:.2f}%"></span></td><td>{v:,}</td></tr>' for k,v in sorted(case['bins'].items(), key=lambda kv:int(kv[0])))
             url=origin+'cases/'+ident+'/'
             article=f"""<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Robot Watch</title>
 <meta name="description" content="{title}. See how {case['views']:,} pageviews compare with a five-minute peak of {case['peak']:,}. Review the evidence for automation.">
 <link rel="canonical" href="{url}"><link rel="icon" href="../../favicon.svg">
-<style>body{{background:#faf7f0;color:#211f38;font:1.1rem/1.6 system-ui,sans-serif;max-width:43rem;margin:3em auto;padding:0 1em}}h1{{font-size:clamp(2rem,6vw,3rem);line-height:1.1;letter-spacing:-.04em}}a{{color:#4c338f}}th,td{{padding:.5rem 1rem;text-align:left;border-bottom:1px solid #b7b4c1}}table{{border-collapse:collapse;background:white;width:100%}}td:nth-child(2){{width:60%;padding-inline:0}}td span{{display:block;background:#47326e;min-width:2px;height:1rem;print-color-adjust:exact}}td:last-child{{text-align:right}}caption{{text-align:left;font-weight:700;margin-bottom:1em}}</style></head><body>
+<style>body{{background:#faf7f0;color:#211f38;font:1.1rem/1.6 system-ui,sans-serif;max-width:43rem;margin:3em auto;padding:0 1em}}h1{{font-size:clamp(2rem,6vw,3rem);line-height:1.1;letter-spacing:-.04em}}a{{color:#4c338f}}th,td{{padding:.5rem 1rem;text-align:left;border-bottom:1px solid #b7b4c1}}table{{border-collapse:collapse;background:white;width:100%}}td:nth-child(2){{width:40%;padding-inline:0}}td small{{display:block;font-size:.75em;color:#524c61}}@media(max-width:32rem){{th,td{{padding:.35rem}}td:nth-child(2){{width:25%}}}}td span{{display:block;background:#47326e;min-width:2px;height:1rem;print-color-adjust:exact}}td:last-child{{text-align:right}}caption{{text-align:left;font-weight:700;margin-bottom:1em}}</style></head><body>
 <main><a href="../../#case={ident}">Open interactive replay →</a><h1>{title}</h1>
-<p>{case['views']:,} pageviews over {case['duration']} minutes. The busiest five-minute window held {case['peak']:,} views, peaking at {case['peak1']:,} in one minute. Dates are UTC.</p>
+<p>{case['views']:,} pageviews over {case['duration']} {'minute' if case['duration']==1 else 'minutes'}. The busiest five-minute window held {case['peak']:,} views, peaking at {case['peak1']:,} in one minute. Dates are UTC.</p>
 <p><strong>{share:.1f}%</strong> of the burst fell in the peak window. If the views in the busiest minute had arrived evenly, they would have been about <strong>{60/case['peak1']:.2g} seconds apart</strong>. Actual spacing is unknown.</p>
-<table><caption>Five-minute blocks relative to the peak</caption><tr><th>Start</th><th>Relative volume</th><th>Views</th></tr>{bars}</table>
-<p>Blocks can extend outside the case. Counts below ten are omitted. Unavailable blocks are also omitted.</p>
+{block_table(case)}
 <h2>Evidence</h2><p>{evidence}</p><p>{reach}</p>
 <h2>User agents in this burst</h2>{software(case)}
 <h2>Did the network fit the crawler’s name?</h2>{network_checks(case)}

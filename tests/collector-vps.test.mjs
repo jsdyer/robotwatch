@@ -76,7 +76,8 @@ function fixture(t){
   if(injected)return injected;
   return Response.json({results:items.map(([sql,args])=>{
    assert.match(sql,/^(SELECT|WITH)\s/);
-   assert.doesNotMatch(sql,/edge_days|robot_/);
+   if(sql.includes('FROM robot_minute_health '))assert.equal(sql,'SELECT minute FROM robot_minute_health WHERE minute>=? AND minute<? AND mask=63 ORDER BY minute');
+   else assert.doesNotMatch(sql,/edge_days|robot_/);
    return {success:true,results:source.conn.prepare(sql).all(...args)};
   })});
  });
@@ -91,12 +92,70 @@ test('signed VPS reads match D1 output, batch affected tools, and read the HTTP 
  const report=await snapshot(env,begin,end,names);
  assert.deepEqual(report,direct);
  assert.equal(report.cases.length,10);
+ assert.deepEqual(report.cases[0].blockStatus,{});
  assert.ok(report.comparison);
  assert.ok(report.cases[0].reach);
  assert.equal(local.length,1);
  assert.match(local[0],/FROM edge_days/);
  assert.deepEqual(batches.filter(b=>b[0][0].includes('reach_minutes')).map(b=>b.length),[8,2]);
  assert.doesNotMatch(JSON.stringify(report),/w0|bits|minute":/);
+});
+
+test('one closed-day health read labels only complete five-minute blocks without disclosing low counts',async t=>{
+ const {env,source,batches,local}=fixture(t);
+ source.conn.exec('CREATE TABLE robot_minute_health(minute INTEGER PRIMARY KEY,mask INTEGER)');
+ for(let i=0;i<20;i++)source.conn.prepare('INSERT INTO robot_minute_health VALUES(?,?)').run(begin+i,i===6?31:63);
+ for(const [i,n] of [[12,4],[18,10]])source.conn.prepare("INSERT INTO count_minutes VALUES('t4',?,?,'pageview')").run(begin+i,n);
+ const partial=await snapshot(env,begin,end-5,names);
+ assert.ok(partial.cases.every(c=>Object.keys(c.blockStatus).length===0));
+ const report=await snapshot(env,begin,end,names);
+ const item=report.cases.find(c=>c.tool==='t4');
+ assert.deepEqual(item.bins,{0:100,3:10});
+ assert.deepEqual(item.blockStatus,{0:'count',2:'low',3:'count'});
+ const early=report.cases.find(c=>c.tool==='t0');
+ assert.equal(early.blockStatus[0],undefined); // peak straddles midnight
+ assert.equal(early.blockStatus[1],'zero');
+ assert.equal(early.blockStatus[2],undefined); // incomplete minute at +6
+ assert.equal(batches.filter(b=>b[0][0].includes('robot_minute_health')).length,1);
+ assert.equal(local.some(sql=>sql.includes('robot_minute_health')),false);
+ assert.doesNotMatch(JSON.stringify(report),/"mask"|minute":/);
+});
+
+test('missing or inconsistent VPS coverage never turns a blank into a measured zero',async t=>{
+ const {env,control}=fixture(t);
+ const complete=Array.from({length:10},(_,i)=>({minute:begin+i}));
+ for(const invalid of [{minute:begin},{minute:begin-1},{minute:end},{minute:String(begin)}]){
+  control.response=items=>items[0][0].includes('robot_minute_health')?
+   Response.json({results:[{success:true,results:[...complete,invalid]}]}):null;
+  const result=await snapshot(env,begin,end,names);
+  assert.ok(result.cases.every(c=>Object.keys(c.blockStatus).length===0&&c.bins[0]===100));
+ }
+});
+
+test('a burst remainder cannot acquire a low label, and incomplete totals skip the HTTP lookup',async t=>{
+ const {env,source,local}=fixture(t);
+ source.conn.exec('CREATE TABLE robot_minute_health(minute INTEGER PRIMARY KEY,mask INTEGER)');
+ for(let i=0;i<60;i++)source.conn.prepare('INSERT INTO robot_minute_health VALUES(?,63)').run(begin+i);
+ // Peak [11,16) holds 100+15. Subtracting from 118 gives the exact 3 in
+ // the prior block. Only the separate context at [21,26) may say low.
+ source.conn.prepare("UPDATE count_minutes SET minute=? WHERE tool='t4'").run(begin+14);
+ const add=(i,n)=>source.conn.prepare("INSERT INTO count_minutes VALUES('t4',?,?,'pageview')").run(begin+i,n);
+ add(10,3);add(15,15);add(21,9);
+ const load=async()=> (await snapshot(env,begin,end,names)).cases.filter(c=>c.tool==='t4');
+ const [item]=await load();
+ assert.equal(item.views,118);
+ assert.equal(item.peak,115);
+ assert.deepEqual(item.bins,{0:115});
+ assert.equal(item.blockStatus[-1],undefined);
+ assert.equal(item.blockStatus[0],'count');
+ assert.equal(item.blockStatus[1],undefined); // a zero could localise the small remainder
+ assert.equal(item.blockStatus[2],'low');
+ assert.equal(item.blockStatus[3],'zero');
+ add(40,110);
+ const multiple=await load();
+ assert.equal(multiple.length,2);
+ assert.ok(multiple.every(c=>Object.values(c.blockStatus).every(state=>state==='count')));
+ assert.deepEqual(local,[]);
 });
 
 test('malformed credentials never fall back to a stale REPORTS binding',async t=>{
@@ -128,7 +187,7 @@ test('outage during comparison preserves earlier checkpoint and release clock un
  // not be mistaken for an unavailable optional Cloudflare HTTP summary.
  control.response=items=>items[0][0].includes('traffic_open_minutes')?new Response('private-error',{status:503}):null;
  await assert.rejects(run(),/Archive check failed/);
- assert.equal(local.length,1);
+ assert.equal(local.length,0);
  assert.equal(state('check'),String(end-10));
  assert.equal(state('checkpoint'),old);
  assert.deepEqual(JSON.parse(state('fault')),{minute:end+60,step:'previous-day',type:'reporting'});
