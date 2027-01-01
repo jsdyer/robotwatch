@@ -36,17 +36,30 @@
     return result;
   }
 
-  function picture(mode,row){
+  // Use one contemporaneous set of released names. A corrected HTTP
+  // snapshot must not be subtracted from an incompatible sealed comparison.
+  function checkLabel(row,http){
+    if(!row||!http)return null;
+    const day=http.days.find(d=>d.day===row.day);
+    if(!day||day.partial||day.checksPartial||day.sampled!==row.sampled)return null;
+    const names=http.rows.filter(x=>x.day===row.day);
+    if(names.reduce((total,r)=>total+r.requests,0)!==row.named)return null;
+    const n=names.find(x=>x.family==='CoolCode checks')?.requests;
+    return count(n)&&n>=10&&count(row.named-n)&&count(row.requests-n)&&row.requests>n?n:null;
+  }
+
+  function picture(mode,row,omit=0){
     if(!row)return null;
     const groups=[];
     const add=(color,label,n,phrase,detail)=>groups.push({color,label,n,phrase,detail});
     let title,total,scope='';
     if(mode==='requests'){
-      total=row.requests;
-      title='HTTP requests';
-      add('violet','Automation labels',row.named,'requests carried a known automation label.',
+      if(!count(omit)||omit>row.named)return null;
+      total=row.requests-omit;
+      title=omit?'other HTTP requests':'HTTP requests';
+      add('violet','Automation labels',row.named-omit,'requests carried a known automation label.',
         'Cloudflare sees file requests even when JavaScript never runs. Software names can be copied.');
-      add('mist','Other requests',total-row.named,'requests had no published automation label.',
+      add('mist','Other requests',row.requests-row.named,'requests had no published automation label.',
         'A bot can use a regular browser name. Labels seen fewer than ten times stay private.');
       scope=row.sampled?'Cloudflare · Estimates from sampled requests':'Cloudflare requests';
     }else if(mode==='views'){
@@ -95,7 +108,7 @@
       .sort((a,b)=>b.requests-a.requests)[0];
   }
 
-  if(typeof module!=='undefined')module.exports={squares,picture,reviews,caseOn};
+  if(typeof module!=='undefined')module.exports={squares,picture,reviews,caseOn,checkLabel};
   if(typeof window==='undefined')return;
   const el=(tag,text,cls)=>{
     const item=document.createElement(tag);
@@ -124,7 +137,13 @@
       id:s.id,day:s.dataset.day,name:s.dataset.name,requests:Number(s.dataset.requests),
       missing:s.dataset.missing?Number(s.dataset.missing):null
     }));
-    let counter=new Map(),loading=true,failed=false;
+    let counter=new Map(),loading=true,failed=false,http;
+    const switcher=el('label',null,'checks'),toggle=el('input'),description=el('span');
+    toggle.type='checkbox';
+    toggle.id='omit-checks';
+    toggle.onchange=()=>render();
+    switcher.append(toggle,description);
+    switcher.hidden=true;
     let mode=comparisons.size?'requests':'counter';
     const top=el('div',null,'top'),pick=el('label','UTC day','day'),day=el('select');
     const title=el('h2','Out of every 100…');
@@ -134,7 +153,7 @@
     buttons.setAttribute('role','group');
     buttons.setAttribute('aria-label','What to count');
     for(const [key,label] of Object.entries(modes)){
-      const item=button(label,'mode',()=>{mode=key;render();});
+      const item=button(label,'mode',()=>{if(mode!==key)toggle.checked=false;mode=key;render();});
       item.dataset.mode=key;
       buttons.append(item);
     }
@@ -142,9 +161,9 @@
     pick.append(day);
     top.append(title,buttons,pick);
     const frame=el('div',null,'frame');
-    frame.append(top,content,bottom);
+    frame.append(top,content,switcher,bottom);
     root.replaceChildren(frame);
-    day.onchange=render;
+    day.onchange=()=>{toggle.checked=false;render();};
     function dates(){
       const selected=day.value;
       const days=[...new Set([...comparisons.keys(),...counter.keys()])].sort().reverse();
@@ -168,7 +187,13 @@
       root.hidden=!day.value;
       for(const b of buttons.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
       const map=mode==='counter'?counter:comparisons;
-      const value=picture(mode,map.get(day.value));
+      const source=map.get(day.value);
+      const own=mode==='requests'?checkLabel(source,http):null;
+      switcher.hidden=!own;
+      if(!own)toggle.checked=false;
+      if(own)description.textContent='Exclude '+fmt.format(own)+' requests labelled “CoolCode checks”'+
+        (toggle.checked?' · Original total '+fmt.format(source.requests)+' · '+fmt.format(source.named)+' with automation labels':' · Our tests and monitors use these names.');
+      const value=picture(mode,source,toggle.checked?own:0);
       content.replaceChildren();
       fact();
       if(!value){
@@ -247,5 +272,6 @@
       dates();
       if(mode==='counter')render();
     });
+    return source=>{http=source;if(mode==='requests')render();};
   };
 })();

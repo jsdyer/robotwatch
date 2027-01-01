@@ -67,3 +67,17 @@ test('case cards prefer the busiest matching day, never a different day or exter
   assert.equal(lens.caseOn(row.day,studies),study);
   assert.equal(lens.caseOn('2026-12-28',studies),undefined);
 });
+
+test('remove matching self-check labels from both sides only on reconciled full days',()=>{
+  const http=requests.read(JSON.parse(readFileSync(new URL('../web/data/requests.json',import.meta.url))));
+  const source=days.find(d=>d.day==='2026-12-30');
+  const own=lens.checkLabel(source,http);
+  assert.equal(own,108098);
+  const result=lens.picture('requests',source,own);
+  assert.equal(result.total,221921);
+  assert.deepEqual(result.groups.map(r=>r.n),[138130,83791]);
+  assert.equal(lens.checkLabel({...source,named:source.named+1},http),null);
+  assert.equal(lens.checkLabel({...source,sampled:!source.sampled},http),null);
+  assert.equal(lens.checkLabel(days.find(d=>d.day==='2026-12-25'),http),null);
+  assert.equal(lens.picture('requests',source).total,330019);
+});

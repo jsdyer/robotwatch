@@ -88,3 +88,5 @@ button.tl-grid,button.tl-grid:hover{display:grid;width:100%;aspect-ratio:1;grid-
 
 .tl-links{display:flex;flex-wrap:wrap;gap:6px 17px}
 #daily-method code{overflow-wrap:anywhere}
+.tl-checks{display:flex;gap:9px;align-items:center;margin:0 3.7% 15px;color:var(--ink);font-size:14px;line-height:1.45;font-weight:550;cursor:pointer}
+.tl-checks input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--violet)}

@@ -45,7 +45,7 @@ function makeTable(title,headers,rows){
 }
 const dates = (a,b) => b.day.localeCompare(a.day);
 const by = field => (a,b) => b[field]-a[field] || dates(a,b);
-let archive=null, cases=[], local=false, current=null, other=null;
+let archive=null, cases=[], local=false, current=null, other=null, updateLens;
 let sameScale=false, timer=null, position=0, page=0;
 const studies=[...document.querySelectorAll('.study[data-day]')].map(section=>({
   id:section.id,kind:'study',...section.dataset,
@@ -1426,7 +1426,7 @@ async function start(){
         !data.cases.every(r=>/^[a-z0-9-]+$/.test(r.id)&&/^[a-z0-9-]+$/.test(r.tool)&&
         Object.hasOwn(labels,r.kind)&&r.views>=r.peak&&r.bins?.[0]===r.peak&&r.peak>=100))throw Error('Invalid archive');
     archive=data;showArchive();
-    try{window.trafficLens(data);}catch{$('traffic-lens').hidden=true;}
+    try{updateLens=window.trafficLens(data);}catch{$('traffic-lens').hidden=true;}
     if(!local)useData(archive.cases,'',location.hash.startsWith('#case=')?location.hash.slice(6):studies.find(s=>location.hash===idLink(s))?.id);
     else show('go-back',true);
   }catch{
@@ -1436,6 +1436,7 @@ async function start(){
   let http;
   try{http=robotWatchRequests.read(await read('./data/requests.json'));requestActivity(http);}
   catch{compareDays(null);text('request-status','The HTTP archive is unavailable. Browser reports and burst replays load separately.');}
+  if(http&&updateLens)updateLens(http);
   const index=robotWatchGuide.index(http);
   transfers(index);showGuide(index);
   try{library(await read('./libraries.json'));}

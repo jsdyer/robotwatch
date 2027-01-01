@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a browser tool using Python's standard library; no network required."""
 from html import escape
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -125,16 +126,16 @@ def block_table(case):
             '<p>' + note + ' Unconfirmed counts may be incomplete. Only published blocks appear. Do not fill gaps with zeroes.</p>')
 
 
-def export_daily(directory, archive, reviews):
+def export_daily(directory, archive, reviews, http=None):
     """Reproduce only validated published cells. No inference or joins on people."""
     import csv
-    import hashlib
     by_day = {r['day']:r for r in reviews['days']}
+    packets = {r['day']:r for r in http['days']} if http else {}
     coverage = {r['day']:r for r in archive['coverage']}
     columns = ['version','utc_day','burst_scan_minutes','http_start_utc','http_sampled',
                'http_requests','http_named_automation','browser_start_utc','browser_pageviews',
                'browser_flagged','browser_eligible','counter_eligible','counter_short_bursts',
-               'counter_distributed','counter_kept','same_eligible_total']
+               'counter_distributed','counter_kept','same_eligible_total','http_coolcode_checks']
     with (directory/'daily.csv').open('w', encoding='utf-8', newline='') as output:
         writer = csv.writer(output, lineterminator='\n')
         writer.writerow(columns)
@@ -144,6 +145,15 @@ def export_daily(directory, archive, reviews):
             counter = by_day.get(stamp, {})
             launch = stamp == '2026-12-25'
             same = None
+            checks = None
+            packet = packets.get(stamp)
+            if (pair and packet and not packet['partial'] and not packet.get('checksPartial')
+                    and packet['sampled'] == pair['sampled']):
+                names = {r['family']:r['requests'] for r in packet['bots']}
+                own = names.get('CoolCode checks')
+                if (own and sum(names.values()) == pair['named'] and pair['requests']>own
+                        and all(n==0 or n>=10 for n in (pair['named']-own,pair['requests']-own))):
+                    checks = own
             if pair and counter and not launch:
                 same = int(pair['opens'] == counter['eligible'])
             writer.writerow([1, stamp, scan.get('minutes'),
@@ -152,9 +162,11 @@ def export_daily(directory, archive, reviews):
                              ('07:09:00' if launch else '00:00:00') if pair else None,
                              pair.get('views'), pair.get('flagged'), pair.get('opens'),
                              counter.get('eligible'), counter.get('short'), counter.get('distributed'),
-                             counter.get('kept'), same])
+                             counter.get('kept'), same, checks])
     hashes = {key:hashlib.sha256((directory/key).read_bytes()).hexdigest()
               for key in ('archive.json','open-reviews.json','daily.csv')}
+    if http is not None:
+        hashes['requests.json']=hashlib.sha256((directory/'requests.json').read_bytes()).hexdigest()
     (directory/'daily-release.json').write_text(json.dumps({
         'version':1, 'sha256':hashes, 'timeZone':'UTC', 'dailyEnd':'next midnight, exclusive',
         'methods':'https://coolcode.ca/robotwatch/#daily-method',
@@ -214,7 +226,7 @@ def build(root=ROOT):
             outputs.append(('comparison', reviewed))
         for name, data in outputs:
             (stage/'data'/f'{name}.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
-        export_daily(stage/'data', archive, reviews)
+        export_daily(stage/'data', archive, reviews, requests)
         path=stage/'index.html'
         page=path.read_text()
         for token in ('data-coolcode-commitments','/assets/tool-metrics.js','/report/?tool=robotwatch','data/archive.json','id="method"'):
@@ -316,6 +328,11 @@ def build(root=ROOT):
         checked=escape(status['checked_at'][:16].replace('T',' '))
         released='Last automatic release covers '+escape(status['last_released_day'])+' UTC.' if status['last_released_day'] else 'Waiting for the first delayed daily release.'
         page=page.replace('<p id="collector-status"></p>',f'<p id="collector-status">Last archive check · {checked} UTC. {released}</p>')
+        # One cached copy of the old replay would make a new page quietly
+        # ignore the receiver checks. Version code and styles by content.
+        for asset in ('app.js','traffic-lens.js','traffic-lens.css','burst-window.js','burst-window.css'):
+            stamp=hashlib.sha256((stage/asset).read_bytes()).hexdigest()[:16]
+            page=page.replace(f'"./{asset}"', f'"./{asset}?v={stamp}"')
         path.write_text(page)
         (stage/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+origin+part+'</loc></url>' for part in ['', 'libraries/']+['cases/'+s+'/' for s in study_slugs]+['cases/'+c['id']+'/' for c in archive['cases']])+'</urlset>')
         finish_navigation(stage)
