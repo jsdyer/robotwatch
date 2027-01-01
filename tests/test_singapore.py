@@ -133,6 +133,39 @@ class WorkerStudyTests(unittest.TestCase):
                 self.assertIn('including automation',copy)
                 self.assertNotIn('sg-legacy',copy)
 
+    def test_browser_mix_only_for_matching_later_care_compass_count(self):
+        mix = [[20 + i, 29 - i] for i in range(10)]
+        rows = [[788,60,1000,400,250,150,110,70],
+                [824,1,100,80,50,40,20,None],
+                [1180,60,440,90,None,None,None,490]]
+        panel = dict(version=1, rows=rows, mix=mix)
+        self.row['workerWindow'] = panel
+        for invalid in [None, mix[:-1], mix + [[20,29]], [['20',29]] + mix[1:],
+                        [[10,10,29]] + mix[1:], [[9,40]] + mix[1:],
+                        [[True,48]] + mix[1:], [[20,30]] + mix[1:]]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                check_window(dict(panel,mix=invalid), DAY)
+        with self.assertRaises(ValueError):
+            merge(self.empty, self.feed, date(2026,12,31), {})
+        merged = merge(self.empty, self.feed, self.day, {})
+        self.row['workerWindow'] = dict(version=1, rows=rows)
+        self.assertEqual(merge(merged,self.feed,self.day,{}),merged)
+        for corrected in (None,580):
+            self.row['workerWindow']['rows'] = [*rows[:2], [*rows[2][:-1],corrected]]
+            corrected_feed = merge(merged,self.feed,self.day,{})
+            self.assertNotIn('mix',corrected_feed['days'][0]['workerWindow'])
+        with TemporaryDirectory() as tmp:
+            stage = Path(tmp)
+            (stage/'data').mkdir()
+            html = render(stage, '<!-- Singapore study -->', merged, 'https://coolcode.ca/robotwatch/', [], [], date(2027,1,3))
+            for copy in (html, (stage/'cases'/SLUG/'index.html').read_text()):
+                self.assertIn('490 successful requests',copy)
+                self.assertIn('24.5 each',copy)
+                self.assertIn('20 to 29',copy)
+                self.assertIn('scope="row">150<',copy)
+                self.assertIn('scope="row">159<',copy)
+                self.assertIn('can’t prove automation',copy)
+
     def test_only_released_evidence_creates_permanent_page_and_csv(self):
         with TemporaryDirectory() as tmp:
             stage = Path(tmp)

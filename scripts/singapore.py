@@ -155,10 +155,52 @@ These counts cover pages that sent reports. Matching times can’t identify a ca
 </section>"""
 
 
+def check_mix(rows, care):
+    require(isinstance(rows, list) and len(rows) == 10)
+    total = 0
+    for row in rows:
+        require(isinstance(row, list) and len(row) == 2)
+        for count in row:
+            integer(count, 10, MAX)
+            total += count
+    # Only release the full breakdown of the later Care Compass GET total.
+    require(total == care)
+
+
+def mix_chart(rows):
+    if rows is None:
+        return ''
+    counts = [n for row in rows for n in row]
+    total, high, low = sum(counts), max(counts), min(counts)
+
+    def bar(n):
+        return (f'<td><div><span>{n:,}</span><i aria-hidden="true">'
+                f'<b style="width:{100*n/high:.6f}%"></b></i></div></td>')
+
+    body = ''.join(f'<tr>{bar(win)}<th scope="row">{version}</th>{bar(mac)}</tr>'
+                   for version, (win, mac) in enumerate(rows, 150))
+    return f"""<section class="sg-mix" aria-labelledby="sg-mix-title">
+<p class="eyebrow">Care Compass · 19:40–20:40 UTC · 1 January 2027</p>
+<h4 id="sg-mix-title">Why did all 20 browser labels appear in one hour?</h4>
+<p>Cloudflare recorded <b>{total:,} successful requests</b> for <code>/carecompass/</code>
+from addresses it mapped to Singapore. We found each of ten Chrome versions paired with both Windows and Macintosh in the labels
+sent with those requests. Counts ranged from <b>{low:,} to {high:,}</b> per pairing.
+An even split would average {total/20:,.1f} each.</p>
+<div class="sg-mix-plot"><table>
+<caption>GET requests with HTTP 200 by reported Chrome version and system.
+Both sides start at zero in the middle and extend to {high:,}.</caption>
+<thead><tr><th scope="col">Windows</th><th scope="col">Chrome</th><th scope="col">Macintosh</th></tr></thead>
+<tbody>{body}</tbody></table></div>
+<p><b>Why look for a pattern?</b> A program rotating through a list of browser labels
+can produce an even spread like this. Anyone can change those labels.
+The pattern alone can’t prove automation, identify a caller or connect these requests to a Worker call.</p>
+</section>"""
+
+
 def check_window(panel, stamp):
     require(stamp == DAY)
     require(isinstance(panel, dict))
-    keys(panel, 'version rows ' + ' '.join(set(panel) & {'legacy','pulse'}))
+    keys(panel, 'version rows ' + ' '.join(set(panel) & {'legacy','pulse','mix'}))
     if 'pulse' in panel:
         check_pulse(panel['pulse'])
     if 'legacy' in panel:
@@ -174,6 +216,8 @@ def check_window(panel, stamp):
         for n in row[4:]:
             if n is not None:
                 integer(n, 10, MAX)
+    if 'mix' in panel:
+        check_mix(panel['mix'], rows[2][7])
     # The minute is already inside the first hour. Recheck disclosure by subtraction.
     first, minute = rows[:2]
     for x, y in zip(first[2:], minute[2:]):
@@ -313,6 +357,7 @@ def render(stage, page, requests, origin, links, slugs, today):
                else '<p>We have selected intervals for this case. The full hourly breakdown is missing.</p>')
     notes = field_notes(window)
     if window:
+        notes += mix_chart(window.get('mix'))
         notes += pulse_chart(window.get('pulse')) + legacy_chart(window.get('legacy'))
     section = f"""<section class="box paper study" id="singapore" data-name="Singapore · Cloudflare"
 data-day="{DAY}" aria-labelledby="sg-title" data-keywords="Worker calls API automation location SIN retry cost">

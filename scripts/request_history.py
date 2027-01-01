@@ -365,6 +365,13 @@ def merge(old, new, latest, names):
             prior_sample = previous.get('workerWindow', {}).get(key)
             if prior_sample and key not in updated['workerWindow']:
                 updated['workerWindow'] = {**updated['workerWindow'], key: prior_sample}
+        # The label split belongs to one specific count. A corrected or
+        # withheld Care Compass total invalidates the previous breakdown.
+        old_window = previous.get('workerWindow', {})
+        new_window = updated.get('workerWindow', {})
+        if ('mix' in old_window and 'mix' not in new_window
+                and old_window['rows'][2][7] == new_window['rows'][2][7]):
+            updated['workerWindow'] = dict(new_window, mix=old_window['mix'])
         if 'allowance' in previous:
             merged = previous['allowance'].copy()
             for k, v in updated.get('allowance', {}).items():

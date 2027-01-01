@@ -66,3 +66,19 @@ aside.sg.box{margin-block:1rem}
 .sg-pulse-track{height:1.1rem;background:#464361;overflow:hidden;border-radius:.16rem;margin-top:.2rem}
 .sg-pulse-track div,.sg-pulse-track i{height:100%;display:block;background:#aca2f4}
 .sg-pulse-track i{background:var(--sea)}
+.sg-mix{margin:1rem 0;padding-bottom:1rem;border-bottom:1px solid var(--line)}
+.sg-mix h4{font-size:1.23em;margin-block:.35rem .75rem}
+.sg-mix-plot{margin:1rem 0;padding:.85rem;background:var(--navy);color:white;border-radius:.7rem;break-inside:avoid;print-color-adjust:exact}
+:is(.sg,#singapore) .sg-mix-plot table{margin:0;table-layout:fixed;line-height:1.35;font-size:clamp(.8rem,2.35vw,.95rem)}
+:is(.sg,#singapore) .sg-mix-plot caption{color:#e2e0f8;margin:0 0 .5rem}
+:is(.sg,#singapore) .sg-mix-plot :is(th,td){border:0;padding:.24rem 0}
+:is(.sg,#singapore) .sg-mix-plot th:nth-child(2){text-align:center;width:5em}
+.sg-mix-plot thead{background:var(--navy);color:white}
+.sg-mix-plot th:first-child{color:#c3b9ff}
+.sg-mix-plot th:last-child{color:var(--sea)}
+.sg-mix-plot td div{display:flex;align-items:center;gap:.45em}
+.sg-mix-plot td:last-child div{flex-direction:row-reverse}
+.sg-mix-plot span{min-width:2ch}
+.sg-mix-plot i{display:block;flex:1;background:#423f5e;height:.8rem}
+.sg-mix-plot b{display:block;height:100%;background:#aca2f4;margin-left:auto}
+.sg-mix-plot td:last-child b{background:var(--sea);margin-left:0}
