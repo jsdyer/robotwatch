@@ -61,7 +61,7 @@
   let choose=()=>{};
   if(typeof module!=='undefined')module.exports={measure,series,kinds,patterns,timeline};
   if(typeof window==='undefined')return;
-  window.probeWatch={measure,choose:day=>choose(day),mount};
+  window.probeWatch={measure,patterns,choose:day=>choose(day),mount};
   const $=id=>document.getElementById('pw-'+id);
   const fmt=n=>n==null?'—':n.toLocaleString('en-CA');
   const label=(day,short=false)=>new Date(day+'T00:00Z').toLocaleDateString('en-GB',

@@ -1478,9 +1478,17 @@ async function start(){
     if(!local){show('archive-ready',false);show('load-error',true);text('archive-status','No archive reading.');}
   }
   demoCrawl();
-  let http;
-  try{http=robotWatchRequests.read(await read('./data/requests.json'));requestActivity(http);}
+  let http,source;
+  try{source=await read('./data/requests.json');http=robotWatchRequests.read(source);requestActivity(http);}
   catch{compareDays(null);text('request-status','The HTTP archive is unavailable. Browser reports and burst replays load separately.');}
+  for(const [id,panel] of [['allowance',window.robotWatchAllowance],['activity-clock',window.robotWatchClock],['campaigns',window.robotWatchCampaigns]]){
+    try{
+      if(!http)throw Error('No HTTP reports');
+      panel.mount(source);
+    }catch{
+      text(id,'This chart could not load. Try the archived data under Sources.');
+    }
+  }
   try{window.probeWatch.mount(http);}
   catch{text('pw-loading','Unable to read the request patterns.');show('pw-loading',true);show('pw-live',false);}
   if(http&&updateLens)updateLens(http);
@@ -1493,7 +1501,7 @@ async function start(){
     else if(location.hash){
       const id=location.hash.slice(1);
       if(['sources','probe-method','agent-method','crawl-method','distributed-method','http-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['probe-watch','probe-method','ledger','tactics','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','distributed-method','http-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['cybercrime','activity-clock','allowance','campaigns','named-traffic','probe-watch','probe-method','ledger','tactics','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','distributed-method','http-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

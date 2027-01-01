@@ -4,6 +4,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 from urllib.request import Request, urlopen
+from usage_export import check_grid, check_allowance
 from refresh import ROOT, day, require, keys, integer, EXCLUDED_TOOLS, FAMILIES, INDEXING_FAMILIES
 
 FEED = 'https://coolcode-edge-history.jeffdyer.workers.dev/public/trails'
@@ -32,7 +33,7 @@ PROBE_KINDS = set(('admin_panels api_probe backup_files boaform camera_dvr cgi_b
 PROBE_START = '2026-12-26'
 PROBE_SLOTS = 288
 PORT_EPOCH = day('2026-12-26')
-PANELS = SIGNALS | {'probes', 'portWindow'}
+PANELS = SIGNALS | {'probes', 'portWindow', 'timeGrid', 'allowance'}
 
 
 def check_port_window(panel, stamp):
@@ -305,6 +306,9 @@ def check(data, latest, *, stored=False):
             check_probes(packet['probes'], stamp)
         if 'portWindow' in packet:
             check_port_window(packet['portWindow'], stamp)
+        check_grid(packet)
+        if 'allowance' in packet:
+            check_allowance(packet['allowance'])
         check_jobs(packet)
         check_trails(packet)
     if stored:
@@ -345,6 +349,25 @@ def merge(old, new, latest, names):
                 updated[field] = previous[field]
         # Revisions replace the entire panel. Never splice incompatible
         # counts across retries or drop a previously covered interval.
+        # Preserve historical resource readings if the latest pass lacks
+        # one source. These are independent of HTTP family corrections.
+        if 'allowance' in previous:
+            merged = previous['allowance'].copy()
+            for k, v in updated.get('allowance', {}).items():
+                if v is not None:
+                    merged[k] = v
+            updated['allowance'] = merged
+        if 'timeGrid' in previous and 'timeGrid' not in updated:
+            # Corrections can make an old grid unsafe. Never carry mismatched
+            # totals or combine cells from two different measurements.
+            try:
+                def signature(entry):
+                    return sorted((b['family'], b['requests'], b.get('bytes')) for b in entry['bots'])
+                require(signature(previous) == signature(updated))
+                check_grid(dict(updated, timeGrid=previous['timeGrid']))
+                updated['timeGrid'] = previous['timeGrid']
+            except ValueError:
+                pass
         if 'probes' in previous:
             prior = previous['probes']
             current = updated.get('probes', prior)

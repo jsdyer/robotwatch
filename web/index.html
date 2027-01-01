@@ -27,6 +27,12 @@
 <script defer src="./burst-window.js"></script>
 <link rel="stylesheet" href="./named-traffic.css">
 <script defer src="./named-traffic.js"></script>
+<link rel="stylesheet" href="./allowance.css">
+<script defer src="./allowance.js"></script>
+<link rel="stylesheet" href="./activity-clock.css">
+<script defer src="./activity-clock.js"></script>
+<link rel="stylesheet" href="./campaigns.css">
+<script defer src="./campaigns.js"></script>
 <script defer src="./app.js"></script>
 <link rel="stylesheet" href="./experiments.css">
 <script type="module" src="./experiments.mjs"></script>
@@ -41,18 +47,85 @@
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
 <nav aria-label="Robot Watch">
 <a href="#archive">Case files</a><a href="#lab">Try your data</a>
-<details class="more-sections"><summary>More sections</summary><div><a href="#experiments">Experiments</a><a href="#behaviour">Behaviour</a><a href="#patterns">Patterns</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#trends">Spike history</a><a href="#crawlers">Everyday crawlers</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#method">Methods</a></div></details>
+<details class="more-sections"><summary>More sections</summary><div><a href="#allowance">Costs and limits</a><a href="#activity-clock">Busiest hours</a><a href="#campaigns">Repeat sweeps</a><a href="#cybercrime">Cybercrime in Canada</a><a href="#experiments">Experiments</a><a href="#behaviour">Behaviour</a><a href="#patterns">Patterns</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#trends">Spike history</a><a href="#crawlers">Everyday crawlers</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#method">Methods</a></div></details>
 </nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; CoolCode traffic</p>
 <h1>Was that a bot<span>?</span></h1>
 <p class="deck" id="spike-intro">Explore a spike in pageviews and check the evidence for automation.</p>
-<div class="hero-actions"><a class="case-jump" href="#archive">Browse case files ↓</a><a id="pw-jump" href="#probe-watch">Probe Watch ↓</a><a href="#named-traffic">Bots and companies ↓</a><a id="http-jump" href="#requests">Explore HTTP requests ↓</a><a href="#tactics">Did a crawler cross a line? ↓</a></div></div>
+<div class="hero-actions"><a class="case-jump" href="#archive">Browse case files ↓</a><a href="#allowance">Costs and limits ↓</a><a href="#activity-clock">Busiest hours ↓</a><a href="#campaigns">Repeat sweeps ↓</a><a id="pw-jump" href="#probe-watch">Probe Watch ↓</a><a href="#named-traffic">Bots and companies ↓</a><a id="http-jump" href="#requests">Explore HTTP requests ↓</a><a href="#tactics">Did a crawler cross a line? ↓</a><a href="#cybercrime">When is it cybercrime? ↓</a></div></div>
 <img src="./mast.svg" width="348" height="148" alt="" class="mascot">
 </div></div></header>
 <main id="main" class="wrap" data-no-coolcode-discovery>
 <noscript><p class="box">Turn on JavaScript for interactive charts, or read the <a href="./data/archive.json">aggregate case archive</a> and the <a href="#method">methods</a>.</p></noscript>
 <section id="traffic-lens"></section>
+<section id="allowance" class="chapter" aria-labelledby="aw-title">
+<p class="eyebrow">The cost of traffic · Canadian dollars</p>
+<h2 id="aw-title">Can a crawler use a month’s bandwidth in one day?</h2>
+<div class="box aw-frame" id="aw-transfer" hidden>
+<div class="aw-controls">
+<label>Through · UTC<select id="aw-date"></select></label>
+<label>Period<select id="aw-period"><option value="day">One day</option><option value="month">Month so far</option></select></label>
+<label>Traffic to price<select id="aw-traffic"></select></label>
+<label>Monthly allowance<select id="aw-plan"><option value="1">Basic · 1 GB</option><option selected value="5">Bronze · 5 GB</option><option value="10">Silver · 10 GB</option><option value="25">Gold · 25 GB</option><option value="50">Platinum · 50 GB</option><option value="0">Already used up</option><option value="custom">My own rate…</option></select></label>
+</div>
+<div id="aw-custom" hidden>
+<label>GB remaining<input type="number" id="aw-free" value="5" min="0" step="any"></label>
+<label>C$ per extra GB<input type="number" id="aw-rate" value="5" min="0" step="any"></label>
+<p class="quiet">Your figures stay in this tab.</p>
+</div>
+<div class="aw-split">
+<div class="aw-transfer">
+<p class="eyebrow" id="aw-window"></p>
+<p id="aw-volume"></p>
+<p id="aw-share"></p>
+<div class="aw-bar" id="aw-stack" aria-hidden="true"></div>
+<div id="aw-breakdown"></div>
+<p id="aw-coverage"></p>
+</div>
+<div class="aw-price">
+<p class="eyebrow" id="aw-benchmark"></p>
+<p id="aw-summary" role="status"></p>
+<div id="aw-scale" class="aw-scale" aria-hidden="true"></div>
+<div class="aw-costs">
+<div><span>Example overage</span><strong id="aw-extra"></strong></div>
+<div><span>CoolCode paid</span><strong>C$0</strong></div>
+</div>
+<p class="quiet" id="aw-math"></p>
+<p class="quiet">CoolCode hosts these files on GitHub Pages and paid no transfer fee. Cloudflare counts responses it served, including cached files. These totals can exceed the bytes served by GitHub.</p>
+</div>
+</div>
+<div class="aw-foot">
+<p id="aw-fact"></p>
+<details><summary>What counts as a bot, and how is the price calculated?</summary>
+<p>“Published bot and script labels” adds the crawler, script and headless browser groups with at least ten requests that day, excluding labelled CoolCode checks. The remaining traffic can include people, unrecognized automation and small groups. A name can be imitated. Search engines, accessibility tools and link previews can do useful work.</p>
+<p>Only full UTC days with a checked byte total and a published reading for your selection enter the calculation. Partial days and missing readings stay out. The monthly option adds those dates in the same calendar month through the day selected. It never projects a month from a single day.</p>
+<p>We use one Canadian example, <a href="https://www.internet-canada.com/bronze_hosting_package.htm">Internet-Canada’s Bronze plan</a> and <a href="https://www.internet-canada.com/hosting.htm">published plans and C$5 per extra GB rate</a>, checked January 1, 2027. Treat the selected responses as the only usage, subtract the allowance once and multiply the excess by the rate. We use decimal GB and prorate fractions before rounding to cents. We exclude base charges, taxes and other services. Hosts meter traffic differently.</p>
+<p><a href="./data/allowance.csv" download>Daily figures (CSV)</a> · <a href="./data/requests.json">Requests by label (JSON)</a> · <a href="#named-traffic">Check the names</a></p>
+</details>
+</div>
+</div>
+<p id="aw-empty" class="quiet">Waiting for a complete day of HTTP traffic.</p>
+<div id="aw-quotas" class="box" hidden>
+<div class="aw-limit-head"><div><p class="eyebrow">Cloudflare · Daily Free allowances</p><h3>How much of the daily limit did we use?</h3></div>
+<label>Usage date · UTC<select id="aw-when"></select></label></div>
+<div id="aw-gauges" aria-live="polite"></div>
+<div class="aw-highs"><strong>Jump to a peak</strong><div id="aw-picks"></div></div>
+<p class="quiet">The vertical line marks 100% of a daily account allowance. These rounded estimates cover only CoolCode’s reporting database and visitor API Worker. They include our own checks and maintenance. The traffic filters above can’t isolate one bot’s database work.</p>
+<p class="quiet">Analytics can exceed 100% of a reference allowance. That alone doesn’t tell us whether requests failed or charges applied. In January 2027, CoolCode moved reporting to its own server after heavy use put the free database limits under pressure.</p>
+<p class="quiet"><a href="https://developers.cloudflare.com/d1/platform/pricing/">D1 limits</a> · <a href="https://developers.cloudflare.com/workers/platform/limits/">Worker limits</a> · <a href="./data/allowance.csv" download>Daily figures (CSV)</a></p>
+</div>
+<details class="box aw-server"><summary>What does the server still do when bandwidth is free?</summary>
+<p>A cached image might never reach the server. One recorded pageview can update several tables. To see what changed, compare the same interval during a quiet spell and a surge.</p>
+<ul>
+<li><b>CPU and queues.</b> Look for rising CPU time, longer response times and events waiting to be saved.</li>
+<li><b>Disk and SSD wear.</b> Check free space, database files, the write-ahead log and operating system writes. Network bytes don’t measure flash wear. That takes device health data.</li>
+<li><b>Slow writes or a crash.</b> <a href="https://sqlite.org/wal.html">SQLite allows one writer at a time</a>. Check lock waits, busy errors, logs and restarts before attributing an outage to a traffic spike.</li>
+</ul>
+<p><a href="https://github.com/jsdyer/jsdyer.github.io/blob/main/services/reporting-vps/PRESSURE.md">How to measure server pressure</a> · <a href="#cybercrime">When does this become cybercrime?</a></p>
+</details>
+</section>
+<section id="activity-clock" class="chapter" aria-label="Activity by time of day"></section>
 <section id="archive" aria-labelledby="archiveHeading">
 <div class="section-head"><h2 id="archiveHeading">Case files</h2><p id="archive-status" role="status">Reading the public archive…</p></div>
 <details class="case-guide" id="case-guide"><summary>Which events become case files?</summary>
@@ -196,7 +269,7 @@
 <!-- distributed cases -->
 <section id="tactics" class="chapter" aria-labelledby="tactics-title">
 <p class="eyebrow">Crawler behaviour · Evidence and limits</p>
-<div class="section-head"><h2 id="tactics-title">Did a crawler cross a line?</h2><a href="#experiments">Explore all six experiments ↓</a></div>
+<div class="section-head"><h2 id="tactics-title">Did a crawler cross a line?</h2><a href="#cybercrime">When is it cybercrime in Canada? ↓</a><a href="#experiments">Explore all six experiments ↓</a></div>
 <div class="tactic-grid">
 <article class="box paper">
 <h3>Did it visit pages we asked it to skip?</h3>
@@ -228,6 +301,41 @@
 </details>
 </article>
 </div>
+</section>
+<section id="cybercrime" class="chapter" aria-labelledby="cyber-title">
+<p class="eyebrow">Canada · A field guide for site owners</p>
+<h2 id="cyber-title">When does this become cybercrime?</h2>
+<div class="box cy-sheet">
+<div class="cy-intro"><p><strong>No request count or dollar amount automatically makes a crawl a crime.</strong> One stolen login can matter more than a million requests for public pages. Ask what the person had permission to do, what they did and what happened to the service.</p></div>
+<div class="cy-cases">
+<article><p class="eyebrow">A busy site</p><h3>A crawler used up our allowance</h3>
+<p>That can disrupt a site. Even if the crawler ignored a request in <a href="#tactics">robots.txt</a>, volume and a bot name alone can’t establish criminal intent or identify the operator.</p>
+<p><b>Check</b> which requests reached the database, whether anyone lost access and what else ran at that time.</p></article>
+<article><p class="eyebrow">Possible unauthorized use</p><h3>Someone used a stolen login</h3>
+<p>Using stolen credentials to obtain a computer service may fall under <a href="https://laws-lois.justice.gc.ca/eng/acts/C-46/section-342.1.html">Criminal Code s. 342.1(1)(a)</a>. It covers obtaining that service fraudulently and without colour of right. An honest belief in a right to access it can matter.</p>
+<p><b>Check</b> for successful sign-ins and unexpected changes. A request for a login page doesn’t show access.</p></article>
+<article><p class="eyebrow">Possible interference</p><h3>A flood made records unreachable</h3>
+<p>Wilfully disrupting lawful use of computer data or denying someone access they’re entitled to can fall under <a href="https://laws-lois.justice.gc.ca/eng/acts/C-46/section-430.html">Criminal Code s. 430(1.1)</a>.</p>
+<p><b>Check</b> the outage timeline against errors, threats, traffic and maintenance. A crash during a spike doesn’t establish its cause.</p></article>
+</div>
+<div class="cy-action">
+<div><h3>What should I keep?</h3>
+<p>Save original logs privately before older entries are overwritten. Record <a href="https://www.cyber.gc.ca/en/guidance/using-security-information-event-management-tools-manage-cyber-security-risks-itsm80024">timestamps and time zones</a>, the first and last errors, what people couldn’t do and when access returned. Save alerts and messages. Share redacted copies securely. Keep passwords, keys and visitor information out of public reports.</p></div>
+<div><h3>Where to report in Canada</h3>
+<p>If you’re a victim, <a href="https://rcmp.ca/en/federal-policing/cybercrime/national-cybercrime-coordination-centre/report-cybercrime-and-fraud">contact local police promptly</a>. Victims and witnesses can also use the national <a href="https://reportcyberandfraud.canada.ca/">Report Cybercrime and Fraud</a> service.</p>
+<p>For technical incident reporting, follow the <a href="https://www.cyber.gc.ca/en/incident-management">Canadian Centre for Cyber Security’s guide</a>. A Cyber Centre report is separate from a police report.</p></div>
+</div>
+<p class="quiet cy-note">These examples are hypothetical. Robot Watch makes no finding of criminal conduct. This is general information about Canadian law.</p>
+</div>
+<h3 class="cy-next">What would you like to check next?</h3>
+<nav class="cy-links" aria-label="More CoolCode security tools">
+<a href="/fraudpulse/"><b>FraudPulse Canada →</b>How many cybercrimes did police record?</a>
+<a href="/breachledger/"><b>Breach Ledger Canada →</b>Has an organization reported a breach?</a>
+<a href="/patchsignal/"><b>Patch Signal →</b>Is there a Canadian advisory for this software bug?</a>
+<a href="/exploitgraveyard/"><b>Exploit Graveyard →</b>Which vulnerabilities have attackers used?</a>
+<a href="/phishintel/"><b>PhishIntel →</b>Who are phishing messages impersonating?</a>
+<a href="/abusepulse/"><b>AbusePulse →</b>What kinds of spam are Canadians reporting?</a>
+</nav>
 </section>
 <section id="experiments" class="chapter" aria-labelledby="experiment-title">
 <p class="eyebrow">Field experiments · HTTP requests</p>
@@ -552,6 +660,7 @@
 <p class="small quiet">Directory adapted from <a href="https://radar.cloudflare.com/bots" rel="noreferrer">Cloudflare Radar</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noreferrer">CC BY-NC 4.0</a> · <a href="/radarscope/data/directory.json">Directory snapshot</a> · <a href="./data/requests.json">CoolCode HTTP archive</a></p>
 </div>
 </section>
+<section id="campaigns" class="chapter" aria-label="Recurring request patterns"></section>
 <section id="probe-watch" aria-labelledby="pw-title" class="chapter">
 <div class="pw-head"><div>
 <p class="eyebrow">Probe Watch · Cloudflare HTTP traffic</p>

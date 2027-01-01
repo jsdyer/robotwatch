@@ -202,6 +202,7 @@ def build(root=ROOT):
     from datetime import datetime, timezone, timedelta
     from request_history import check
     from probe_export import export_probes
+    from usage_export import export_usage
     import distributed_cases, distributed_pages, open_reviews, tactics
     import mirendil, studies, behaviour, comparison, patterns, pattern_pages, http_cases, http_case_pages
     tool=metadata(root)
@@ -251,6 +252,7 @@ def build(root=ROOT):
             (stage/'data'/f'{name}.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
         export_daily(stage/'data', archive, reviews, requests)
         export_probes(stage/'data', requests)
+        export_usage(stage/'data', requests)
         path=stage/'index.html'
         page=path.read_text()
         for token in ('data-coolcode-commitments','/assets/tool-metrics.js','/report/?tool=robotwatch','data/archive.json','id="method"'):
@@ -361,7 +363,7 @@ def build(root=ROOT):
         page=page.replace('<p id="collector-status"></p>',f'<p id="collector-status">Last archive check · {checked} UTC. {released}</p>')
         # One cached copy of the old replay would make a new page quietly
         # ignore the receiver checks. Version code and styles by content.
-        for asset in ('app.js','requests.js','probe-watch.js','probe-watch.css','traffic-lens.js','traffic-lens.css','burst-window.js','burst-window.css','named-traffic.js','named-traffic.css'):
+        for asset in ('app.js','requests.js','probe-watch.js','probe-watch.css','traffic-lens.js','traffic-lens.css','burst-window.js','burst-window.css','named-traffic.js','named-traffic.css','activity-clock.js','activity-clock.css','campaigns.js','campaigns.css','allowance.js','allowance.css'):
             stamp=hashlib.sha256((stage/asset).read_bytes()).hexdigest()[:16]
             page=page.replace(f'"./{asset}"', f'"./{asset}?v={stamp}"')
         path.write_text(page)

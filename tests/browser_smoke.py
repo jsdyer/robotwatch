@@ -7,6 +7,80 @@ from playwright.sync_api import sync_playwright,expect
 from field_cases_browser import check_field_cases
 from probe_browser import check_probe_watch
 
+def check_cost_and_reporting(page):
+    cost = page.locator('#allowance')
+    cost.locator('#aw-date').select_option('2026-12-30')
+    cost.locator('#aw-traffic').select_option('external')
+    expect(cost.locator('#aw-volume')).to_have_text('6.52 GB')
+    expect(cost.locator('#aw-summary')).to_contain_text('130.4%')
+    expect(cost.locator('#aw-extra')).to_have_text('C$7.59')
+    expect(cost.locator('.aw-costs')).to_contain_text('C$0')
+    cost.locator('#aw-fact button').click()
+    expect(cost.locator('#aw-traffic')).to_have_value('bot:ShapBot')
+    expect(cost.locator('#aw-extra')).to_have_text('C$2.47')
+    cost.locator('#aw-plan').select_option('custom')
+    cost.locator('#aw-free').fill('')
+    expect(cost.locator('#aw-extra')).to_have_text('—')
+    cost.locator('#aw-free').fill('10')
+    expect(cost.locator('#aw-extra')).to_have_text('C$0.00')
+    cost.locator('#aw-plan').select_option('5')
+    cost.locator('#aw-traffic').select_option('external')
+    cost.locator('#aw-period').select_option('month')
+    expect(cost.locator('#aw-coverage')).to_contain_text('5 of 30 UTC days')
+    cost.locator('#aw-period').select_option('day')
+    for day, value in [('27', '168.8%'), ('29', '116.0%')]:
+        cost.locator('#aw-when').select_option('2026-12-' + day)
+        expect(cost.locator('#aw-gauges')).to_contain_text(value)
+    page.click('.hero-actions a[href="#cybercrime"]')
+    expect(page.locator('#cyber-title')).to_be_in_viewport()
+    expect(page.locator('.cy-links a')).to_have_count(6)
+    expect(page.locator('#cybercrime a[href="https://reportcyberandfraud.canada.ca/"]')).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+
+
+def check_clock_and_campaigns(page):
+    # Compare equal sets of complete dates, then inspect an unpublished cell.
+    clock = page.locator('#activity-clock')
+    clock.locator('#ac-end').select_option('2026-12-30')
+    expect(clock.locator('.ac-headline')).to_contain_text('148,673')
+    expect(clock.locator('.ac-headline')).to_contain_text('35,306')
+    expect(clock.locator('.ac-comparison b')).to_have_text(['00:00', '08:00'])
+    expect(clock.locator('#ac-omit')).to_be_hidden()
+    clock.locator('.ac-bar').nth(8).click()
+    clock.locator('.ac-bar').nth(8).press('ArrowRight')
+    expect(clock.locator('#ac-selection')).to_contain_text('09:00–10:00 UTC')
+    clock.locator('#ac-mode').select_option('named')
+    expect(clock.locator('#ac-selection')).to_contain_text('49,028 across 2 complete days')
+    clock.locator('[data-ac="held"].ac-cell').first.click()
+    expect(clock.locator('#ac-selection')).to_contain_text('Count withheld')
+    expect(clock.locator('#ac-selection')).not_to_contain_text('0 requests')
+    clock.locator('#ac-mode').select_option('requests')
+
+    # Pin the released HTTP packets locally so a later sweep cannot move
+    # these examples out of the displayed week. First check the normal mount.
+    campaigns = page.locator('#campaigns')
+    expect(campaigns.locator('#cp-family')).to_be_visible()
+    history = json.loads((root/'dist/data/requests.json').read_text())
+    window = dict(start=history['start'], through='2026-12-30', names=history['names'],
+                  days=[d for d in history['days'] if d['day'] <= '2026-12-30'])
+    page.evaluate('packets => window.robotWatchCampaigns.mount(packets)', window)
+    campaigns.locator('#cp-family').select_option('PerplexityBot')
+    campaigns.locator('#cp-tool').select_option('importtrail')
+    expect(campaigns.locator('#cp-story h3')).to_have_text('PerplexityBot → Import Trail')
+    expect(campaigns.locator('.cp-total')).to_contain_text('3 days with a published sweep')
+    campaigns.locator('#cp-trend [data-day="2026-12-29"]').click()
+    expect(campaigns.locator('.cp-detail')).to_contain_text('476 requests')
+    expect(campaigns.locator('.cp-detail')).to_contain_text('253 different records')
+    campaigns.locator('#cp-pattern').select_option('env_files')
+    expect(campaigns.locator('.cp-strip strong').last).to_contain_text('529')
+    campaigns.locator('#cp-search').fill('NoSuchCrawler')
+    expect(campaigns.locator('#cp-story')).to_be_hidden()
+    expect(campaigns.get_by_role('button', name='Download CSV')).to_be_disabled()
+    campaigns.get_by_role('button', name='Reset').click()
+    expect(campaigns.locator('#cp-story')).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+
+
 def check_study_search(page, term):
     # New releases can contribute more studies of a crawler. Check the
     # exact set of matching IDs, including the absence of duplicate hits.
@@ -71,7 +145,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,direct
         expect(lens.locator('.tl-legend')).to_contain_text('221,921')
         expect(lens.locator('.tl-checks')).to_contain_text('108,098')
         lens.locator('#omit-checks').uncheck()
+        check_clock_and_campaigns(page)
         check_probe_watch(page, lens)
+        check_cost_and_reporting(page)
         lens.locator('button[data-mode="views"]').click()
         expect(lens.locator('.tl-legend')).to_contain_text('1,569')
         lens.locator('button[data-mode="counter"]').click()

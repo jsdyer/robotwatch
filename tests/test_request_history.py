@@ -54,6 +54,49 @@ class TestRequestHistory(unittest.TestCase):
         self.assertFalse(result['partial'])
         self.assertEqual(result['firewall'],self.day['firewall'])
 
+    def add_usage(self):
+        self.day['day'] = self.data['through'] = '2026-12-30'
+        self.row['bytes'] = 1000
+        self.day.update(partial=False, allowance=dict(version=1, reads=1125, writes=501, calls=None),
+                        timeGrid=dict(version=1, sampled=False, total=200, bytes=5000,
+                                      namedTotal=100, namedBytes=1000, checkTotal=None, checkBytes=None,
+                                      requests=[20]*10+[0]*14, named=[10]*10+[0]*14, checks=None))
+
+    def test_usage_retry_preserves_complete_day_and_fills_independent_metric(self):
+        self.add_usage()
+        saved = deepcopy(self.ingest())
+        del self.day['timeGrid'], self.day['allowance']
+        self.assertEqual(self.ingest(saved), saved)
+        self.day.update(partial=True, sampled=True, bots=[],
+                        allowance=dict(version=1, reads=None, writes=None, calls=0))
+        result = self.ingest(saved)
+        row = result['days'][0]
+        self.assertEqual(row['timeGrid'], saved['days'][0]['timeGrid'])
+        self.assertEqual(row['allowance'], dict(version=1, reads=1125, writes=501, calls=0))
+        self.assertIsNone(saved['days'][0]['allowance']['calls'])
+        self.assertEqual(self.ingest(result), result)
+
+    def test_usage_retry_rejects_invalid_panel_and_drops_incompatible_grid(self):
+        self.add_usage()
+        saved = deepcopy(self.ingest())
+        self.day['timeGrid']['requests'][0] = 9
+        with self.assertRaises(ValueError):
+            self.ingest(saved)
+        self.assertEqual(saved['days'][0]['timeGrid']['requests'][0], 20)
+        del self.day['timeGrid']
+        # A five-request mismatch fails residual checks. The larger
+        # correction is a plausible suppressed margin on its own, but
+        # the previous clock belongs to a different set of family totals.
+        for count, size in [(105, 1000), (80, 800)]:
+            with self.subTest(count=count):
+                self.row.update(requests=count, bytes=size)
+                result = self.ingest(saved)['days'][0]
+                self.assertNotIn('timeGrid', result)
+                self.assertEqual(result['allowance'], saved['days'][0]['allowance'])
+        self.day['allowance']['raw'] = 50000
+        with self.assertRaises(ValueError):
+            self.ingest(saved)
+
     def test_no_raw_fields_small_groups_unreleased_duplicates_or_unknown_tools(self):
         for invalid in [dict(ip='x'),dict(family='Arbitrary Name'),dict(requests=True),dict(large=5),dict(missing=8),
                         dict(tools=[dict(tool='missing',requests=30)]),
