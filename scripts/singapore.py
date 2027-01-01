@@ -95,9 +95,72 @@ Privacy preferences and interruptions in collection can leave gaps. Reports do n
 </details></section>"""
 
 
+def check_pulse(panel):
+    keys(panel, 'first later')
+    for key, expected in (('first',824), ('later',1183)):
+        row = panel[key]
+        require(isinstance(row,list) and len(row) == 4)
+        hour, minute, count, ten = row
+        integer(minute, expected, expected)
+        for n in (hour, count, ten):
+            integer(n, 10, MAX)
+        gap(hour, count)
+        gap(count, ten)
+
+
+def pulse_chart(panel):
+    if panel is None:
+        return ''
+    first, later = panel['first'], panel['later']
+    high_hour = max(first[0], later[0])
+    high_minute = max(first[2], later[2])
+
+    def bar(label, reading, total, scale, highlight=None):
+        segment = (f'<i style="width:{100*highlight/total:.6f}%"></i>' if highlight is not None else '')
+        return (f'<div class="sg-pulse-label"><b>{label}</b><span>{reading}</span></div>'
+                f'<div class="sg-pulse-track" aria-hidden="true"><div style="width:{100*total/scale:.6f}%">'
+                f'{segment}</div></div>')
+
+    def peak(row):
+        _, minute, count, ten = row
+        return bar(f'{minute//60:02}:{minute%60:02} UTC',
+                   f'{ten:,} of {count:,} in 10 seconds ({100*ten/count:.1f}%)', count, high_minute, ten)
+
+    if later[0] < first[0]:
+        lead = f'The later hour had {100*(first[0]-later[0])/first[0]:.1f}% fewer recorded pageviews.'
+    elif later[0] > first[0]:
+        lead = f'The later hour had {100*(later[0]-first[0])/first[0]:.1f}% more recorded pageviews.'
+    else:
+        lead = 'Both hours had the same number of recorded pageviews.'
+    if later[2] == later[3]:
+        lead += f' All {later[2]:,} reports in its busiest minute arrived within ten seconds.'
+    return f"""<section class="sg-pulse" aria-labelledby="sg-pulse-heading">
+<p class="eyebrow">Sitewide browser reports · 1 January 2027 UTC</p>
+<h4 id="sg-pulse-heading">How much can happen in ten seconds?</h4>
+<p>{lead}</p>
+<figure>
+<figcaption>Pageviews in each hour <small>Scale 0–{high_hour:,}</small></figcaption>
+{bar('13:08–14:08 UTC', f'{first[0]:,} views', first[0], high_hour)}
+{bar('19:40–20:40 UTC', f'{later[0]:,} views', later[0], high_hour)}
+</figure>
+<figure class="sg-pulse-zoom">
+<figcaption>Busiest minute in each hour <small>Scale 0–{high_minute:,}</small></figcaption>
+<p>Full bar = one minute’s views. <b>Green = its busiest ten seconds.</b></p>
+{peak(first)}
+{peak(later)}
+</figure>
+<p>The two charts use different scales. Each ten-second count is part of its minute, and each minute is part of its hour.</p>
+<p>CoolCode’s server recorded pageviews across the whole site, including automation and reloads.
+These counts cover pages that sent reports. Matching times can’t identify a caller or link a pageview to Singapore or to a particular Worker call.</p>
+</section>"""
+
+
 def check_window(panel, stamp):
     require(stamp == DAY)
-    keys(panel, 'version rows legacy' if isinstance(panel,dict) and 'legacy' in panel else 'version rows')
+    require(isinstance(panel, dict))
+    keys(panel, 'version rows ' + ' '.join(set(panel) & {'legacy','pulse'}))
+    if 'pulse' in panel:
+        check_pulse(panel['pulse'])
     if 'legacy' in panel:
         check_legacy(panel['legacy'])
     integer(panel['version'], 1, 1)
@@ -248,7 +311,9 @@ def render(stage, page, requests, origin, links, slugs, today):
     hours = table(study) if study else ''
     reading = (f'<details><summary>Read the case figures as a table</summary>{hours}</details>' if study
                else '<p>We have selected intervals for this case. The full hourly breakdown is missing.</p>')
-    notes = field_notes(window) + legacy_chart(window.get('legacy') if window else None)
+    notes = field_notes(window)
+    if window:
+        notes += pulse_chart(window.get('pulse')) + legacy_chart(window.get('legacy'))
     section = f"""<section class="box paper study" id="singapore" data-name="Singapore · Cloudflare"
 data-day="{DAY}" aria-labelledby="sg-title" data-keywords="Worker calls API automation location SIN retry cost">
 <p class="eyebrow">1 January 2027 UTC · Visitor API</p>

@@ -103,6 +103,36 @@ class WorkerStudyTests(unittest.TestCase):
         self.row['workerWindow'] = dict(version=1,rows=panel['rows'])
         self.assertEqual(merge(merged,self.feed,self.day,{}),merged)
 
+    def test_sitewide_pulse_keeps_counts_nested_and_independent(self):
+        pulse = dict(first=[600,824,80,60], later=[300,1183,70,70])
+        panel = dict(version=1, rows=[[788,60,1000,400,250,150,110,70],
+                                    [824,1,100,80,50,40,20,None],
+                                    [1180,60,440,90,None,None,None,None]],pulse=pulse)
+        self.row['workerWindow'] = panel
+        for invalid in [None, {}, dict(pulse,actions=1), dict(pulse,later=[300,1184,70,70]),
+                        *[dict(pulse,first=v) for v in ([600,824,80,75], [600,824,80,81],
+                          [600,823,80,60], [600,824,599,100], [600,824,700,100],
+                          [600,824,80,9], [600,824,80,50,5], [600,824,80,True])]]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                check_window(dict(panel,pulse=invalid), DAY)
+        with self.assertRaises(ValueError):
+            merge(self.empty, self.feed, date(2026,12,31), {})
+        merged = merge(self.empty, self.feed, self.day, {})
+        self.row['workerWindow'] = dict(version=1, rows=panel['rows'])
+        self.assertEqual(merge(merged,self.feed,self.day,{}), merged)
+        with TemporaryDirectory() as tmp:
+            stage = Path(tmp)
+            (stage/'data').mkdir()
+            html = render(stage, '<!-- Singapore study -->', merged, 'https://coolcode.ca/robotwatch/', [], [], date(2027,1,3))
+            for copy in (html, (stage/'cases'/SLUG/'index.html').read_text()):
+                self.assertIn('60 of 80 in 10 seconds (75.0%)',copy)
+                self.assertIn('All 70 reports',copy)
+                self.assertIn('19:43 UTC',copy)
+                self.assertIn('Scale 0–600',copy)
+                self.assertIn('Scale 0–80',copy)
+                self.assertIn('including automation',copy)
+                self.assertNotIn('sg-legacy',copy)
+
     def test_only_released_evidence_creates_permanent_page_and_csv(self):
         with TemporaryDirectory() as tmp:
             stage = Path(tmp)
