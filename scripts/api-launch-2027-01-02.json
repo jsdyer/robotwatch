@@ -15,6 +15,7 @@
   "comparison": {
     "active": 24, "samePath": 24, "earlier": 11, "aligned": 24, "later": 12,
     "rootChecks": 114, "priorGets": 338, "priorHours": 168,
+    "allHeads": 397, "allGets": 349, "allCalls": 746,
     "decemberWww": 40, "decemberRoot": 88, "decemberOverlap": 12, "januaryIntake": 17
   }
 }

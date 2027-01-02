@@ -28,7 +28,7 @@ def comparison(groups):
 def check_study(study):
     # Reviewed edition only. A correction also needs review of the fixed narrative.
     reviewed = dict(active=24, samePath=24, earlier=11, aligned=24, later=12,
-                    rootChecks=114, priorGets=338, priorHours=168,
+                    rootChecks=114, priorGets=338, priorHours=168, allHeads=397, allGets=349, allCalls=746,
                     decemberWww=40, decemberRoot=88, decemberOverlap=12,
                     januaryIntake=17)
     if type(study) is not dict or study != reviewed or any(type(v) is not int for v in study.values()):
@@ -50,11 +50,13 @@ def render_study(data):
 <p class="eyebrow">Robot Watch experiment · Two website addresses</p>
 <h4 id="al-label">Was that really Claude?</h4>
 <p><b>We suspect an automated scanner using the name.</b> Anyone can send the same browser label.
-We found two very different patterns behind an identical <b>Claude-User</b> string.</p>
-<div class="al-split"><div><b>{n} file checks</b><span>New API · 2 January</span>
-<p>All used HEAD. They checked for settings files and received 404s. Cloudflare placed the connections in Switzerland and supplied no verified bot category.</p></div>
-<div><b>{study['priorGets']} GET requests</b><span>Main site · 26 Dec–1 Jan</span>
-<p>Cloudflare labelled these US connections “AI Assistant”. The requests included the site’s crawler rules and redirects. None of these GETs were for the settings files.</p></div></div>
+Across CoolCode, we found two very different patterns behind the <b>exact same Claude-User string</b>.</p>
+<p><strong>{study['allCalls']} requests</strong> · 26 December 00:00 to 2 January 09:46 UTC · Estimates for all CoolCode hosts in Cloudflare’s sample</p>
+<div class="al-split"><div><b>{study['allHeads']} file checks</b><span>Switzerland · HEAD</span>
+<p>All checked for settings files. Cloudflare supplied no verified bot category. This group includes the <bdi>{n} API checks</bdi> that returned 404.</p></div>
+<div><b>{study['allGets']} GET requests</b><span>United States · GET</span>
+<p>Cloudflare labelled these “AI Assistant”. They included requests for crawler rules and redirects. None requested the settings files.</p></div></div>
+<p class="al-small">Countries describe the networks. Request counts include repeats. The breakdown covers one exact browser label, so variations of the name are outside this comparison.</p>
 <p>Anthropic describes Claude-User as a way to retrieve a page when someone asks Claude a question.
 A program looking for accidentally exposed settings could check whether a file exists before trying to read it.
 A HEAD response carries no file contents.</p>
@@ -74,6 +76,7 @@ Filled squares count seconds with a settings check on both sides, in any order.<
 Squares show totals in groups, without a time axis. The sharp peak supports a common automated routine.
 It cannot identify a machine or a person.</p>
 <details><summary>Had we seen this before?</summary>
+<p>We counted {study['priorGets']} GET requests with that exact string and Cloudflare’s AI Assistant category on the main site in the seven full UTC days before 2 January. Those requests are already in the US total above.</p>
 <p><b>29 December.</b> We found the same label, method and set of filenames on www.coolcode.ca
 ({study['decemberWww']} checks) and coolcode.ca ({study['decemberRoot']}). All {study['decemberOverlap']} active seconds on www overlapped.
 Redirects from www to the main site could account for some overlap.</p>

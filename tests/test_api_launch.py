@@ -26,7 +26,7 @@ class ApiLaunchTests(unittest.TestCase):
             'day': '2027-01-02', 'host': 'api.coolcode.ca',
             'requests': 658, 'notFound': 599, 'paths': 224,
             'comparison': dict(active=24, samePath=24, earlier=11, aligned=24, later=12,
-                               rootChecks=114, priorGets=338, priorHours=168,
+                               rootChecks=114, priorGets=338, priorHours=168, allHeads=397, allGets=349, allCalls=746,
                                decemberWww=40, decemberRoot=88, decemberOverlap=12,
                                januaryIntake=17),
             'blocks': [282, 51, 11, 11, 18, 226],
@@ -122,6 +122,6 @@ class ApiLaunchTests(unittest.TestCase):
             self.assertIn(ORIGIN + 'cases/' + SLUG + '/', permanent)
             self.assertEqual(json.loads(download.read_text(encoding='utf-8')), self.data)
             for copy in (page, permanent):
-                for field in ('api.coolcode.ca', '599', '404', FILE, '24 of 24', '11 of 24', '12 of 24', '338 GET'):
+                for field in ('api.coolcode.ca', '599', '404', FILE, '24 of 24', '11 of 24', '12 of 24', '338 GET', '397 file checks', '349 GET', '746 requests'):
                     self.assertIn(field, copy)
                 self.assertNotRegex(copy, r'\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b')

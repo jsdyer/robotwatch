@@ -143,9 +143,9 @@ The log time comes from the entry itself. A certificate’s validity start can b
 We compared it with the DNS record creation time and public GitHub activity for the migration.</p>
 <p>The comparison uses the exact same User-Agent string and whole UTC seconds on both hosts.
 We counted a second once if it contained a settings check. We separately checked whether any
-of the filenames matched in that second. The earlier GET comparison covers seven complete UTC days
+of the filenames matched in that second. The full comparison covers all sampled hosts in the coolcode.ca zone, ending at 09:46 exclusive on 2 January. We grouped requests by exact User-Agent, method, settings filename pattern, network country and verified bot category. The earlier GET comparison covers seven complete UTC days
 on the main site, filtered to the identical label and Cloudflare’s AI Assistant category.
-The two windows differ in length and traffic mix. Their totals cannot establish relative rates.
+The seven-day figure and the API window are subsets of the full comparison. Do not add them again.
 The samples can miss calls. No reader request is sent when you move the comparison.</p>
 <ul>
 <li><a href="https://support.claude.com/en/articles/8896518">Anthropic crawler policy</a> ·
