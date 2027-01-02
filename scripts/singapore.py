@@ -123,6 +123,14 @@ A browser or crawler that kept the old script could still send fresh reports to 
 <p><b>Replaying old requests</b>A program could resend a saved report. The old format lacks a stable
 delivery ID, so the counts can’t tell a replay from a new report or identify who sent it.</p>
 </div>
+<details><summary>How old could a saved copy be?</summary>
+<p>If an unchanged CoolCode script sent the suggestion reports, we can narrow down the version.
+The <a href="https://github.com/jsdyer/jsdyer.github.io/commit/f7ec9777895318e049568187cab5f751fa5de937">27 December 2026 update</a>
+introduced suggestion reports. The <a href="https://github.com/jsdyer/jsdyer.github.io/actions/runs/53120696220">1 January 2027 release</a>
+switched browser reports to the new server at 09:51 UTC.</p>
+<p>We compared all ten revisions of the reporting module between those changes, starting with the first.
+Each used the same plain-text request to the old address. This dates the code a client could have used.
+It can’t tell us when someone saved or ran it.</p></details>
 <details><summary>Why the permission checks caught our attention</summary>
 <p>We tested the old sender in Chromium, first with a fresh copy and then with the same script loaded from the browser cache. Both runs sent two plain-text reports without a permission check.
 When we changed the format to JSON, the browser asked permission first.
