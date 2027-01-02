@@ -11,6 +11,7 @@
   const data=b=>b>=1e7?decimal(b/GB)+' GB':b>=1e4?decimal(b/1e6)+' MB':n(b)+' B';
   const percent=p=>p>0&&p<0.05?'<0.1%':p.toFixed(1)+'%';
   const metrics=[['reads','Rows read','5 million rows'],['writes','Rows written','100,000 rows'],['calls','Worker requests','100,000']];
+  const database=day=>day<'2027-01-03'?'Reporting':'Emergency';
   function cost(bytes,free,rate){
     if(!count(bytes)||![free,rate].every(x=>Number.isFinite(x)&&x>=0))return null;
     const excess=Math.max(0,bytes/GB-free);
@@ -58,6 +59,17 @@
       const known=values.filter(v=>v!==null);
       return known.length?[{day,values,max:Math.max(...known)}]:[];
     }).sort((a,b)=>b.day.localeCompare(a.day));
+  }
+  // D1 changed jobs at the UTC boundary. The visitor Worker stayed the same.
+  function peaks(rows){
+    return metrics.flatMap(([key,label],i)=>{
+      const highs=new Map();
+      for(const {day,values} of rows){
+        const value=values[i],name=key==='calls'?label:database(day)+' · '+label;
+        if(value!==null&&value>(highs.get(name)?.value??-1))highs.set(name,{name,day,value});
+      }
+      return [...highs.values()];
+    });
   }
   function mount(source){
     const $=id=>document.getElementById('aw-'+id);
@@ -163,6 +175,7 @@
     function drawLimits(){
       const row=rows.find(r=>r.day===when.value),list=$('gauges');
       list.replaceChildren();
+      add(list,'strong',database(row.day)+' database · '+row.day+' UTC');
       metrics.forEach(([,label,unit],i)=>{
         const p=row.values[i],item=add(list,'div','','aw-measure');
         add(item,'span',label+' · '+unit);
@@ -174,10 +187,8 @@
       for(const btn of picks.children)btn.setAttribute('aria-pressed',String(btn.dataset.day===when.value));
     }
     picks.replaceChildren();
-    metrics.forEach(([,label],i)=>{
-      const best=rows.filter(r=>r.values[i]!==null).sort((a,b)=>b.values[i]-a.values[i])[0];
-      if(!best)return;
-      const btn=add(picks,'button',label+' · '+percent(best.values[i])+' · '+best.day);
+    peaks(rows).forEach(best=>{
+      const btn=add(picks,'button',best.name+' · '+percent(best.value)+' · '+best.day);
       btn.dataset.day=best.day;
       btn.onclick=()=>{when.value=best.day;drawLimits();};
     });
@@ -185,7 +196,7 @@
     when.value=rows.reduce((a,b)=>b.max>a.max?b:a).day;
     drawLimits();
   }
-  const api={mount,days,summary,cost,usage};
+  const api={mount,days,summary,cost,usage,peaks};
   if(typeof module!=='undefined')module.exports=api;
   if(typeof window!=='undefined')window.robotWatchAllowance=api;
 })();

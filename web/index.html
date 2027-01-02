@@ -113,7 +113,8 @@
 <label>Usage date · UTC<select id="aw-when"></select></label></div>
 <div id="aw-gauges" aria-live="polite"></div>
 <div class="aw-highs"><strong>Jump to a peak</strong><div id="aw-picks"></div></div>
-<p class="quiet">The vertical line marks 100% of a daily account allowance. These rounded estimates cover only CoolCode’s reporting database and visitor API Worker. They include our own checks and maintenance. The traffic filters above can’t isolate one bot’s database work.</p>
+<p class="quiet">Through January 2, 2027 UTC, reads and writes cover the reporting database. From January 3, 2027 UTC, they cover the emergency database for queued deliveries and counter snapshots. Each has its own peaks. The visitor API Worker is the same throughout.</p>
+<p class="quiet">The vertical line marks 100% of a daily account allowance. These rounded estimates include our own checks and maintenance. The traffic filters above can’t isolate one bot’s database work.</p>
 <p class="quiet">Analytics can exceed 100% of a reference allowance. That alone doesn’t tell us whether requests failed or charges applied. In January 2027, CoolCode moved reporting to its own server after heavy use put the free database limits under pressure.</p>
 <p class="quiet"><a href="https://developers.cloudflare.com/d1/platform/pricing/">D1 limits</a> · <a href="https://developers.cloudflare.com/workers/platform/limits/">Worker limits</a> · <a href="./data/allowance.csv" download>Daily figures (CSV)</a></p>
 </div>

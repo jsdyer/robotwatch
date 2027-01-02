@@ -31,6 +31,12 @@ def exported(*packets):
 
 
 class UsageTests(unittest.TestCase):
+    def test_database_source_tracks_utc_boundary_and_missing_data(self):
+        _, rows = exported(fixture(), dict(fixture(), day='2027-01-03'),
+                           dict(fixture(), day='2027-01-04',
+                                allowance=dict(version=1, reads=None, writes=None, calls=20)))
+        self.assertEqual([row['d1_source'] for row in rows], ['reporting', 'emergency', ''])
+
     def test_strict_allowance_preserves_over_reference_and_missing_component(self):
         allowance = fixture()['allowance']
         check_allowance(allowance)

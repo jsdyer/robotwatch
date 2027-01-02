@@ -146,12 +146,15 @@ def export_usage(directory, requests):
                         'response_bytes_excluding_checks', 'named_bytes_excluding_checks',
                         'published_family_requests', 'published_family_bytes',
                         'published_external_requests', 'published_external_bytes',
-                        'd1_reads_pct', 'd1_writes_pct', 'worker_calls_pct'])
+                        'd1_reads_pct', 'd1_writes_pct', 'worker_calls_pct', 'd1_source'])
         for packet in sorted(requests['days'], key=lambda row: row['day']):
             check_grid(packet)
             if 'allowance' in packet:
                 check_allowance(packet['allowance'])
             panel = packet.get('allowance', {})
+            database = 'reporting' if packet['day'] < '2027-01-03' else 'emergency'
+            if panel.get('reads') is None and panel.get('writes') is None:
+                database = None
             grid = packet.get('timeGrid', {})
             prefix = [1, packet['day']]
             sampled = int(packet['sampled'])
@@ -163,7 +166,7 @@ def export_usage(directory, requests):
                             *_metrics(grid.get('bytes'), grid.get('namedBytes'), grid.get('checkBytes')),
                             *_published(bots),
                             *_published([b for b in bots if b['family'] != 'CoolCode checks']),
-                            *(_percent(panel[k]) if panel else None for k in PERCENTAGES)])
+                            *(_percent(panel[k]) if panel else None for k in PERCENTAGES), database])
             if grid:
                 for i, (total, named) in enumerate(zip(grid['requests'], grid['named'])):
                     clock.writerow([*prefix, f'{i:02d}', sampled, available,

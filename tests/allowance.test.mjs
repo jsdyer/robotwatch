@@ -48,3 +48,15 @@ test('usage keeps over-reference values, missing groups, and zeroes separate fro
     {day:'2026-12-31',allowance:{version:1,reads:null,writes:null,calls:null}}]});
   assert.deepEqual(rows,[{day,values:[168.8,null,0],max:168.8}]);
 });
+test('separate D1 peaks at the January 3 UTC boundary, one continuous Worker series',()=>{
+  const values=(day,reads,writes,calls)=>({day,allowance:{version:1,reads,writes,calls}});
+  const rows=meter.usage({days:[values('2027-01-02',1270,170,21),
+    values('2027-01-03',20,0,63),values('2027-01-04',15,null,42)]});
+  assert.deepEqual(meter.peaks(rows),[
+    {name:'Emergency · Rows read',day:'2027-01-03',value:2},
+    {name:'Reporting · Rows read',day:'2027-01-02',value:127},
+    {name:'Emergency · Rows written',day:'2027-01-03',value:0},
+    {name:'Reporting · Rows written',day:'2027-01-02',value:17},
+    {name:'Worker requests',day:'2027-01-03',value:6.3},
+  ]);
+});
