@@ -1,4 +1,5 @@
 import csv
+import json
 import sys
 import unittest
 from datetime import date
@@ -6,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
 from request_history import START, merge
-from singapore import DAY, SLUG, check_study, check_window, render
+from singapore import DAY, SLUG, check_study, check_window, render, timing_notes
 
 
 def sample():
@@ -169,6 +170,48 @@ class WorkerStudyTests(unittest.TestCase):
                 self.assertIn('240 sampled permission checks', copy)
                 self.assertIn('150 came from addresses', copy)
                 self.assertIn('Both boundary minutes were partial', copy)
+
+    def test_extended_minutes_require_the_delayed_followup_and_safe_groups(self):
+        path = Path(__file__).resolve().parents[1]/'scripts'/'singapore-2027-01-01.json'
+        study = json.loads(path.read_text())
+        # Fictional first-hour release to exercise the comparison gate.
+        earlier = dict(start=1329, end=1389, samples=640, post=340, options=280,
+                       postSG=150, optionsSG=160, views=180, suggestions=160,
+                       html=200, scripts=60, chrome=100)
+        for bad in (dict(day='2027-01-02'), dict(start=1328), dict(end=1435),
+                    dict(viewsSG=9), dict(viewsSG=True), dict(suggestionsSG=12),
+                    dict(checksSG=0), dict(equalMinutes=0), dict(equalMinutes=99),
+                    dict(equalMinutes=108), dict(equalMinutes='69'), dict(raw='private')):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                timing_notes(dict(study, **bad), earlier)
+        self.assertEqual(timing_notes(study, None), '')
+        for correction in (dict(postSG=238), dict(optionsSG=260), dict(postSG=299)):
+            self.assertEqual(timing_notes(study, dict(earlier, **correction)), '')
+        with TemporaryDirectory() as tmp:
+            stage = Path(tmp)
+            (stage/'data').mkdir()
+            def page(day):
+                return render(stage, '<!-- Singapore study -->', self.feed,
+                              'https://coolcode.ca/robotwatch/', [], [], date(2027, 1, day))
+            self.assertNotIn('sg-minutes-title', page(3))
+            stage = Path(tmp)/'with-followup'
+            (stage/'data').mkdir(parents=True)
+            self.row['workerWindow'] = dict(version=1, rows=[[788,60,1000,400,250,150,110,70],
+                                    [824,1,100,80,50,40,20,None],
+                                    [1180,60,440,90,None,None,None,None]], followup=earlier)
+            with self.assertRaises(ValueError):
+                page(2)
+            for copy in (page(3), (stage/'cases'/SLUG/'index.html').read_text()):
+                self.assertIn('22:09–23:56 UTC', copy)
+                self.assertIn('107 minutes', copy)
+                self.assertIn('69 minutes', copy)
+                self.assertIn('Pageview reports <b>120', copy)
+                self.assertIn('Suggestion reports <b>119', copy)
+                self.assertIn('266 permission checks', copy)
+                self.assertIn('Minutes without samples remain unknown', copy)
+                self.assertIn('api.coolcode.ca', copy)
+                self.assertIn('workers.dev', copy)
+                self.assertIn('/event-backup', copy)
 
     def test_header_snapshot_uses_only_reviewed_counts(self):
         checks = dict(start=1367, end=1427, plain=380, otherHeader=240,

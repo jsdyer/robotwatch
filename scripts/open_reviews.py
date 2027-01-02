@@ -6,7 +6,7 @@ import json
 from refresh import ROOT, day, integer, keys, require
 from request_history import MAX_BYTES, read
 
-FEED = 'https://coolcode-visitor-api.jeffdyer.workers.dev/public/open-reviews'
+FEED = 'https://api.coolcode.ca/public/open-reviews'
 EMPTY = {'version': 1, 'days': []}
 
 

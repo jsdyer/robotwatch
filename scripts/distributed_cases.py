@@ -6,7 +6,7 @@ import json
 from refresh import EXCLUDED_TOOLS, ROOT, day, integer, keys, require
 from request_history import MAX_BYTES, SLUG, START, read
 
-FEED = 'https://coolcode-visitor-api.jeffdyer.workers.dev/public/distributed-cases'
+FEED = 'https://api.coolcode.ca/public/distributed-cases'
 EMPTY = {'version': 1, 'cases': []}
 
 

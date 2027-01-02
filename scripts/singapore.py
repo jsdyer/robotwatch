@@ -1,5 +1,7 @@
 """Delayed, aggregate-only case study. No per-request fields cross the release boundary."""
 import csv
+import json
+from pathlib import Path
 from datetime import date, timedelta
 from refresh import integer, keys, require
 
@@ -148,6 +150,51 @@ The sample covers a later hour and can’t explain the earlier peak.</p>
 </details>
 <p class="quiet">The Worker sample can miss calls. Minutes without samples have unknown traffic.</p>
 </section>"""
+
+
+def timing_notes(sample, earlier):
+    # This review extends the first hour. If a correction or a missing
+    # release makes the overlap inconsistent, omit the comparison.
+    keys(sample, 'day start end viewsSG suggestionsSG checksSG equalMinutes')
+    require(sample['day'] == DAY)
+    integer(sample['start'], 1329, 1329)
+    integer(sample['end'], 1436, 1436)
+    elapsed = sample['end'] - sample['start']
+    views, suggestions, checks = sample['viewsSG'], sample['suggestionsSG'], sample['checksSG']
+    for count in (views, suggestions, checks):
+        integer(count, 10, MAX)
+    equal = sample['equalMinutes']
+    integer(equal, 10, min(views, suggestions, elapsed))
+    gap(elapsed, equal)
+    if not earlier or views + suggestions - earlier['postSG'] < 10 or checks - earlier['optionsSG'] < 10:
+        return ''
+    return f"""<section class="sg-followup" aria-labelledby="sg-minutes-title">
+<p class="eyebrow">1 January 2027 · 22:09–23:56 UTC · {elapsed} minutes</p>
+<h4 id="sg-minutes-title">How often did the two counts match?</h4>
+<p>We extended the first hour by 47 minutes. This time we counted only reports from addresses
+mapped to Singapore, wherever Cloudflare processed them. This window includes the earlier hour, so don’t add the totals.</p>
+<figure>
+<figcaption><strong>{equal} minutes</strong><span>had exactly as many pageview reports as suggestion reports,
+with at least one of each in that minute.</span></figcaption>
+<div class="sg-strip" aria-hidden="true"><i class="sg-views" style="flex:{views}"></i><i class="sg-suggestions" style="flex:{suggestions}"></i></div>
+<ul><li><i class="sg-views" aria-hidden="true"></i>Pageview reports <b>{views:,}</b></li>
+<li><i class="sg-suggestions" aria-hidden="true"></i>Suggestion reports <b>{suggestions:,}</b></li></ul>
+<p>The bars count reports across the full window. We also saw {checks:,} permission checks at
+<code>/event</code>. A check can happen without a report.</p>
+</figure>
+<p>One page can trigger both reports automatically. A script could also replay both.
+Matching totals in a minute can’t tell us whether the same browser sent them.
+Minutes without samples remain unknown.</p>
+<details><summary>How long will the old address keep getting calls?</summary>
+<p>We left the original <code>workers.dev</code> address running. New API clients use
+<code>api.coolcode.ca</code>. Both names reach the same Worker. Ordinary pageviews go directly to
+the reporting server. The Worker can still take a backup report at <code>/event-backup</code>.</p>
+<p>We can now compare calls by hostname and path. A call to <code>/event</code> alone can’t tell
+us which address a client used. These January 1 samples predate that distinction.
+The last minute we observe is a lower bound on how long the traffic lasted.</p>
+<p><a href="https://github.com/jsdyer/jsdyer.github.io/blob/main/services/reporting-vps/OPERATIONS.md#robotwatch-on-the-vps">How the comparison works</a>
+· <a href="https://github.com/jsdyer/robotwatch/blob/main/scripts/singapore-2027-01-01.json">Reviewed window totals</a></p>
+</details></section>"""
 
 
 def check_legacy(sample):
@@ -465,6 +512,9 @@ def render(stage, page, requests, origin, links, slugs, today):
         notes += mix_chart(window.get('mix'))
         notes += pulse_chart(window.get('pulse')) + legacy_chart(window.get('legacy'))
         notes += followup_chart(window.get('followup'), window.get('checks'))
+        if window.get('followup'):
+            review = Path(__file__).with_name('singapore-2027-01-01.json')
+            notes += timing_notes(json.loads(review.read_text(encoding='utf-8')), window['followup'])
     section = f"""<section class="box paper study" id="singapore" data-name="Singapore · Cloudflare"
 data-day="{DAY}" aria-labelledby="sg-title" data-keywords="Worker calls API automation location SIN retry cost replay cache">
 <p class="eyebrow">1 January 2027 UTC · Visitor API</p>
