@@ -1,0 +1,15 @@
+{
+  "day": "2027-01-02",
+  "host": "api.coolcode.ca",
+  "requests": 658,
+  "notFound": 599,
+  "paths": 224,
+  "blocks": [282, 51, 11, 11, 18, 226],
+  "labels": {
+    "WhiteWebSecurity": [223, 184],
+    "LeakIX": [126, 28],
+    "Claude-User": [122, null],
+    "Go HTTP client": [25, 25],
+    "Other": [103, 20]
+  }
+}

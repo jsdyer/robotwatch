@@ -202,7 +202,7 @@ def build(root=ROOT):
     from datetime import datetime, timezone, timedelta
     from request_history import check
     from probe_export import export_probes
-    import singapore
+    import singapore, api_launch
     from usage_export import export_usage
     import distributed_cases, distributed_pages, open_reviews, tactics
     import mirendil, studies, behaviour, comparison, patterns, pattern_pages, http_cases, http_case_pages
@@ -357,6 +357,7 @@ def build(root=ROOT):
         page=http_case_pages.render(stage, page, automatic, origin, links, study_slugs)
         page=distributed_pages.render(stage, page, distributed, origin, links, study_slugs)
         page=singapore.render(stage, page, requests, origin, links, study_slugs, today)
+        page=api_launch.render(stage, page, origin, links, study_slugs, today)
         page=tactics.render(page, experiments, automatic, distributed)
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)

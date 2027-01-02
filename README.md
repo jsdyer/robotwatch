@@ -8,6 +8,15 @@ By Jeffrey Dyer
 See how much data a crawler can use in a day. Compare the traffic with a Canadian hosting plan, check database limits, find the busiest hours and follow repeated sweeps by tool. Explore Probe Watch and learn when to report a cyber incident in Canada. Compare when Cloudflare ran CoolCode’s Worker in Singapore with activity worldwide.
 <!-- /coolcode:guide -->
 
+## Discovery of the new API hostname
+
+The [2 January case](scripts/api_launch.py) compares the creation of the Cloudflare DNS record, a [DigiCert precertificate entry](https://wyvern.ct.digicert.com/2027h1/ct/v1/get-entries?start=1451097148&end=1451097148), Cloudflare response times and the first GitHub pushes and deployments we found. The log timestamp records when the log accepted the entry. It says nothing about when any particular client saw it. The first 404 and the first sweep of file names are separate observations.
+
+* The [reviewed totals](scripts/api-launch-2027-01-02.json) cover only `api.coolcode.ca` from 08:54 up to 09:16 UTC. Cloudflare’s adaptive HTTP data provide estimates. We compared the paths with a 404 against paths with a 2xx response in that same window. The chart groups 404s into three-minute intervals starting at 08:58. The four preceding minutes had no matching samples. The last interval ends at the study boundary.
+* Each request contributes to one software label and one time block. Each breakdown sums to the same 404 total. A path can appear in multiple groups. A null path count means fewer than ten distinct paths in this reviewed table. We publish no IPs, request records, raw headers or path lists. Software names are self-reported. No label identifies an operator.
+* The hostname comparison for `workers.dev` uses a different source described below. Do not add its sampled calls to these HTTP counts. Both hosts still serve requests. This study adds no live queries, filters or changes to emergency delivery.
+* The reviewed source is public on GitHub. The first normal build on or after 4 January 2027 UTC publishes the case, chart, JSON download, search entry and permanent page. To check the release boundary and totals, run `python3 -m unittest discover -s tests -p test_api_launch.py`. Review the narrative, figures and tests together if any source is corrected.
+
 ## Singapore and the visitor API
 
 [Compare the hours](https://coolcode.ca/robotwatch/#singapore) · [Worker hours CSV](https://coolcode.ca/robotwatch/data/worker-hours.csv)

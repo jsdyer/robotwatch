@@ -1,0 +1,65 @@
+.al-teaser{margin-top:24px;padding:16px 22px;display:flex;align-items:center;gap:9px 20px;flex-wrap:wrap;background:var(--navy);color:white;border-radius:12px}
+.al-teaser b{font:700 14px var(--mono);color:var(--sea)}
+.al-teaser a{color:var(--gold);font-weight:700}
+.al-case{overflow-wrap:anywhere;container-type:inline-size;line-height:1.53}
+.al-case>p{margin:15px 0}
+.al-case h4{font-size:22px;margin:27px 0 10px}
+.al-hero,.al-plot{margin:19px 0;border-radius:12px;background:var(--navy);color:white;padding:22px}
+.al-hero{display:grid;grid-template-columns:1fr 1.08fr;align-items:center;gap:22px}
+.al-hero strong{display:block;color:var(--gold);font-size:clamp(45px,9cqi,64px);letter-spacing:-.06em;line-height:1.05;margin-bottom:8px}
+.al-hero span{display:block;font-size:15px;line-height:1.37}
+.al-pair{border-left:1px solid #ffffff42;padding-left:23px}
+.al-pair span{color:#e0ddee}
+.al-pair b{color:var(--sea);display:block;font:700 clamp(17px,3.65cqi,24px) var(--mono);letter-spacing:-.035em}
+.al-pair span+span{margin-top:15px}
+.al-time{margin:20px 0;padding:0;list-style:none}
+.al-time li{display:grid;grid-template-columns:127px 1fr;line-height:1.4}
+.al-time time{padding-top:2px;color:var(--violet);font:700 15px var(--mono)}
+.al-time div{position:relative;border-left:2px solid #dcd4ea;padding:0 0 17px 22px}
+.al-time li:last-child div{border-color:transparent;padding-bottom:0}
+.al-time div:before{content:'';position:absolute;top:5px;left:-7px;width:12px;height:12px;background:var(--violet);border:2px solid white;box-sizing:border-box;border-radius:100%;box-shadow:0 0 0 1px var(--violet)}
+.al-time li:nth-child(3) div:before{background:var(--rust);box-shadow:0 0 0 1px var(--rust)}
+.al-time p{font-size:15px;color:#514f64;margin-top:2px}
+.al-verdict{border-left:5px solid var(--green);border-radius:0 10px 10px 0;padding:18px 21px;background:#e5f6ef}
+.al-verdict h4{margin-top:0;color:#075747}
+.al-plot figcaption{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px 12px;font-size:19px}
+.al-plot figcaption span,.al-plot p{font-size:14px;color:#e0ddee}
+.al-plot ol{padding:0;margin:37px 0 31px;list-style:none;display:grid;grid-template-columns:repeat(6,1fr);height:150px;background:repeating-linear-gradient(to top,#ffffff21 0 1px,transparent 1px 25%)}
+.al-plot li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;min-width:0;height:150px}
+.al-plot i{width:65%;background:var(--sea);border-radius:5px 5px 1px 1px;flex-shrink:0}
+.al-plot li:first-child i,.al-plot li:last-child i{background:var(--gold)}
+.al-plot b{margin-bottom:4px;font-size:15px;line-height:1}
+.al-plot time{position:absolute;top:calc(100% + 5px);font:14px var(--mono)}
+.al-list,.al-method{border:1px solid #d9d5e3;border-radius:10px}
+.al-list details+details{border-top:1px solid #dedbe7}
+.al-case summary{cursor:pointer;color:var(--deep);font-weight:700;min-height:44px;padding:12px 14px}
+.al-list summary{display:grid;grid-template-columns:14px 1fr 96px 113px;align-items:center;gap:6px;font-size:15px}
+.al-list summary::-webkit-details-marker{display:none}
+.al-list summary:before{content:'+';font-size:18px}
+.al-list details[open] summary:before{content:'−'}
+.al-list summary b,.al-list summary span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.al-list summary span:last-child{font-weight:500}
+.al-case summary:hover,.al-case details[open] summary{background:#f2effb;border-radius:8px}
+.al-case details p{padding:0 15px;font-size:15px;margin:13px 0}
+.al-method ul{font-size:15px;margin:10px 16px 18px;padding-left:20px}
+.al-case .al-small{font-size:14px;color:#54506b}
+@container (max-width:490px){
+ .al-hero{grid-template-columns:1fr;gap:15px;padding:16px}
+ .al-pair{padding:14px 0 0;border-left:0;border-top:1px solid #ffffff42}
+ .al-pair span{display:flex;justify-content:space-between;gap:3px 8px;flex-wrap:wrap;font-size:13px}
+ .al-pair span+span{margin-top:9px}
+ .al-pair b{font-size:15px}
+ .al-time li{display:block}
+ .al-time time{display:block;padding:0 0 3px 24px}
+ .al-list summary{grid-template-columns:13px 1fr auto;padding:10px;font-size:14px}
+ .al-list summary span:last-child{grid-column:2/4;text-align:left;font-size:13px}
+ .al-plot{padding:16px 10px}
+ .al-plot time{font-size:clamp(10px,3.3cqi,13px)}
+ .al-plot b{font-size:13px}
+}
+@media print{
+ .al-hero,.al-plot,.al-verdict,.al-list details,.al-time li{break-inside:avoid}
+ .al-hero,.al-plot{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .al-case details::details-content{content-visibility:visible;display:block}
+ .al-teaser{display:none}
+}
