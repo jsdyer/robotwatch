@@ -1505,7 +1505,7 @@ async function start(){
     else if(location.hash){
       const id=location.hash.slice(1);
       if(['sources','probe-method','agent-method','crawl-method','distributed-method','http-method','coolcode-checks'].includes(id))$(id).open=true;
-      if(['singapore','cybercrime','activity-clock','allowance','campaigns','named-traffic','probe-watch','probe-method','ledger','tactics','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','distributed-method','http-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
+      if(['bot-impersonation','wildcards','singapore','cybercrime','activity-clock','allowance','campaigns','named-traffic','probe-watch','probe-method','ledger','tactics','experiments','behaviour','patterns','trends','field-log','profiles','crawl-method','distributed-method','http-method','libraries','sources','agent-method','method','lab','archive',...studies.map(study=>study.id),'coolcode-checks','crawlers','downloads','check-study','field-guide','requests','crawler-runs','quiz'].includes(id))$(id)?.scrollIntoView();
     }
   }
 }

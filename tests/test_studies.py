@@ -134,7 +134,7 @@ class StudyTests(unittest.TestCase):
         import request_history
         with tempfile.TemporaryDirectory() as tmp, patch.object(request_history, 'ROOT', Path(tmp)), \
                 patch.object(studies, 'ROOT', Path(tmp)), patch('behaviour.main'), patch('patterns.main'), patch('http_cases.main'), patch('distributed_cases.main'), \
-                patch('open_reviews.main'):
+                patch('open_reviews.main'), patch('bot_claims.main'), patch('certificate_watch.main'):
             path = Path(tmp)/'web/data/requests.json'
             path.parent.mkdir(parents=True)
             http = dict(start=studies.START, through=None, days=[], names={})

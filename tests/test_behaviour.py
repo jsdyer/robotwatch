@@ -175,7 +175,7 @@ class BehaviourTests(unittest.TestCase):
                 patch.object(request_history, 'ROOT', Path(tmp)), patch.object(behaviour, 'datetime', Clock), \
                 patch.object(behaviour, 'read', return_value=self.incoming) as read, \
                 patch('studies.main'), patch('patterns.main'), patch('http_cases.main'), patch('distributed_cases.main'), \
-                patch('open_reviews.main'), redirect_stdout(StringIO()):
+                patch('open_reviews.main'), patch('bot_claims.main'), patch('certificate_watch.main'), redirect_stdout(StringIO()):
             path = Path(tmp) / 'web/data/requests.json'
             path.parent.mkdir(parents=True)
             initial = dict(start=behaviour.START, through=None, days=[], names={})

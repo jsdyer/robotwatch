@@ -240,7 +240,7 @@ class TestPatterns(unittest.TestCase):
                 patch.object(request_history, 'ROOT', Path(tmp)), patch.object(patterns, 'datetime', Clock), \
                 patch.object(patterns, 'read', return_value=self.data) as read, patch('studies.main'), \
                 patch('behaviour.main'), patch('http_cases.main'), patch('distributed_cases.main'), \
-                patch('open_reviews.main'), redirect_stdout(StringIO()):
+                patch('open_reviews.main'), patch('bot_claims.main'), patch('certificate_watch.main'), redirect_stdout(StringIO()):
             file = Path(tmp)/'web/data/requests.json'
             file.parent.mkdir(parents=True)
             file.write_text(json.dumps(self.base))

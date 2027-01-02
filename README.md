@@ -5,8 +5,48 @@ By Jeffrey Dyer
 [Explore the case archive](https://coolcode.ca/robotwatch/) · [Library contributions](https://coolcode.ca/robotwatch/libraries/) · [Download JSON](https://coolcode.ca/robotwatch/data/archive.json)
 
 <!-- coolcode:guide -->
-See how much data a crawler can use in a day. Compare the traffic with a Canadian hosting plan, check database limits, find the busiest hours and follow repeated sweeps by tool. Explore Probe Watch and learn when to report a cyber incident in Canada. Compare when Cloudflare ran CoolCode’s Worker in Singapore with activity worldwide.
+Check which bot names appeared outside their published networks. Compare automated traffic with a Canadian hosting plan, explore unusual requests and see what a wildcard certificate reveals. Each case explains what the evidence can tell us.
 <!-- /coolcode:guide -->
+
+## Experiment calendar
+
+Follow [Bot impersonation](https://coolcode.ca/robotwatch/#bot-impersonation) and [Wildcard certificates](https://coolcode.ca/robotwatch/#wildcards). These observations run in the existing Visitor Worker and the [RobotWatch workflow](.github/workflows/pages.yml). Screening, blocking and rate-limit decisions never use these results.
+
+| Study | UTC dates | What to compare |
+| --- | --- | --- |
+| Bot names, first week | January 3–9, 2027 | From January 11, compare published cases per name and source. Check missing observations in Admin before drawing conclusions. |
+| Bot names, first month | January 3–February 1, 2027 | From February 3, check which names recur on separate dates and how often a settings-file breakdown is available. Monitoring continues. January 2 was a partial launch day. |
+| HTTPS certificates | January 2–April 1, 2027 | From April 3, compare 90 possible daily observations on www and api. Days can go missing. No certificate changes are required. |
+
+These are review dates, not deadlines for the data provider. GitHub normally runs at 00:17, 06:17, 12:17 and 18:17 UTC. There is no manual timer to start or restart. An owner can rerun the Pages workflow after an outage. Keep the previous valid archive. Never fill gaps with zero.
+
+### How a bot name becomes a case
+
+The [Visitor Worker](https://github.com/jsdyer/jsdyer.github.io/tree/main/services/cloudflare-visitor) checks 30 product names against 17 operator lists. Both the api and original workers.dev addresses participate. The browser archive has its own family groupings. This study does not cover every request reaching the entire zone. A client can choose a name. A network match cannot authenticate a program, and an outside address can have explanations other than impersonation.
+
+1. A sampled, unambiguous Worker claim is compared in memory against the relevant published ranges. Opt-outs, internal forwarding, unavailable lists and expired references cannot create a mismatch. Only grouped results go to SQLite. The existing 15-minute job seals eligible UTC dates. Older Claude-User counts are included exactly once.
+2. [Worker cases](https://api.coolcode.ca/public/bot-claims) cover up to 60 sealed dates. Each requires at least ten outside requests per name and date. A settings subtotal and its remainder must each be zero or at least ten, or the split is hidden. No raw requests or addresses are imported.
+3. The importer validates the entire feed, rejects conflicts and retains previously accepted cases in the botClaims section of web/data/requests.json. The build checks already public pageview network evidence independently. No case pools requests with pageviews. Missing days, below-threshold groups and unverified claims cannot be interpreted as zero. Publication begins two calendar dates later, at least 24 hours after the date closes.
+4. The build creates [released JSON](https://coolcode.ca/robotwatch/data/bot-claims.json), case links, printable pages and sitemap entries. To extend coverage, update the Worker source mapping, Admin list and scripts/bot_claims.py together. Verify the operator’s crawler-specific publication and add adversarial and ordinary fixtures before enabling a label. Do not associate a shared cloud provider with a single operator.
+
+### Certificate method
+
+The scheduled job opens one verified TLS connection to each existing host still missing a result that day. It sends no HTTP request for this check. It compares DNS names on the presented leaf certificate with the exact host and the one-label wildcard. A certificate can contain both. A wildcard on a deeper label does not cover its parent. The first valid observation for each host sticks. Failed checks can retry later that UTC day.
+
+The source repository can show current public certificate categories under certificateWatch in web/data/requests.json. The [Pages download](https://coolcode.ca/robotwatch/data/certificate-watch.json) and display lag by two calendar dates. We keep no certificates, addresses or other names. The sample only describes the certificate that runner saw. It cannot establish who read a public log, why a request arrived, whether every location served the same certificate or whether a wildcard would have prevented discovery. See [certificate transparency](https://certificate.transparency.dev/howctworks/) and [RFC 9525](https://www.rfc-editor.org/rfc/rfc9525.html#section-6.3).
+
+### Verify or recover the studies
+
+Run the following in the repository root. The check-only certificate command validates the saved archive offline. To refresh both sources, run the normal scheduled workflow or manually dispatch it. No new credentials or VPS install are required.
+
+```sh
+python3 scripts/bot_claims.py --check-only
+python3 scripts/certificate_watch.py --check-only
+python3 -m unittest discover -s tests
+node --test tests/*.test.mjs
+python3 scripts/build.py
+python3 scripts/public_reference.py
+```
 
 ## Discovery of the new API hostname
 

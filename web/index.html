@@ -49,13 +49,13 @@
 <div class="mastbar"><div class="brand"><a href="https://coolcode.ca/">CoolCode.ca</a><span>/</span><a href="./"><img src="./favicon.svg" width="27" height="27" alt=""> Robot Watch</a></div>
 <nav aria-label="Robot Watch">
 <a href="#archive">Case files</a><a href="#lab">Try your data</a>
-<details class="more-sections"><summary>More sections</summary><div><a href="#allowance">Costs and limits</a><a href="#singapore">Singapore</a><a href="#activity-clock">Busiest hours</a><a href="#campaigns">Repeat sweeps</a><a href="#cybercrime">Cybercrime in Canada</a><a href="#experiments">Experiments</a><a href="#behaviour">Behaviour</a><a href="#patterns">Patterns</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#trends">Spike history</a><a href="#crawlers">Everyday crawlers</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#method">Methods</a></div></details>
+<details class="more-sections"><summary>More sections</summary><div><a href="#allowance">Costs and limits</a><a href="#singapore">Singapore</a><a href="#bot-impersonation">Bot impersonation</a><a href="#wildcards">Wildcard certificates</a><a href="#activity-clock">Busiest hours</a><a href="#campaigns">Repeat sweeps</a><a href="#cybercrime">Cybercrime in Canada</a><a href="#experiments">Experiments</a><a href="#behaviour">Behaviour</a><a href="#patterns">Patterns</a><a href="#field-log">Field log</a><a href="#profiles">Graphs</a><a href="#trends">Spike history</a><a href="#crawlers">Everyday crawlers</a><a href="#crawler-runs">Crawler runs</a><a href="#downloads">Downloads</a><a href="#field-guide">Bot guide</a><a href="#quiz">Bot quiz</a><a href="#libraries">Libraries</a><a href="#method">Methods</a></div></details>
 </nav></div>
 <div class="hero">
 <div><p class="eyebrow">Robot Watch &nbsp; / &nbsp; CoolCode traffic</p>
 <h1>Was that a bot<span>?</span></h1>
 <p class="deck" id="spike-intro">Explore a spike in pageviews and check the evidence for automation.</p>
-<div class="hero-actions"><a class="case-jump" href="#archive">Browse case files ↓</a><a href="#allowance">Costs and limits ↓</a><a href="#singapore">Singapore ↓</a><a href="#activity-clock">Busiest hours ↓</a><a href="#campaigns">Repeat sweeps ↓</a><a id="pw-jump" href="#probe-watch">Probe Watch ↓</a><a href="#named-traffic">Bots and companies ↓</a><a id="http-jump" href="#requests">Explore HTTP requests ↓</a><a href="#tactics">Did a crawler cross a line? ↓</a><a href="#cybercrime">When is it cybercrime? ↓</a></div></div>
+<div class="hero-actions"><a class="case-jump" href="#archive">Browse case files ↓</a><a href="#allowance">Costs and limits ↓</a><a href="#singapore">Singapore ↓</a><a href="#activity-clock">Busiest hours ↓</a><a href="#campaigns">Repeat sweeps ↓</a><a id="pw-jump" href="#probe-watch">Probe Watch ↓</a><a href="#bot-impersonation">Bot impersonation ↓</a><a href="#named-traffic">Bots and companies ↓</a><a id="http-jump" href="#requests">Explore HTTP requests ↓</a><a href="#tactics">Did a crawler cross a line? ↓</a><a href="#cybercrime">When is it cybercrime? ↓</a></div></div>
 <img src="./mast.svg" width="348" height="148" alt="" class="mascot">
 </div></div></header>
 <main id="main" class="wrap" data-no-coolcode-discovery>
@@ -136,7 +136,7 @@
 <p><b>Tool bursts</b> appear automatically when one eligible tool reports at least 100 pageviews in five rolling minutes. The count includes automation and refreshes. It can also catch a popular link. <a href="#method">What the detector sees</a></p>
 <p><b>Distributed opens</b> can arrive slowly across tools and networks. Tool Growth and the homepage counter both set these opens aside. The case covers tools only. <a href="#tactics">Read the evidence</a></p>
 <p><b>Automatic HTTP cases</b> flag unusually busy days under one crawler name. They can catch large waves of requests, redirects or missing pages even when the crawler never runs our page counter. <a href="#http-method">See the six rules</a></p>
-<p><b>Sitewide studies</b> explain unusual patterns across tools. We write these separately and keep them out of the burst graphs. A robot can request thousands of files without running the page counter. <a href="#patterns">See which patterns we look for automatically</a>. <a href="#requests">Follow HTTP requests</a></p>
+<p><b>Sitewide studies</b> include <a href="#bot-impersonation">bot impersonation checks</a> and other patterns across tools. These stay out of the burst graphs. A robot can request thousands of files without running the page counter. <a href="#patterns">See which patterns we look for automatically</a>. <a href="#requests">Follow HTTP requests</a></p>
 <p>Automated records wait at least 24 hours after the UTC day closes. The archive checks for releases every six hours. <a href="#sources">Sources and downloads</a></p>
 <p id="collector-status"></p></details>
 <!-- latest HTTP case -->
@@ -211,7 +211,7 @@
 <p>The <a href="https://openai.com/searchbot.json" rel="noreferrer">OAI-SearchBot list</a> had 39 ranges and the <a href="https://openai.com/gptbot.json" rel="noreferrer">GPTBot list</a> had 18. Each range is a block of network addresses. These figures describe the lists themselves, independently of any CoolCode visits. The files can change.</p>
 </details>
 </div>
-<p class="quiet small"><a href="#agent-method">How we check names and networks</a></p>
+<p class="quiet small"><a href="#agent-method">How we check names and networks</a> · <a href="#bot-impersonation">When a bot name and a network disagree</a></p>
 </div>
 <div class="pair">
 <div><h4>How many network addresses?</h4><p id="reach" class="quiet"></p></div>
@@ -269,10 +269,60 @@
 </section>
 <!-- API launch study -->
 <!-- Singapore study -->
+<!-- Identity studies -->
 <!-- released HTTP study -->
 <!-- reviewed field cases -->
 <!-- automatic HTTP cases -->
 <!-- distributed cases -->
+<section class="chapter iw" id="bot-impersonation" aria-labelledby="iw-title">
+<p class="eyebrow">Bot impersonation · Network checks</p>
+<h2 id="iw-title">Can a program borrow a bot’s name?</h2>
+<p>Yes. Any program can call itself Googlebot. To check that claim, we compare the address it connected from with Google’s public list of crawler networks.</p>
+<div class="iw-key box">
+<div><h3>On the list</h3><p>The address fits the claim. A match alone can’t identify the sender.</p></div>
+<div><h3>Outside the list</h3><p>The check ran and found no match. Someone could be copying the name, or the list could be out of date.</p></div>
+<div><h3>Unavailable</h3><p>We couldn’t check the address or get a usable list. We leave this result out of both counts.</p></div>
+</div>
+<!-- Identity overview -->
+<p class="small quiet">A missing case can mean few or no mismatches, an incomplete sample or a delay.</p>
+<p class="iw-calendar"><b>First 30 full UTC days of API checks</b> · 3 January to 1 February 2027. The final day can appear from 3 February.
+<a href="https://github.com/jsdyer/robotwatch#experiment-calendar">Experiment calendar</a></p>
+<details class="iw-method"><summary>When does a mismatch become a case?</summary>
+<p>We open a case for a name with at least ten checks outside the list from one source in a UTC day. We wait at least 24 hours after the day ends.</p>
+<p>One visit can leave both kinds of evidence. Keep the two sources separate. We publish no individual addresses or raw requests. The check never blocks traffic or decides intent.</p>
+<p><a href="./data/bot-claims.json">Released cases (JSON)</a> · <a href="#agent-method">About the network lists</a></p>
+</details>
+</section>
+<section class="chapter iw" id="wildcards" aria-labelledby="iw-cert-title">
+<p class="eyebrow">Certificate transparency · Try it here</p>
+<h2 id="iw-cert-title">How can a new website name become public?</h2>
+<div class="box iw-cert">
+<div class="iw-explain">
+<h3>Look at the certificate</h3>
+<p>A browser checks whether an HTTPS certificate covers the website’s name. Public certificate logs let owners spot unexpected certificates. Anyone else can read the names there too.</p>
+<p>A wildcard <code>*</code> stands for exactly one part before the first dot. The log shows the pattern without listing every site it could cover.</p>
+<p>Try both examples. The star can cover a name even if the website has never existed. Other certificates, links and DNS records can still reveal a name.</p>
+<p class="quiet"><a href="https://certificate.transparency.dev/howctworks/" rel="noreferrer">How public logs work</a> · <a href="https://www.rfc-editor.org/rfc/rfc9525.html#section-6.3" rel="noreferrer">Name matching rules</a></p>
+</div>
+<fieldset class="iw-demo">
+<legend>Choose a certificate name</legend>
+<input id="iw-wild" type="radio" name="iw-name" aria-controls="iw-result" checked><label for="iw-wild">Wildcard</label>
+<input id="iw-exact" type="radio" name="iw-name" aria-controls="iw-result"><label for="iw-exact">Exact name</label>
+<div id="iw-result" aria-live="polite" aria-atomic="true">
+<div class="iw-log"><span>Example public log</span><code><b class="iw-wild">*</b><b class="iw-exact">api</b>.example.org</code></div>
+<ul>
+<li><code>api.example.org</code><b>Matches</b></li>
+<li><code>maps.example.org</code><b class="iw-wild">Matches</b><b class="iw-exact iw-no">No match</b></li>
+<li><code>example.org</code><b class="iw-no">No match</b></li>
+<li><code>v2.api.example.org</code><b class="iw-no">No match</b></li>
+</ul>
+<p class="iw-wild">The star covers <b>api</b> or <b>maps</b>. The last two names have either too few or too many parts.</p>
+<p class="iw-exact">The log spells out <b>api</b>. That single name covers only the first address. The log can’t tell us who read it.</p>
+</div>
+</fieldset>
+</div>
+<!-- Identity experiment -->
+</section>
 <section id="tactics" class="chapter" aria-labelledby="tactics-title">
 <p class="eyebrow">Crawler behaviour · Evidence and limits</p>
 <div class="section-head"><h2 id="tactics-title">Did a crawler cross a line?</h2><a href="#cybercrime">When is it cybercrime in Canada? ↓</a><a href="#experiments">Explore all six experiments ↓</a></div>

@@ -202,7 +202,7 @@ def build(root=ROOT):
     from datetime import datetime, timezone, timedelta
     from request_history import check
     from probe_export import export_probes
-    import singapore, api_launch
+    import singapore, api_launch, identity_pages, bot_claims, certificate_watch
     from usage_export import export_usage
     import distributed_cases, distributed_pages, open_reviews, tactics
     import mirendil, studies, behaviour, comparison, patterns, pattern_pages, http_cases, http_case_pages
@@ -219,6 +219,8 @@ def build(root=ROOT):
     observations = behaviour.check(requests.pop('behaviour', behaviour.EMPTY), today)
     field = patterns.check(requests.pop('patterns', patterns.EMPTY), today)
     distributed = distributed_cases.check(requests.pop('distributed', distributed_cases.EMPTY), today)
+    packet = bot_claims.publication(requests.pop('botClaims', bot_claims.EMPTY), archive['bots'], today)
+    certificates = certificate_watch.publication(requests.pop('certificateWatch', certificate_watch.EMPTY), today)
     reviews = open_reviews.check(requests.pop('openReviews', open_reviews.EMPTY), today)
     automatic = http_cases.check(json.loads((web/'data/http-cases.json').read_text()), today)
     reviewed = requests.pop('comparison', None)
@@ -243,7 +245,7 @@ def build(root=ROOT):
     with tempfile.TemporaryDirectory(prefix='robotwatch-') as tmp:
         stage=Path(tmp)/'site'
         shutil.copytree(web,stage)
-        outputs = [('requests', requests), ('distributed-cases', distributed), ('open-reviews', reviews),
+        outputs = [('certificate-watch', certificates), ('bot-claims', packet), ('requests', requests), ('distributed-cases', distributed), ('open-reviews', reviews),
                    ('studies', experiments), ('behaviour', observations), ('patterns', field)]
         # Only a validated case may publish the optional comparison file.
         (stage/'data/comparison.json').unlink(missing_ok=True)
@@ -358,6 +360,7 @@ def build(root=ROOT):
         page=distributed_pages.render(stage, page, distributed, origin, links, study_slugs)
         page=singapore.render(stage, page, requests, origin, links, study_slugs, today)
         page=api_launch.render(stage, page, origin, links, study_slugs, today)
+        page=identity_pages.render(stage, page, origin, links, study_slugs, today, packet, archive['bots'], certificates=certificates)
         page=tactics.render(page, experiments, automatic, distributed)
         index='<details><summary>Permanent case pages</summary><ul>'+''.join(links)+'</ul></details>'
         page=page.replace('<!-- common-use-links -->',index)
