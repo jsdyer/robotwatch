@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "cases": [
     {
       "name": "Data Drawer",
@@ -2922,6 +2922,11 @@
       "day": "2026-12-30",
       "family": "OAI-SearchBot",
       "views": 1128
+    },
+    {
+      "day": "2026-12-31",
+      "family": "OAI-SearchBot",
+      "views": 968
     }
   ],
   "health": [
@@ -2973,6 +2978,13 @@
       "failures": 0,
       "slow": 0,
       "medianMs": 250
+    },
+    {
+      "day": "2026-12-31",
+      "samples": 288,
+      "failures": 0,
+      "slow": 0,
+      "medianMs": 150
     }
   ],
   "coverage": [
@@ -3053,6 +3065,17 @@
         "views": 1569,
         "opens": 353,
         "flagged": 1216
+      }
+    },
+    {
+      "day": "2026-12-31",
+      "minutes": 1440,
+      "comparison": {
+        "requests": 410926,
+        "named": 201552,
+        "sampled": true,
+        "views": 4890,
+        "opens": 3730
       }
     }
   ]
