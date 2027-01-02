@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from hashlib import sha256
 import json
 from pathlib import Path
+from claim_comparison import check_study, render_study
 
 DAY = '2027-01-02'
 HOST = 'api.coolcode.ca'
@@ -21,7 +22,8 @@ def validate(data):
     def count(x):
         return type(x) is int and 10 <= x <= 2**53-1
 
-    check(type(data) is dict and set(data) == {'day','host','requests','notFound','paths','blocks','labels'})
+    check(type(data) is dict and set(data) == {'day','host','requests','notFound','paths','blocks','labels','comparison'})
+    check_study(data['comparison'])
     check(data['day'] == DAY and data['host'] == HOST)
     check(all(count(data[k]) for k in ('requests','notFound','paths')))
     total = data['notFound']
@@ -36,7 +38,7 @@ def validate(data):
     check(sum(v[0] for v in labels.values()) == total)
     # The accompanying timeline and behavioural observations were reviewed for this edition.
     check(total == 599 and data['requests'] == 658 and data['paths'] == 224)
-    check(labels['Claude-User'][1] is None)
+    check(labels['Claude-User'] == [122, None])
     return data
 
 
@@ -126,12 +128,12 @@ GitHub push we found in this rollout.</p></div>
 <h4>Did anyone get a file?</h4>
 <p>None of the {data['paths']} paths in the 404 results also showed a successful 2xx response
 in this window. This check cannot rule out access at another time or on another service.</p>
+{render_study(data)}
 <details class="al-method"><summary>How we checked the evidence</summary>
 <p>2 January 2027, 08:54 inclusive to 09:16 exclusive, UTC. We selected the exact hostname in
 Cloudflare HTTP analytics, filtered the edge response status to 404 and grouped the estimates
 by time, software label and path. Queries and fragments are excluded from path counts.
-This includes requests that never ran JavaScript. We kept the old Worker hostname and
-the VPS intake out of the totals.</p>
+This includes requests that never ran JavaScript. The original 599 count excludes the old Worker address, the main site and the VPS intake.</p>
 <p>Cloudflare uses adaptive sampling. Some sample intervals exceeded one, so request counts
 are estimates and distinct paths are those represented in the results. HTTP times are grouped by second.
 The first response here means the first matching time bucket. A health check had already succeeded.
@@ -139,7 +141,16 @@ We did not link requests to individuals.</p>
 <p>We matched the precertificate in DigiCert’s Wyvern log with an independent copy from Cert Spotter.
 The log time comes from the entry itself. A certificate’s validity start can be earlier.
 We compared it with the DNS record creation time and public GitHub activity for the migration.</p>
+<p>The comparison uses the exact same User-Agent string and whole UTC seconds on both hosts.
+We counted a second once if it contained a settings check. We separately checked whether any
+of the filenames matched in that second. The earlier GET comparison covers seven complete UTC days
+on the main site, filtered to the identical label and Cloudflare’s AI Assistant category.
+The two windows differ in length and traffic mix. Their totals cannot establish relative rates.
+The samples can miss calls. No reader request is sent when you move the comparison.</p>
 <ul>
+<li><a href="https://support.claude.com/en/articles/8896518">Anthropic crawler policy</a> ·
+<a href="https://developers.cloudflare.com/ai-crawl-control/reference/bots/">Cloudflare bot categories</a> ·
+<a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.2">How HEAD works</a></li>
 <li><a href="{prefix}data/{FILE}">Reviewed figures (JSON)</a> ·
 <a href="https://developers.cloudflare.com/analytics/graphql-api/sampling/">Cloudflare sampling</a></li>
 <li><a href="https://api.ctlogs.dev/v1/cert/0000031c5978ded2eea458dd1392985b3609b571">Precertificate record</a> ·
@@ -185,6 +196,7 @@ data-day="{DAY}" data-keywords="certificate transparency scanning discovery host
 <link rel="stylesheet" href="../../style.css"><link rel="stylesheet" href="../../{css_name}"></head>
 <body><main class="study-page box paper"><a href="../../#api-launch">All Robot Watch case files →</a>
 <p class="eyebrow">Robot Watch · 2 January 2027 UTC · API discovery</p><h1>{TITLE}</h1>
+<p><a href="#al-label">Jump to the Claude-User timing experiment ↓</a></p>
 {body(data, '../../')}
 <p>By Jeffrey Dyer · <a href="/">CoolCode.ca</a> · <a href="/report/?tool=robotwatch">Corrections</a></p>
 </main></body></html>"""

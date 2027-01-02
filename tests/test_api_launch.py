@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+from claim_comparison import comparison, check_study
 from api_launch import SLUG, load, render, validate
 
 
@@ -24,6 +25,10 @@ class ApiLaunchTests(unittest.TestCase):
         self.assertEqual(self.data, {
             'day': '2027-01-02', 'host': 'api.coolcode.ca',
             'requests': 658, 'notFound': 599, 'paths': 224,
+            'comparison': dict(active=24, samePath=24, earlier=11, aligned=24, later=12,
+                               rootChecks=114, priorGets=338, priorHours=168,
+                               decemberWww=40, decemberRoot=88, decemberOverlap=12,
+                               januaryIntake=17),
             'blocks': [282, 51, 11, 11, 18, 226],
             'labels': {
                 'WhiteWebSecurity': [223, 184], 'LeakIX': [126, 28],
@@ -34,6 +39,19 @@ class ApiLaunchTests(unittest.TestCase):
         validate(self.data)
         self.assertEqual(sum(self.data['blocks']), self.data['notFound'])
         self.assertEqual(sum(row[0] for row in self.data['labels'].values()), self.data['notFound'])
+
+    def test_overlap_preserves_gaps_and_counts_seconds_once(self):
+        groups = [('api', 20, 1), ('api', 20, 1), ('api', 20, 2), ('api', 21, 3),
+                  ('root', 20, 2), ('root', 20, 2), ('root', 21, 1), ('root', 22, 4)]
+        self.assertEqual(comparison(groups), dict(active=2, samePath=1, earlier=1, aligned=2, later=2))
+        for bad in ([], groups[:2], groups+[('root', 22, 'a path')], groups+[('other', 22, 3)]):
+            with self.assertRaises(ValueError):
+                comparison(bad)
+        raw = self.data['comparison']
+        for changed in [dict(raw, raw='private'), dict(raw, samePath=25), dict(raw, earlier=9),
+                        dict(raw, priorGets=338.0), dict(raw, aligned=23), None]:
+            with self.assertRaises(ValueError):
+                check_study(changed)
 
     def test_shape_identity_and_totals(self):
         without_paths = dict(self.data)
@@ -87,7 +105,7 @@ class ApiLaunchTests(unittest.TestCase):
                 self.assertFalse(article.exists() or download.exists())
                 self.assertFalse(list(stage.glob('api-launch-*.css')))
                 self.assertEqual((links, slugs), ([], []))
-                for hidden in ('599', 'WhiteWebSecurity', SLUG, FILE):
+                for hidden in ('599', 'WhiteWebSecurity', 'al-offset', 'Was that really Claude?', SLUG, FILE):
                     self.assertNotIn(hidden, page)
             page = render(stage, PAGE, ORIGIN, links, slugs, date(2027, 1, 4))
             css, = stage.glob('api-launch-*.css')
@@ -104,6 +122,6 @@ class ApiLaunchTests(unittest.TestCase):
             self.assertIn(ORIGIN + 'cases/' + SLUG + '/', permanent)
             self.assertEqual(json.loads(download.read_text(encoding='utf-8')), self.data)
             for copy in (page, permanent):
-                for field in ('api.coolcode.ca', '599', '404', FILE):
+                for field in ('api.coolcode.ca', '599', '404', FILE, '24 of 24', '11 of 24', '12 of 24', '338 GET'):
                     self.assertIn(field, copy)
                 self.assertNotRegex(copy, r'\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b')

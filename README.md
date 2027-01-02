@@ -17,6 +17,15 @@ The [2 January case](scripts/api_launch.py) compares the creation of the Cloudfl
 * The hostname comparison for `workers.dev` uses a different source described below. Do not add its sampled calls to these HTTP counts. Both hosts still serve requests. This study adds no live queries, filters or changes to emergency delivery.
 * The reviewed source is public on GitHub. The first normal build on or after 4 January 2027 UTC publishes the case, chart, JSON download, search entry and permanent page. To check the release boundary and totals, run `python3 -m unittest discover -s tests -p test_api_launch.py`. Review the narrative, figures and tests together if any source is corrected.
 
+### Same name, different behaviour
+
+The [Claude-User experiment](scripts/claim_comparison.py) is part of the delayed API discovery study. It compares the observed seconds with file checks on two hosts. It never contacts an external site or releases paths, request strings or addresses. The timing buttons switch between reviewed totals locally.
+
+1. In owner analytics, select the exact same full User-Agent value observed on the API. A substring match alone changes the sample. For 2 January 08:54–09:16 UTC, group settings-file HEAD requests by exact hostname, second, path, edge response status, network country and verified bot category. Compare the apex and API. Check for truncation and missing dimensions. Distinct seconds come from observed rows. Cloudflare request volume uses its adaptive counts. Never multiply a timestamp by its sampling weight.
+2. Use one local numeric alias per distinct path across both hosts. Pass only triples of host group (api or root), integer UTC second and numeric alias to `comparison(groups)`. Count each active API second once. Compare it with the preceding, same and following second on the main site. The filename overlap is a separate calculation for aligned seconds. These sampled comparisons are descriptive, with no assumption of independent requests or unique clients.
+3. Check earlier dates individually with the exact same string. Our reference covers seven complete UTC days, 26 December through 1 January, using GET on coolcode.ca with Cloudflare’s AI Assistant category. It includes redirects. The repeat checks on 29 December compare www with the apex. The 1 January checks use the intake host alone. This comparison uses different filters from the broad agent-family archive, so its totals can differ.
+4. For corrections, update the reviewed table, checks, notes and tests together. Never commit input rows. The [owner network comparison](https://github.com/jsdyer/jsdyer.github.io/blob/main/services/reporting-vps/OPERATIONS.md#private-claude-user-comparison) starts with the new Visitor Worker deployment. It covers only Worker requests. It cannot authenticate old requests or identify a person. A network result has no effect on serving traffic or on the public counter.
+
 ## Singapore and the visitor API
 
 [Compare the hours](https://coolcode.ca/robotwatch/#singapore) · [Worker hours CSV](https://coolcode.ca/robotwatch/data/worker-hours.csv)
