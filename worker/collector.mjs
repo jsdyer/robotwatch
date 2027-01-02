@@ -1,4 +1,4 @@
-// Private scheduled Worker. REPORTS is only read. ARCHIVE is a separate database.
+// Private scheduled Worker. Only ARCHIVE is writable. REPORTS is transitional.
 // UTC minutes and sketches are temporary inputs, never serialized or logged.
 export const settings={threshold:100, block:5, minimum:10, band:25, slow:2000, timeout:10000};
 const agent='CoolCode-RobotWatch/1.0 (+https://coolcode.ca/robotwatch/)';
@@ -193,16 +193,31 @@ class VPSReports {
   this.key=crypto.subtle.importKey('raw',utf8.encode(match[2]),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   this.edge=edge;
  }
- async batch(items){
-  try{
-   if(!items.length||items.some(([sql])=>!/^\s*(SELECT|WITH)\s/i.test(sql)||/\bedge_days\b/i.test(sql)))throw Error();
-   const time=String(Date.now()),body=JSON.stringify({v:1,op:'robot',items});
+ async signed(payload){
+   const time=String(Date.now()),body=JSON.stringify(payload);
    const mac=await crypto.subtle.sign('HMAC',await this.key,utf8.encode(time+'\n'+body));
    const signature=Array.from(new Uint8Array(mac),b=>b.toString(16).padStart(2,'0')).join('');
    const response=await fetch(this.url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(settings.timeout),
     headers:{'content-type':'application/json','x-cc-time':time,'x-cc-signature':signature},body});
    if(response.status!==200){await response.body?.cancel();throw Error()}
-   const data=await response.json();
+   return response.json();
+ }
+ async edgeSummary(day,end){
+  if(this.edge)return edgeRow(this.edge,day,end);
+  // No SQL or private network details cross this interface. As with the
+  // legacy projection, an outage here leaves the browser day publishable.
+  try{
+   const data=await this.signed({v:1,op:'edge-summary',day});
+   const row=data?.result;
+   if(row===null)return null;
+   if(typeof row?.packed!=='string'||typeof row?.published!=='string')throw Error();
+   return row;
+  }catch{throw Error('HTTP summary unavailable')}
+ }
+ async batch(items){
+  try{
+   if(!items.length||items.some(([sql])=>!/^\s*(SELECT|WITH)\s/i.test(sql)||/\bedge_days\b/i.test(sql)))throw Error();
+   const data=await this.signed({v:1,op:'robot',items});
    if(!Array.isArray(data?.results)||data.results.length!==items.length||
       data.results.some(r=>r?.success!==true||!Array.isArray(r.results)||
        r.results.some(row=>!row||typeof row!=='object'||Array.isArray(row))))throw Error();
@@ -210,7 +225,11 @@ class VPSReports {
   }catch{throw new ReportingUnavailable()}
  }
 }
-const reports=env=>env.REPORTING_VPS===undefined?env.REPORTS:new VPSReports(env.REPORTING_VPS,env.REPORTS);
+function reports(env){
+ if(env.STORAGE_MODE==='vps')return new VPSReports(env.REPORTING_VPS);
+ if(env.STORAGE_MODE!==undefined||!env.REPORTS)throw new ReportingUnavailable();
+ return env.REPORTING_VPS===undefined?env.REPORTS:new VPSReports(env.REPORTING_VPS,env.REPORTS);
+}
 const query=async(db,sql,...args)=>db instanceof VPSReports?(await db.batch([[sql,args]]))[0]:
  (await db.prepare(sql).bind(...args).all()).results;
 
@@ -397,9 +416,12 @@ async function addDailyEvidence(db,begin,end,bots,cases,names){
 // software names, networks or underlying request rows enter this comparison.
 // The first UTC browser minute begins seven seconds before proxy activation.
 const launched='2026-12-25T07:09:07.000Z';
-async function edgeProjection(edgeDB,day,first,end){
- const row=await edgeDB.prepare('SELECT packed,published FROM edge_days WHERE day=? AND until_ms=? AND limited=0')
+function edgeRow(db,day,end){
+ return db.prepare('SELECT packed,published FROM edge_days WHERE day=? AND until_ms=? AND limited=0')
    .bind(day,end*60000).first();
+}
+async function edgeProjection(db,day,first,end){
+ const row=db instanceof VPSReports?await db.edgeSummary(day,end):await edgeRow(db,day,end);
  if(!row?.published)return null;
  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(row.packed):Uint8Array.from(atob(row.packed),c=>c.charCodeAt(0));
  const edge=await new Response(new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'))).json();
@@ -416,7 +438,7 @@ export async function comparison(db,begin,end,cases,bots) {
  if(begin%1440||end-begin!==1440||day<launched.slice(0,10))return null;
  const first=Math.max(Date.parse(launched),begin*60000);
  // Validate the VPS totals first. A malformed or incomplete browser day
- // needs no D1 read. In legacy D1-only mode the indexed day lookup stays
+ // needs no edge read. In legacy D1-only mode the indexed day lookup stays
  // ahead of the more expensive minute scans.
  const remote=db instanceof VPSReports;
  const edge=remote?null:await edgeProjection(db,day,first,end);
@@ -434,7 +456,7 @@ export async function comparison(db,begin,end,cases,bots) {
  const shown=bots.reduce((s,b)=>s+b.views,0);
  const bursts=cases.reduce((s,c)=>s+c.views,0);
  if(![views-shown,views-bursts,views-opens-shown].every(n=>publishable(Math.abs(n))))return null;
- const http=remote?await edgeProjection(db.edge,day,first,end):edge;
+ const http=remote?await edgeProjection(db,day,first,end):edge;
  if(!http)return null;
  const result={...http,views,opens};
  const detected=cases.reduce((s,c)=>s+(c.flags||0),0);
@@ -548,7 +570,8 @@ async function collect(env,now,progress){
  if(now-last<55)return;
  const today=now-now%1440;
  // In VPS mode, never claim a fresh check when there is no report to read.
- if(env.REPORTING_VPS!==undefined&&now-today<30)return;
+ const remote=env.STORAGE_MODE!==undefined||env.REPORTING_VPS!==undefined;
+ if(remote&&now-today<30)return;
  progress.step='catalogue';
  let names;
  try{
@@ -571,7 +594,7 @@ async function collect(env,now,progress){
  // Finish all required remote reads before sealing a day or replacing a
  // checkpoint. A 503 during a migration must leave prior publication intact.
  let prepared;
- if(env.REPORTING_VPS!==undefined){
+ if(remote){
   progress.step='current-day';
   prepared=await snapshot(env,today,now-5,names);
  }
