@@ -82,3 +82,26 @@ aside.sg.box{margin-block:1rem}
 .sg-mix-plot i{display:block;flex:1;background:#423f5e;height:.8rem}
 .sg-mix-plot b{display:block;height:100%;background:#aca2f4;margin-left:auto}
 .sg-mix-plot td:last-child b{background:var(--sea);margin-left:0}
+.sg-followup{margin-block:1rem;padding-bottom:1rem;border-bottom:1px solid var(--line)}
+.sg-followup h4{font-size:1.3em;margin-block:.35rem .75rem}
+.sg-followup figure{margin-block:1rem;padding:clamp(.85rem,3vw,1.2rem);background:var(--navy);color:white;border-radius:.7rem;break-inside:avoid}
+.sg-followup figcaption{display:flex;gap:.35rem 1rem;align-items:center;flex-wrap:wrap}
+.sg-followup figcaption span{flex:1 1 17rem}
+.sg-followup figcaption strong{font-size:clamp(1.8rem,6vw,2.7rem);letter-spacing:-.04em;line-height:1.1;color:var(--sea)}
+.sg-strip{display:flex;height:1.35rem;overflow:hidden;border-radius:.24rem;margin:.9rem 0;gap:2px}
+.sg-followup .sg-views{background:var(--sea)}
+.sg-followup .sg-suggestions{background:#c0afff}
+.sg-followup .sg-checks{background:var(--gold)}
+.sg-followup .sg-other{background:repeating-linear-gradient(130deg,#77738b 0 3px,#f7f6ff 3px 5px)}
+.sg-followup ul,.sg-possibilities{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.35rem 1.2rem;padding:0;margin:0}
+.sg-followup li{display:flex;align-items:baseline;gap:.45rem;font-size:.92rem}
+.sg-followup li i{width:.74rem;height:.74rem;flex:none;border-radius:.15rem}
+.sg-followup li b{margin-left:auto}
+.sg-followup figure p{border-top:1px solid #595572;margin-top:.75rem;padding-top:.75rem;font-size:.9rem;color:#e3dff9}
+.sg-possibilities{margin-top:1rem;gap:.55rem;font-size:.94rem}
+.sg-possibilities p{margin:0;padding:.8rem;border-radius:.45rem;background:#e0f5ee}
+.sg-possibilities p+p{background:#f0edfc}
+.sg-possibilities b{display:block;margin-bottom:.25rem}
+.sg-followup summary{color:var(--deep);padding:.2rem 0}
+.sg-followup details p{font-size:.94rem;margin-top:.45rem}
+@media print{.sg-followup .sg-possibilities{break-inside:avoid}.sg-followup details::details-content{display:block;content-visibility:visible}}

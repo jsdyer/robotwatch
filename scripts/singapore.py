@@ -49,6 +49,99 @@ def check_study(panel):
 WINDOWS = ((788, 60), (824, 1), (1180, 60))
 
 
+def check_followup(sample):
+    keys(sample, 'start end samples post options postSG optionsSG views suggestions html scripts chrome')
+    integer(sample['start'], 1329, 1329)
+    integer(sample['end'], 1389, 1389)
+    for name, value in sample.items():
+        if name not in ('start', 'end'):
+            integer(value, 10, MAX)
+    require(sample['views'] + sample['suggestions'] == sample['post'])
+    gap(sample['samples'], sample['post'] + sample['options'])
+    for method in ('post', 'options'):
+        gap(sample[method], sample[method + 'SG'])
+    gap(sample['html'], sample['chrome'])
+
+
+def check_headers(sample):
+    keys(sample, 'start end plain otherHeader viewsSG suggestionsSG otherHeaderSG')
+    integer(sample['start'], 1367, 1367)
+    integer(sample['end'], 1427, 1427)
+    for name, value in sample.items():
+        if name not in ('start', 'end'):
+            integer(value, 10, MAX)
+    gap(sample['plain'], sample['viewsSG'] + sample['suggestionsSG'])
+    gap(sample['otherHeader'], sample['otherHeaderSG'])
+
+
+def header_notes(sample):
+    if sample is None:
+        return ''
+    return f"""<details><summary>Which reports came from Singapore networks?</summary>
+<p><b>Separate sample · 22:47–23:47 UTC.</b> Both boundary minutes were partial.
+This overlaps the earlier hour, so don’t add the counts.</p>
+<p>All {sample['plain']:,} successful reports sampled worldwide at the old address used plain text.
+Addresses mapped to Singapore sent <b>{sample['viewsSG']:,} pageview reports</b>
+and <b>{sample['suggestionsSG']:,} suggestion reports</b>.</p>
+<p>All {sample['otherHeader']:,} sampled permission checks asked about headers beyond <code>Content-Type</code> alone.
+Of these, {sample['otherHeaderSG']:,} came from addresses mapped to Singapore.
+We saved the category only. We can’t match checks to reports.</p></details>"""
+
+
+def followup_chart(sample, headers=None):
+    if sample is None:
+        return ''
+    total = sample['samples']
+    post, checks = sample['post'], sample['options']
+    older = post + checks
+    groups = [('views', 'Pageview reports', sample['views']),
+              ('suggestions', 'Suggestion reports', sample['suggestions']),
+              ('checks', 'Permission checks', checks)]
+    if total > older:
+        groups.append(('other', 'Other calls', total - older))
+    strip = ''.join(f'<i class="sg-{key}" style="flex:{n}"></i>' for key, _, n in groups)
+    labels = ''.join(f'<li><i class="sg-{key}" aria-hidden="true"></i>{label} <b>{n:,}</b></li>'
+                     for key, label, n in groups)
+    return f"""<section class="sg-followup" aria-labelledby="sg-followup-title">
+<p class="eyebrow">1 January 2027 · 22:09–23:09 UTC</p>
+<h4 id="sg-followup-title">An old page or a replay?</h4>
+<p>We moved reporting to a new server. Hours later, the old address still accounted for
+<b>{older:,} of {total:,}</b> sampled calls to the visitor Worker.</p>
+<figure>
+<figcaption><strong>{100*older/total:.1f}%</strong><span>of worldwide HTTP samples were successful reports
+or permission checks at the older <code>/event</code> address.</span></figcaption>
+<div class="sg-strip" aria-hidden="true">{strip}</div>
+<ul>{labels}</ul>
+<p>Of the {post:,} reports (POST) and {checks:,} checks (OPTIONS), Cloudflare mapped
+<b>{sample['postSG']:,} reports</b> and <b>{sample['optionsSG']:,} checks</b> to addresses in Singapore.</p>
+</figure>
+<p>A page can report a suggestion automatically when it appears. A pageview and a suggestion
+can therefore come from one visit without a click. We can’t pair these reports.</p>
+<div class="sg-possibilities">
+<p><b>Running an old copy</b>A saved page that fetches today’s reporting script uses the new server.
+A browser or crawler that kept the old script could still send fresh reports to the old address.</p>
+<p><b>Replaying old requests</b>A program could resend a saved report. The old format lacks a stable
+delivery ID, so the counts can’t tell a replay from a new report or identify who sent it.</p>
+</div>
+<details><summary>Why the permission checks caught our attention</summary>
+<p>We tested the old sender in Chromium, first with a fresh copy and then with the same script loaded from the browser cache. Both runs sent two plain-text reports without a permission check.
+When we changed the format to JSON, the browser asked permission first.
+Extra headers, different clients or separate requests could explain the checks in the live sample.
+A browser can also ask permission without sending a report. <a href="https://github.com/jsdyer/jsdyer.github.io/blob/main/services/cloudflare-edge/README.md#older-reporting-address-test">See the test method</a>.</p>
+</details>
+{header_notes(headers)}
+<details><summary>What did the website see at 22:09–23:09 UTC?</summary>
+<p>For addresses mapped to Singapore, Cloudflare estimated <b>{sample['html']:,} HTML requests</b>
+and <b>{sample['scripts']:,} JavaScript file requests</b> on coolcode.ca (successful GETs).
+Of the HTML requests, {sample['chrome']:,} carried Chrome 150–159 labels. Clients can change those labels.
+A browser with a warm cache can reuse a script without requesting it again. A crawler can skip scripts entirely.</p>
+<p>These website totals are separate from Worker calls. No identifier links the two sources.
+The sample covers a later hour and can’t explain the earlier peak.</p>
+</details>
+<p class="quiet">The Worker sample can miss calls. Minutes without samples have unknown traffic.</p>
+</section>"""
+
+
 def check_legacy(sample):
     keys(sample, 'start end post options postSin optionsSin postSG optionsSG views')
     integer(sample['start'], 1246, 1246)
@@ -200,7 +293,11 @@ The pattern alone can’t prove automation, identify a caller or connect these r
 def check_window(panel, stamp):
     require(stamp == DAY)
     require(isinstance(panel, dict))
-    keys(panel, 'version rows ' + ' '.join(set(panel) & {'legacy','pulse','mix'}))
+    keys(panel, 'version rows ' + ' '.join(set(panel) & {'legacy','pulse','mix','followup','checks'}))
+    if 'followup' in panel:
+        check_followup(panel['followup'])
+    if 'checks' in panel:
+        check_headers(panel['checks'])
     if 'pulse' in panel:
         check_pulse(panel['pulse'])
     if 'legacy' in panel:
@@ -359,8 +456,9 @@ def render(stage, page, requests, origin, links, slugs, today):
     if window:
         notes += mix_chart(window.get('mix'))
         notes += pulse_chart(window.get('pulse')) + legacy_chart(window.get('legacy'))
+        notes += followup_chart(window.get('followup'), window.get('checks'))
     section = f"""<section class="box paper study" id="singapore" data-name="Singapore · Cloudflare"
-data-day="{DAY}" aria-labelledby="sg-title" data-keywords="Worker calls API automation location SIN retry cost">
+data-day="{DAY}" aria-labelledby="sg-title" data-keywords="Worker calls API automation location SIN retry cost replay cache">
 <p class="eyebrow">1 January 2027 UTC · Visitor API</p>
 <h3 id="sg-title" tabindex="-1">{title}</h3>
 <div class="actions"><a href="./cases/{SLUG}/">Permanent page</a><button data-study-copy>Copy link</button><button data-study-print>Print study</button></div>

@@ -359,9 +359,9 @@ def merge(old, new, latest, names):
         for field in ('workerStudy','workerWindow'):
             if field in previous and field not in updated:
                 updated[field] = previous[field]
-        # The two independent samples may arrive on different retries.
+        # Independent samples may arrive on different retries.
         # Keep each whole sample when the source omits it.
-        for key in ('legacy', 'pulse'):
+        for key in ('legacy', 'pulse', 'followup', 'checks'):
             prior_sample = previous.get('workerWindow', {}).get(key)
             if prior_sample and key not in updated['workerWindow']:
                 updated['workerWindow'] = {**updated['workerWindow'], key: prior_sample}

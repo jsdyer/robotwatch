@@ -100,8 +100,90 @@ class WorkerStudyTests(unittest.TestCase):
                 self.assertIn('300</strong> calls',copy)
                 self.assertIn('33.3%',copy)
                 self.assertIn('/event-backup',copy)
+                self.assertNotIn('sg-followup-title',copy)
         self.row['workerWindow'] = dict(version=1,rows=panel['rows'])
         self.assertEqual(merge(merged,self.feed,self.day,{}),merged)
+
+    def test_later_request_sample_is_independent_checked_and_delayed(self):
+        evidence = dict(start=1329, end=1389, samples=800, post=460, options=260,
+                        postSG=250, optionsSG=200, views=270, suggestions=190,
+                        html=5600, scripts=42, chrome=3100)
+        panel = dict(version=1, rows=[[788,60,1000,400,250,150,110,70],
+                                    [824,1,100,80,50,40,20,None],
+                                    [1180,60,440,90,None,None,None,None]], followup=evidence)
+        self.row['workerWindow'] = panel
+        for changes in (dict(start=1328), dict(end=1390), dict(samples=719), dict(samples=729),
+                        dict(postSG=461), dict(postSG=457), dict(optionsSG=258), dict(optionsSG=261),
+                        dict(views=269), dict(suggestions=191), dict(suggestions=8, views=452),
+                        dict(html=3109), dict(chrome=5601), dict(chrome=True), dict(raw='bad'),
+                        dict(scripts=0), dict(scripts=2**53), dict(options='260'), dict(postSG=None)):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                check_window(dict(panel, followup=dict(evidence, **changes)), DAY)
+        for missing in (None, {}, {k:v for k,v in evidence.items() if k!='scripts'}):
+            with self.assertRaises(ValueError):
+                check_window(dict(panel, followup=missing), DAY)
+        check_window(dict(panel, followup=dict(evidence, samples=720, postSG=460,
+                                              optionsSG=260, chrome=5600)), DAY)
+        with self.assertRaises(ValueError):
+            check_window(panel, '2027-01-02')
+        first = merge(self.empty, self.feed, self.day, {})
+        checks = dict(start=1367, end=1427, plain=380, otherHeader=240,
+                      viewsSG=120, suggestionsSG=140, otherHeaderSG=150)
+        self.row['workerWindow'] = dict(version=1, rows=panel['rows'], checks=checks)
+        merged = merge(first, self.feed, self.day, {})
+        self.assertEqual(merged['days'][0]['workerWindow'], dict(panel, checks=checks))
+        self.row['workerWindow'] = dict(version=1, rows=panel['rows'])
+        self.assertEqual(merge(merged, self.feed, self.day, {}), merged)
+        with TemporaryDirectory() as tmp:
+            stage = Path(tmp)
+            (stage/'data').mkdir()
+            def page(feed, day):
+                return render(stage, '<!-- Singapore study -->', feed,
+                              'https://coolcode.ca/robotwatch/', [], [], date(2027,1,day))
+            with self.assertRaises(ValueError):
+                page(merged, 2)
+            self.assertFalse((stage/'cases'/SLUG/'index.html').exists())
+            html = page(merged, 3)
+            for copy in (html, (stage/'cases'/SLUG/'index.html').read_text()):
+                self.assertIn('22:09–23:09 UTC', copy)
+                self.assertIn('720 of 800', copy)
+                self.assertIn('90.0%', copy)
+                self.assertIn('Suggestion reports <b>190', copy)
+                self.assertIn('Other calls <b>80', copy)
+                self.assertIn('250 reports', copy)
+                self.assertIn('200 checks', copy)
+                self.assertIn('5,600 HTML requests', copy)
+                self.assertIn('42 JavaScript file requests', copy)
+                self.assertIn('3,100 carried Chrome', copy)
+                self.assertIn('without a click', copy)
+                self.assertIn('unknown traffic', copy)
+                self.assertIn('can’t tell a replay', copy)
+                self.assertIn('older-reporting-address-test', copy)
+                self.assertIn('22:47–23:47 UTC', copy)
+                self.assertIn('380 successful reports', copy)
+                self.assertIn('120 pageview reports', copy)
+                self.assertIn('140 suggestion reports', copy)
+                self.assertIn('240 sampled permission checks', copy)
+                self.assertIn('150 came from addresses', copy)
+                self.assertIn('Both boundary minutes were partial', copy)
+
+    def test_header_snapshot_uses_only_reviewed_counts(self):
+        checks = dict(start=1367, end=1427, plain=380, otherHeader=240,
+                      viewsSG=120, suggestionsSG=140, otherHeaderSG=150)
+        panel = dict(version=1, rows=[[788,60,1000,400,250,150,110,70],
+                                    [824,1,100,80,50,40,20,None],
+                                    [1180,60,440,90,None,None,None,None]])
+        check_window(dict(panel, checks=checks), DAY)
+        check_window(dict(panel, checks=dict(checks, plain=260, otherHeader=150)), DAY)
+        for changes in (dict(start=1368), dict(end=1426), dict(plain=259), dict(plain=263),
+                        dict(viewsSG=4), dict(suggestionsSG=9), dict(otherHeaderSG=241),
+                        dict(otherHeader=152), dict(otherHeaderSG=False), dict(plain=2**53),
+                        dict(raw='header'), dict(viewsSG='123')):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                check_window(dict(panel, checks=dict(checks, **changes)), DAY)
+        for invalid in (None, {}, {k:v for k,v in checks.items() if k!='plain'}):
+            with self.assertRaises(ValueError):
+                check_window(dict(panel, checks=invalid), DAY)
 
     def test_sitewide_pulse_keeps_counts_nested_and_independent(self):
         pulse = dict(first=[600,824,80,60], later=[300,1183,70,70])
